@@ -207,6 +207,33 @@ function onMouseUp(e){
     else { onMouseUpLeft(e); }
 }
 
+/**
+ * Relâche les boutons que Control croit enfoncés alors qu'ils ne le sont plus.
+ * Le navigateur n'envoie pas le relâchement si la page a perdu le focus
+ * pendant l'appui (Alt+Tab, boîte de dialogue...) : sans cela, la fenêtre
+ * déplacée ou la carte saisie continueraient de suivre la souris.
+ * buttons : l'état réel, comme e.buttons (1 gauche, 2 droit, 4 milieu).
+ * Le relâchement passe par onMouseUp, comme un vrai.
+ */
+function releaseLost(buttons, e){
+    const mouse = Core.mouse;
+    const release = (button) => onMouseUp({ button, clientX: e.clientX, clientY: e.clientY, preventDefault(){} });
+    if(mouse.left && (buttons & 1) === 0) release(0);
+    if(mouse.right && (buttons & 2) === 0) release(2);
+    if(mouse.middle && (buttons & 4) === 0) release(1);
+}
+
+/** Un mouvement de la souris : on rattrape d'abord un relâchement perdu. */
+function onMouseMoveEvent(e){
+    if(typeof e.buttons === 'number') releaseLost(e.buttons, e);
+    onMouseMove(e);
+}
+
+/** La page perd le focus : plus aucun bouton ne peut être relâché chez nous, on les relâche tous. */
+function onBlur(){
+    releaseLost(0, { clientX: 0, clientY: 0 });
+}
+
 function onClear(){
     const transformation = Core.transformation;
     transformation.control = null;
@@ -311,7 +338,7 @@ function onDrop(e){
 }
 
 window.addEventListener("load", () => {
-    window.document.addEventListener("mousemove", onMouseMove);
+    window.document.addEventListener("mousemove", onMouseMoveEvent);
     window.document.addEventListener("mouseup", onMouseUp);
     window.document.addEventListener("mousedown", onMouseDown);
     window.addEventListener("keydown", onKeyDown);
@@ -322,5 +349,6 @@ window.addEventListener("load", () => {
     window.addEventListener("dragover", onDragOver);
     window.addEventListener("dragleave", onDragLeave);
     window.addEventListener("drop", onDrop);
+    window.addEventListener("blur", onBlur);
     queueNewFrame();
 });
