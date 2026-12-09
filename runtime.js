@@ -84,8 +84,9 @@ function onMouseMove(e){
     }
     else { transformation.control.Move.on(); }
 
-    if(Core.mouse.middle && Core.focus !== null)
-        Core.focus.Mouse.dragMiddle();
+    // Le glisser va au contrôle saisi, même si la souris en sort ; rien si l'appui était hors de tout contrôle.
+    if(Core.mouse.middle && Core.mouse.middleControl !== null)
+        Core.mouse.middleControl.Mouse.dragMiddle();
 
     let cursor = "default";
     if(transformation.control === null && mousehover.control && mousehover.control.canResize){
@@ -160,6 +161,7 @@ function onMouseUpRight(e){
 
 function onMouseDownMiddle(e){
     const mousehover = Core.mousehover;
+    Core.mouse.middleControl = mousehover.control;
     if( mousehover.control !== null){
         mousehover.control.onFocus();
         mousehover.control.Mouse.clickMiddle();
@@ -168,8 +170,10 @@ function onMouseDownMiddle(e){
 }
 
 function onMouseUpMiddle(e){
-    if( Core.focus !== null){
-        Core.focus.Mouse.clickMiddleUp();
+    const control = Core.mouse.middleControl;
+    Core.mouse.middleControl = null;
+    if( control !== null){
+        control.Mouse.clickMiddleUp();
     }
     return false;
 }
