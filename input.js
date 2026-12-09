@@ -50,7 +50,11 @@ export class Mouse {
     clickMiddle(){};
     clickMiddleUp(){};
     dragMiddle(){};
-    wheel(deltaX, deltaY){}
+    /**
+     * La molette sur ce contrôle. Renvoie true si le contrôle s'en est servi :
+     * la page ne défile pas alors. Par défaut, rien n'est fait et la page défile.
+     */
+    wheel(deltaX, deltaY){ return false; }
 }
 
 export class Keyboard {

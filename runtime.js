@@ -270,7 +270,8 @@ function onWheel(e){
         target = focus;
     }
     if(target && target.Input && target.Input.Mouse && typeof target.Input.Mouse.wheel === 'function'){
-        target.Input.Mouse.wheel(deltaX, deltaY);
+        // Le contrôle s'est servi de la molette : la page ne doit pas défiler en plus.
+        if(target.Input.Mouse.wheel(deltaX, deltaY) === true) e.preventDefault();
     }
 }
 
@@ -311,7 +312,8 @@ window.addEventListener("load", () => {
     window.document.addEventListener("mousedown", onMouseDown);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("wheel", onWheel);
+    // passive: false, sinon le navigateur ignore preventDefault sur la molette.
+    window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("dragenter", onDragEnter);
     window.addEventListener("dragover", onDragOver);
     window.addEventListener("dragleave", onDragLeave);
