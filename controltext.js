@@ -39,6 +39,10 @@ import { Factory } from './factory.js';
  *   - scrollBy(rows)
  *   - onChange() : à remplacer ; appelée après chaque modification faite par ces méthodes (pas par text = ...).
  *
+ * POUR LE RÉPARTITEUR (dispatcher.js), qui les lit s'ils existent :
+ *   - mouseCursor()    : le curseur de souris à afficher, 'text' au-dessus du texte, même en lecture seule.
+ *   - acceptsKey(keys) : true si le champ se sert de la touche ; le support ne doit alors pas s'en servir aussi.
+ *
  * CLAVIER : flèches, Début, Fin, Page préc./suiv. ; avec Maj pour sélectionner, avec Ctrl pour aller de mot en mot
  * ou au bout du texte ; Retour arrière et Suppr (avec Ctrl : un mot) ; Entrée, Tab, Échap ;
  * Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z.
@@ -692,6 +696,36 @@ export class ControlText extends Control {
         return this.#edit(this.#selection.start, this.#selection.end, text, 'paste');
     }
 
+    // === CLAVIER ===
+
+    /**
+     * Le champ se sert-il de cette touche ? keys : { key, shift, ctrl, alt, meta }. Le répartiteur le demande
+     * pour que le support n'en fasse pas autre chose en plus (Tab qui quitte la page, Espace qui la fait défiler).
+     * C'est le reflet de KeyboardText.keyDown : un raccourci ajouté là-bas doit l'être ici.
+     *   - Copier, couper et coller répondent false : le support les envoie par son presse-papiers.
+     *   - Alt seul répond false : le support garde ses raccourcis.
+     *   - En lecture seule, seuls les déplacements, Échap et Ctrl+A servent.
+     */
+    acceptsKey(keys){
+        const key = keys.key;
+        if(typeof key !== 'string' || key.length === 0) return false;
+        const edits = !this.readonly;
+        const moves = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'];
+        if((keys.ctrl || keys.meta) && !keys.alt){
+            const letter = key.toLowerCase();
+            if(letter === 'a') return true;
+            if(letter === 'z' || letter === 'y' || key === 'Backspace' || key === 'Delete') return edits;
+            return moves.includes(key) || key === 'Escape';
+        }
+        if(keys.alt && !keys.ctrl) return false;
+        if(moves.includes(key) || key === 'Escape') return true;
+        // Maj+Suppr coupe : c'est le presse-papiers.
+        if(key === 'Delete') return edits && !keys.shift;
+        if(key === 'Backspace' || key === 'Tab') return edits;
+        if(key === 'Enter') return edits && this.multiline;
+        return edits && [...key].length === 1;
+    }
+
     // === SOURIS ===
 
     /** La souris par rapport au coin du rectangle de texte. */
@@ -702,14 +736,32 @@ export class ControlText extends Control {
             y: inside.y - this.Border.top - this.margin.top
         };
     }
+    /** La souris est-elle dans la zone où l'on saisit la barre de défilement ? inside : la souris dans le contrôle. */
+    #overScrollbar(inside){
+        const bar = this.scrollbarRectangle();
+        return bar !== null && inside.x >= this.Size.width - this.Border.right - SCROLLBAR_ZONE && inside.x <= this.Size.width - this.Border.right
+            && inside.y >= bar.y && inside.y <= bar.y + bar.height;
+    }
+    /**
+     * Le curseur de souris à afficher : la barre de texte au-dessus du texte, la flèche sur la bordure, la marge
+     * et la barre de défilement. En lecture seule aussi : le texte se sélectionne et se copie.
+     */
+    mouseCursor(){
+        if(this.form === null) return "default";
+        this.layout();
+        const inside = this.Mouse.inside();
+        if(this.#overScrollbar(inside)) return "default";
+        const point = this.#mouseText();
+        const rect = this.rectangleText();
+        return point.x >= 0 && point.y >= 0 && point.x <= rect.width && point.y <= rect.height ? "text" : "default";
+    }
     /** Appui du bouton gauche : place le curseur, ou saisit la barre de défilement. */
     mouseDown(){
         this.layout();
         const mouse = Core.mouse;
         const inside = this.Mouse.inside();
         const bar = this.scrollbarRectangle();
-        if(bar !== null && inside.x >= this.Size.width - this.Border.right - SCROLLBAR_ZONE && inside.x <= this.Size.width - this.Border.right
-            && inside.y >= bar.y && inside.y <= bar.y + bar.height){
+        if(this.#overScrollbar(inside)){
             const onThumb = inside.y >= bar.thumbY && inside.y <= bar.thumbY + bar.thumbHeight;
             this.#drag = { mode: 'scrollbar', grab: onThumb ? inside.y - bar.thumbY : bar.thumbHeight / 2 };
             this.mouseDrag();
