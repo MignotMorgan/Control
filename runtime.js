@@ -63,7 +63,12 @@ function showCursor(cursor){
 
 // === ÉVÉNEMENTS ===
 
+// La dernière position de la souris dans la fenêtre du navigateur, sans le
+// défilement ; null avant le premier mouvement.
+let lastClient = null;
+
 function onMouseMove(e){
+    lastClient = { clientX: e.clientX, clientY: e.clientY };
     const buttons = typeof e.buttons === 'number' ? e.buttons : null;
     showCursor(dispatcher.pointerMove(pageX(e), pageY(e), buttons));
 }
@@ -74,6 +79,14 @@ function onMouseDown(e){
 
 function onMouseUp(e){
     dispatcher.pointerUp(buttonOf(e));
+}
+
+// La page défile sous une souris immobile : sa position dans la page change
+// sans mousemove. On la renvoie comme un mouvement, sans rien dire des
+// boutons (null), pour que le survol, le curseur et un glisser en cours suivent.
+function onScroll(){
+    if(lastClient === null) return;
+    showCursor(dispatcher.pointerMove(pageX(lastClient), pageY(lastClient), null));
 }
 
 function onBlur(){
@@ -145,5 +158,6 @@ window.addEventListener("load", () => {
     window.addEventListener("dragleave", onDragLeave);
     window.addEventListener("drop", onDrop);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("scroll", onScroll);
     queueNewFrame();
 });
