@@ -26,6 +26,10 @@ export class Paint {
     drawImage(image, x, y, width, height){ throw new Error('Paint.drawImage(...) must be implemented by the subclass'); }
     default(){ throw new Error('Paint.default() must be implemented by the subclass'); }
     dispose(){ throw new Error('Paint.dispose() must be implemented by the subclass'); }
+    /** Montre la surface, au premier plan. */
+    open(){ throw new Error('Paint.open() must be implemented by the subclass'); }
+    /** Cache la surface, sans la libérer. */
+    close(){ throw new Error('Paint.close() must be implemented by the subclass'); }
 }
 
 export class PaintCanvas extends Paint {
@@ -58,6 +62,14 @@ export class PaintCanvas extends Paint {
     }
     save(){ this.context.save(); }
     restore(){ this.context.restore(); }
+    open(){
+        this.canvas.style.display = '';
+        // Déjà dans la page, le canvas y passe à la fin : au premier plan, comme la fenêtre dans Core.controls.
+        document.body.appendChild(this.canvas);
+    }
+    close(){
+        this.canvas.style.display = 'none';
+    }
     dispose(){
         try{
             if(this.canvas && this.canvas.parentNode){

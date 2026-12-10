@@ -159,9 +159,12 @@ export class Dispatcher {
 
     // === IMAGE ===
 
-    /** Une image : effacer, mettre à jour, dessiner chaque fenêtre. Le support décide quand. */
+    /**
+     * Une image : effacer, mettre à jour, dessiner chaque fenêtre. Le support décide quand.
+     * On parcourt une copie de la liste : une fenêtre peut se fermer pendant sa mise à jour.
+     */
     frame(){
-        const controls = Core.controls;
+        const controls = Core.controls.slice();
         for(let i = 0; i < controls.length; i++){
             controls[i].Paint.clear();
             controls[i].update();
