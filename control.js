@@ -66,7 +66,17 @@ export class Control {
     containMouse(){ return this.Geometric.Rectangle.containMouse(); }
     contains(x, y){ return this.Geometric.Rectangle.contains(x, y); }
     add(control){ this.Lineage.add(control); }
+    /** Retire un enfant de la liste : un simple déplacement dans l'arbre, qui ne libère rien. Pour supprimer, dispose(). */
     remove(control){ return this.Lineage.remove(control); }
+    /**
+     * Supprime le contrôle : tout ce qui pointe vers lui ou ses descendants est
+     * libéré (focus, survol, bouton du milieu, transformation, glisser-déposer),
+     * puis il quitte son parent.
+     */
+    dispose(){
+        this.Lineage.release();
+        if(this.parent !== null) this.parent.Lineage.remove(this);
+    }
     onDraw(){ this.Draw.execute(); }
 
     onFocus(){

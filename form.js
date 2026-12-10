@@ -5,7 +5,6 @@ import { Move, Resize, Scale } from './transformation.js';
 import { Rectangle, Point, Size, Border } from './geometric.js';
 import { PaintCanvas } from './paint.js';
 import { Factory } from './factory.js';
-import { DragDropManager } from './dragdropmanager.js';
 
 /**
  * Une fenêtre. Elle est ouverte dès sa création.
@@ -31,7 +30,7 @@ export class Form extends Control {
         const controls = Core.controls;
         const i = controls.indexOf(this);
         if(i === -1) return;
-        this.#release();
+        this.Lineage.release();
         controls.splice(i, 1);
         this.Paint.close();
     }
@@ -48,38 +47,6 @@ export class Form extends Control {
         this.close();
         this.Paint.dispose();
         this.#disposed = true;
-    }
-
-    /**
-     * Libère tout ce qui pointe vers la fenêtre ou l'un de ses descendants :
-     * le focus, le survol, le bouton du milieu, la transformation, le glisser-déposer.
-     */
-    #release(){
-        const mine = control => control !== null && control !== undefined && control.form === this;
-        const mouse = Core.mouse;
-        const mousehover = Core.mousehover;
-        const transformation = Core.transformation;
-        const dnd = Core.dragdrop;
-
-        if(mine(Core.focus)) Core.focus = null;
-        if(mine(mousehover.control)){
-            const hovered = mousehover.control;
-            mousehover.control = null;
-            mousehover.selected = null;
-            hovered.Mouse.leave();
-        }
-        if(mine(mouse.middleControl)){
-            const pressed = mouse.middleControl;
-            mouse.middleControl = null;
-            pressed.Mouse.clickMiddleUp();
-        }
-        if(mine(transformation.control)){
-            transformation.control = null;
-            transformation.resize = false;
-            transformation.lock = false;
-        }
-        if(mine(dnd.control)) DragDropManager.restore();
-        else if(mine(dnd.target)) dnd.target = null;
     }
 }
 

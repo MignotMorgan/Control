@@ -1,3 +1,6 @@
+import { Core } from './core.js';
+import { DragDropManager } from './dragdropmanager.js';
+
 export class Lineage {
     constructor(control){
         this.control = control;
@@ -75,6 +78,40 @@ export class Lineage {
             }
         }
         if(this.parent !== null) this.parent.Lineage.firstPosition(this.control);
+    }
+    /**
+     * Libère tout ce qui pointe vers ce contrôle ou l'un de ses descendants :
+     * le focus (remis à null), le survol (avec leave), le bouton du milieu
+     * (avec clickMiddleUp), la transformation en cours, le glisser-déposer
+     * (le contrôle glissé revient à sa place). Utilisé par Form.close() et
+     * Control.dispose() ; pas par remove(), qui ne fait que déplacer.
+     */
+    release(){
+        const mine = control => control !== null && control !== undefined && control.Lineage.isAncestor(this.control);
+        const mouse = Core.mouse;
+        const mousehover = Core.mousehover;
+        const transformation = Core.transformation;
+        const dnd = Core.dragdrop;
+
+        if(mine(Core.focus)) Core.focus = null;
+        if(mine(mousehover.control)){
+            const hovered = mousehover.control;
+            mousehover.control = null;
+            mousehover.selected = null;
+            hovered.Mouse.leave();
+        }
+        if(mine(mouse.middleControl)){
+            const pressed = mouse.middleControl;
+            mouse.middleControl = null;
+            pressed.Mouse.clickMiddleUp();
+        }
+        if(mine(transformation.control)){
+            transformation.control = null;
+            transformation.resize = false;
+            transformation.lock = false;
+        }
+        if(mine(dnd.control)) DragDropManager.restore();
+        else if(mine(dnd.target)) dnd.target = null;
     }
     isAncestor(ancestor){
         const control = this.control;
