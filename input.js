@@ -43,6 +43,15 @@ export class Mouse {
     }
     enter(){}
     leave(){}
+    // Appuis et relâchements. L'appui va au contrôle sous la souris.
+    // Le relâchement gauche ou droit va, comme un dépôt, au contrôle sous la
+    // souris au moment du relâchement, comme le mouseup d'un navigateur : il
+    // n'a pas forcément reçu l'appui, et le contrôle de l'appui n'est pas
+    // prévenu d'un relâchement ailleurs. Exception : un glisser-déposer
+    // (canDrag) passe par DragDropManager ; lâché sans avoir bougé, son
+    // contrôle reçoit clickLeft puis clickLeftUp.
+    // Le bouton du milieu, lui, sert à faire glisser : dragMiddle et
+    // clickMiddleUp vont au contrôle de l'appui, même si la souris en sort.
     clickLeft(){};
     clickLeftUp(){};
     clickRight(){};
