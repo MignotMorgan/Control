@@ -10,7 +10,8 @@ import { Dispatcher } from './dispatcher.js';
  */
 const dispatcher = new Dispatcher();
 
-function cjsLoop(){
+/** Une image : Control la dessine, puis on demande la suivante, même si celle-ci a levé une erreur. */
+function onFrame(){
     try{
         dispatcher.frame();
     } finally {
@@ -18,22 +19,9 @@ function cjsLoop(){
     }
 }
 
-let cjs_loop = -1;
+/** Demande la prochaine image au navigateur. */
 function queueNewFrame(){
-    if (window.requestAnimationFrame)
-        cjs_loop = window.requestAnimationFrame(cjsLoop);
-    else if (window.msRequestAnimationFrame)
-        cjs_loop = window.msRequestAnimationFrame(cjsLoop);
-    else if (window.webkitRequestAnimationFrame)
-        cjs_loop = window.webkitRequestAnimationFrame(cjsLoop);
-    else if (window.mozRequestAnimationFrame)
-        cjs_loop = window.mozRequestAnimationFrame(cjsLoop);
-    else if (window.oRequestAnimationFrame)
-        cjs_loop = window.oRequestAnimationFrame(cjsLoop);
-    else {
-        queueNewFrame = function() { }
-        cjs_loop = window.setInterval(cjsLoop, 16.7);
-    }
+    window.requestAnimationFrame(onFrame);
 }
 
 // === TRADUCTION ===
