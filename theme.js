@@ -79,6 +79,16 @@ export class Theme {
         theme.background.font.color = this.background.font.color;
         theme.drag.color = this.drag.color;
         theme.drag.alpha = this.drag.alpha;
+        theme.text.font.family = this.text.font.family;
+        theme.text.font.size = this.text.font.size;
+        theme.text.font.style = this.text.font.style;
+        theme.text.font.color = this.text.font.color;
+        theme.text.cursor.color = this.text.cursor.color;
+        theme.text.cursor.lineWidth = this.text.cursor.lineWidth;
+        theme.text.margin.top = this.text.margin.top;
+        theme.text.margin.right = this.text.margin.right;
+        theme.text.margin.bottom = this.text.margin.bottom;
+        theme.text.margin.left = this.text.margin.left;
         return theme;
     }   
 }
