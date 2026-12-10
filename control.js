@@ -7,6 +7,11 @@ export class Control {
         this.Lineage;
         this.Input;
         this.id = "";
+        // Deux réglages indépendants, pour les contrôles posés dans une fenêtre :
+        //   enable  : peut-on l'utiliser ? À false, la souris le traverse (input.js), mais il reste dessiné.
+        //   visible : le voit-on ? À false, il n'est pas dessiné (draw.js), mais il reste utilisable :
+        //             une zone cliquable invisible, par exemple. Pour le cacher et le couper, mettre les deux à false.
+        // Une fenêtre (Form) ignore aujourd'hui les deux : elle est toujours dessinée et reçoit toujours la souris.
         this.enable = true;
         this.visible = true;
         this.canFocus = true;
