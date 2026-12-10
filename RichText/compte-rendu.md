@@ -88,7 +88,7 @@ Je le dis clairement, pour qu'on ne le découvre pas à l'usage.
 
 ## 4. Ce qui a changé dans runtime.js et dispatcher.js
 
-Trois choses ne pouvaient venir que du navigateur. Elles servent le champ enrichi, et aussi le champ de texte simple (`ControlText`), sans modifier celui-ci.
+Trois choses ne pouvaient venir que du navigateur. Elles servent le champ enrichi, et aussi le champ de texte simple (`ControlText`), sans modifier celui-ci. Depuis, `ControlText` a reçu ses propres `mouseCursor()` et `acceptsKey(keys)` : il montre la barre de texte au survol et dit lui-même de quelles touches il se sert.
 
 **Le défaut avant.** Aucune touche n'était annulée : Tab quittait la page, Espace la faisait défiler, Ctrl+U ouvrait le code source en plus de souligner. Le presse-papiers était interne à Control : impossible de coller un texte venu d'ailleurs. Les accents à touche morte (`^` puis `e`) dépendaient de ce que le navigateur voulait bien mettre dans l'événement de touche.
 
@@ -161,13 +161,11 @@ Les chiffres de `runtime.js` sont ceux d'après le déplacement : le fichier est
 
 - **Touches tapées dans un autre élément de la page.** Si un `<input>` de la page hôte a le focus du navigateur pendant qu'un champ de Control a le focus de Control, les touches vont aux deux. C'était déjà le cas avant ; je ne l'ai pas changé, pour ne pas modifier le comportement de MapIso sans le demander.
 - **Alt+flèche gauche** déplace le curseur dans le champ, et le navigateur revient aussi à la page précédente. Même comportement dans `ControlText`.
-- **Le champ de texte simple ne montre pas la barre de texte** au survol : il lui faudrait une méthode `mouseCursor()`, dans `controltext.js`.
 
 ## 7. Suites possibles
 
 Par ordre d'utilité, à mon avis :
 
 1. Un contrôle bouton dans Control, puis une vraie barre d'outils.
-2. Donner `acceptsKey` et `mouseCursor` à `ControlText`.
-3. Le presse-papiers en HTML, pour échanger la mise en forme avec d'autres logiciels.
-4. Redimensionner une image à la souris.
+2. Le presse-papiers en HTML, pour échanger la mise en forme avec d'autres logiciels.
+3. Redimensionner une image à la souris.
