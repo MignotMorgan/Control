@@ -11,9 +11,14 @@ import { Factory } from './factory.js';
  *   close()   : la cache ; elle garde tout son état et peut être rouverte.
  *   open()    : la rouvre, au premier plan.
  *   dispose() : la détruit ; elle ne peut plus être rouverte.
+ * Pour être prévenu, remplacer :
+ *   onClosing() : demandée par close() avant de fermer ; renvoyer false refuse.
+ *                 dispose() ne la demande pas : détruire ne se refuse pas.
+ *   onClosed()  : appelée une fois la fenêtre fermée, par close() ou dispose().
  */
 export class Form extends Control {
     #disposed = false;
+    #closing = false;
     constructor(){
         super();
         Core.controls.push(this);
@@ -25,15 +30,16 @@ export class Form extends Control {
         this.y = 0;        
     }    
 
-    /** Cache la fenêtre : plus dessinée ni atteinte, son état est gardé. Déjà fermée : rien. */
-    close(){
-        const controls = Core.controls;
-        const i = controls.indexOf(this);
-        if(i === -1) return;
-        this.Lineage.release();
-        controls.splice(i, 1);
-        this.Paint.close();
-    }
+    /** Demandée avant la fermeture par close(). Seul un false explicite refuse : la fenêtre reste ouverte, intacte. */
+    onClosing(){ return true; }
+    /** Appelée après la fermeture : la fenêtre n'est plus dans Core.controls ni affichée. */
+    onClosed(){}
+
+    /**
+     * Cache la fenêtre : plus dessinée ni atteinte, son état est gardé.
+     * Renvoie true si elle a été fermée, false si onClosing a refusé ou si elle était déjà fermée.
+     */
+    close(){ return this.#close(true); }
     /** Rouvre la fenêtre, au premier plan. Déjà ouverte : rien. */
     open(){
         if(this.#disposed) throw new Error('Form.open(): the form has been disposed');
@@ -41,12 +47,40 @@ export class Form extends Control {
         Core.controls.push(this);
         this.Paint.open();
     }
-    /** Détruit la fenêtre : elle est fermée, sa surface est libérée, elle ne peut plus être rouverte. */
+    /**
+     * Détruit la fenêtre : elle est fermée, sa surface est libérée, elle ne peut plus être rouverte.
+     * Marquée détruite d'abord : un open() appelé depuis onClosed lève une erreur.
+     */
     dispose(){
         if(this.#disposed) return;
-        this.close();
-        this.Paint.dispose();
         this.#disposed = true;
+        try{ this.#close(false); }
+        finally{ this.Paint.dispose(); }
+    }
+
+    /**
+     * Ferme la fenêtre ; ask : demander d'abord à onClosing.
+     * Un close() appelé depuis onClosing est ignoré (pas de boucle) ; un dispose()
+     * appelé depuis onClosing ferme la fenêtre, et le close() en cours n'a plus rien à faire.
+     */
+    #close(ask){
+        if(!Core.controls.includes(this)) return false;
+        if(ask){
+            if(this.#closing) return false;
+            this.#closing = true;
+            let accepted;
+            try{ accepted = this.onClosing() !== false; }
+            finally{ this.#closing = false; }
+            if(!accepted) return false;
+            if(!Core.controls.includes(this)) return false;
+        }
+        this.Lineage.release();
+        const controls = Core.controls;
+        const i = controls.indexOf(this);
+        if(i !== -1) controls.splice(i, 1);
+        this.Paint.close();
+        this.onClosed();
+        return true;
     }
 }
 
