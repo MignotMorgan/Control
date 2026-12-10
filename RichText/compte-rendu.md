@@ -14,15 +14,15 @@ Pour l'essayer : servir le dossier `Control` par un serveur web local et ouvrir 
 | `controlrichtext.js` | `ControlRichText` : le contrôle (curseur, sélection, historique, gestes) | 663 |
 | `drawrichtext.js` | `DrawRichText` : le dessin | 136 |
 | `inputrichtext.js` | `MouseRichText`, `KeyboardRichText` : souris et clavier | 90 |
-| `richtext.js` | `FactoryRichText`, et le point d'entrée du dossier | 26 |
+| `factoryrichtext.js` | `FactoryRichText`, et le point d'entrée du dossier | 26 |
 | `demo.html`, `demo.js` | La page de démonstration | 133 |
 
-Un seul fichier existant a été modifié, comme demandé : `Control/runtime.js` (voir le point 4).
+Deux fichiers existants ont été modifiés : `Control/runtime.js`, puis `Control/dispatcher.js` à votre demande (voir le point 4).
 
 Utilisation :
 
 ```js
-import { FactoryRichText } from './RichText/richtext.js';
+import { FactoryRichText } from './RichText/factoryrichtext.js';
 
 const editor = new FactoryRichText().create(20, 20, 500, 300);
 form.add(editor);
@@ -86,24 +86,37 @@ Je le dis clairement, pour qu'on ne le découvre pas à l'usage.
 - **Écriture de droite à gauche (arabe, hébreu) : non gérée.** Comme dans `ControlText`.
 - **Très longs documents.** La mise en page est refaite en entier à chaque modification. C'est sans effet sur quelques pages ; sur des centaines, il faudrait ne refaire que le paragraphe modifié.
 
-## 4. Ce qui a changé dans runtime.js
+## 4. Ce qui a changé dans runtime.js et dispatcher.js
 
-`runtime.js` est le seul fichier qui parle au navigateur. Trois choses ne pouvaient venir que de lui. Elles servent le champ enrichi, et aussi le champ de texte simple (`ControlText`), sans modifier celui-ci.
+Trois choses ne pouvaient venir que du navigateur. Elles servent le champ enrichi, et aussi le champ de texte simple (`ControlText`), sans modifier celui-ci.
 
 **Le défaut avant.** Aucune touche n'était annulée : Tab quittait la page, Espace la faisait défiler, Ctrl+U ouvrait le code source en plus de souligner. Le presse-papiers était interne à Control : impossible de coller un texte venu d'ailleurs. Les accents à touche morte (`^` puis `e`) dépendaient de ce que le navigateur voulait bien mettre dans l'événement de touche.
 
-**Ce qui est fait.**
+**Le partage des rôles.** `runtime.js` parle au navigateur et ne connaît aucun contrôle. `dispatcher.js` connaît les contrôles et ne connaît aucun navigateur. Dans une première version, `runtime.js` lisait `Core.focus` lui-même, parce que je n'avais pas le droit de modifier le répartiteur ; ce code a été déplacé dans le répartiteur, et `runtime.js` n'importe plus `Core`.
 
-1. **Une zone de saisie invisible.** Tant qu'un champ de texte a le focus dans Control, une zone de texte d'un pixel a le focus du navigateur. Le navigateur y écrit les caractères composés (touche morte, méthode de saisie des claviers asiatiques, panneau d'émojis), et `runtime.js` les envoie au champ par `insertAtCursor`.
-2. **Le presse-papiers du système.** Ctrl+C, Ctrl+X et Ctrl+V déclenchent les événements `copy`, `cut` et `paste` du navigateur. `runtime.js` y appelle `copy()`, `cut()` et `paste(text)` du champ.
-3. **Les touches annulées.** Si le champ se sert d'une touche, le navigateur ne s'en sert plus. Le champ le dit par `acceptsKey(keys)` s'il a cette méthode ; sinon `runtime.js` applique la liste habituelle d'un champ de texte. F5, Ctrl+R, Ctrl+T et les autres raccourcis du navigateur restent au navigateur.
-4. **Le curseur de souris.** Quand Control ne demande rien, le contrôle survolé peut choisir son curseur par `mouseCursor()`. Le champ enrichi montre la barre de texte au-dessus de son texte.
+**Dans dispatcher.js** (ce que tout support peut demander) :
+
+| Méthode | Rôle |
+|---|---|
+| `acceptsText()` | Un champ de texte a-t-il le focus ? |
+| `text(text)` | Remet au champ un texte écrit par le support. |
+| `copy()`, `cut()` | Rendent le texte à mettre dans le presse-papiers du support, ou `""`. |
+| `paste(text)` | Remet au champ le texte du presse-papiers du support. |
+| `keyDown(keys)` | Rend maintenant `true` si le champ de texte se sert de la touche. |
+| `pointerMove(…)` | Rend le curseur choisi par le contrôle survolé, quand Control ne demande rien. |
+
+Un « champ de texte » est le contrôle qui a le focus, s'il a les méthodes `insertAtCursor` et `paste`. Deux méthodes facultatives sont lues : `acceptsKey(keys)` (le champ dit de quelles touches il se sert ; sinon le répartiteur applique la liste habituelle d'un champ de texte) et `mouseCursor()` (le contrôle survolé choisit son curseur).
+
+**Dans runtime.js** (ce qui est propre au navigateur) :
+
+1. **Une zone de saisie invisible.** Tant qu'un champ de texte a le focus dans Control, une zone de texte d'un pixel a le focus du navigateur. Le navigateur y écrit les caractères composés (touche morte, méthode de saisie des claviers asiatiques, panneau d'émojis), et `runtime.js` les remet au répartiteur par `text`.
+2. **Le presse-papiers du système.** Ctrl+C, Ctrl+X et Ctrl+V déclenchent les événements `copy`, `cut` et `paste` du navigateur, que `runtime.js` traduit en `copy()`, `cut()` et `paste(text)` du répartiteur.
+3. **Les touches annulées.** Si `keyDown` rend `true`, le navigateur ne se sert plus de la touche. F5, Ctrl+R, Ctrl+T et les autres raccourcis du navigateur lui restent.
 
 **Ce qui ne change pas.** Un contrôle qui n'est pas un champ de texte reçoit ses touches comme avant, et aucune n'est annulée. Si un autre élément de la page a le focus du navigateur (un `<input>` de la page hôte), la zone de saisie ne le lui prend pas.
 
-**Trois points à connaître.**
+**Deux points à connaître.**
 
-- Un « champ de texte » est reconnu à ses méthodes : `insertAtCursor` et `paste`. `runtime.js` lit donc `Core.focus` directement. L'endroit propre serait le répartiteur (`dispatcher.js`), avec des méthodes comme `text(…)`, `copy()`, `paste(…)` : je n'avais pas le droit de le modifier.
 - Si le support ne sait pas créer une vraie zone de saisie, `runtime.js` s'en passe et les champs marchent par les touches seules, comme avant. Cette garde existe pour une raison précise : les tests de la vue de MapIso chargent `runtime.js` avec un faux document très simple, dans `tests/view/harness.js`, que je n'avais pas le droit de modifier.
 - La fenêtre de choix d'une méthode de saisie (claviers asiatiques) s'ouvre en haut à gauche de la page, et non près du curseur : la zone invisible ne suit pas le curseur.
 
@@ -111,9 +124,9 @@ Je le dis clairement, pour qu'on ne le découvre pas à l'usage.
 
 **Tests sous Node** (dans `MapIso/tests/control`, hors du dépôt comme les autres) :
 
-- `richtext.test.js` : 102 tests. Styles, document, mise en page, puis le contrôle piloté par le répartiteur comme le ferait le navigateur : frappe, mise en forme, listes, images, dessin, annuler, presse-papiers, enregistrement, souris, défilement.
+- `richtext.test.js` : 109 tests. Styles, document, mise en page, puis le contrôle piloté par le répartiteur comme le ferait le navigateur : frappe, mise en forme, listes, images, dessin, annuler, presse-papiers, enregistrement, souris, défilement. Sept d'entre eux appellent directement les nouvelles méthodes du répartiteur.
 - `runtime.test.js` : 31 tests. `runtime.js` chargé avec un faux navigateur : zone de saisie, touches annulées, touche morte, méthode de saisie, presse-papiers, curseur.
-- La suite complète de MapIso passe : 86 groupes, aucun échec.
+- La suite complète de MapIso passe : 87 groupes, aucun échec.
 
 **Mutations.** Un script introduit un défaut à la fois dans le code (une garde retirée, un `<` changé en `<=`, un `&&` en `||`…) et vérifie qu'un test échoue. Les premiers passages ont montré des trous : les mots, les émojis, le dessin de la sélection et du curseur, plusieurs cas limites. 46 tests ont été ajoutés pour les combler (40 pour le dossier, 6 pour `runtime.js`), sans qu'aucun ne révèle de défaut dans le code. Résultat final :
 
@@ -125,10 +138,11 @@ Je le dis clairement, pour qu'on ne le découvre pas à l'usage.
 | `controlrichtext.js` | 147 sur 198 |
 | `drawrichtext.js` | 38 sur 45 |
 | `inputrichtext.js` | 12 sur 13 |
-| `runtime.js` | 68 sur 79 |
-| Total | 563 sur 687 (82 %) |
+| `runtime.js` | 38 sur 50 |
+| `dispatcher.js`, le code ajouté | toutes |
+| Total, hors `dispatcher.js` | 533 sur 658 (81 %) |
 
-J'ai lu les 124 mutations qui restent. Elles sont de trois sortes : celles qui ne changent rien au comportement (une borne où les deux écritures donnent le même résultat, une garde de simple économie) ; quelques seuils fins de la souris (zone de la barre de défilement au pixel près, délai exact du double clic) ; et, dans `runtime.js`, du code ancien que les tests de la vue de MapIso couvrent déjà.
+Les chiffres de `runtime.js` sont ceux d'après le déplacement : le fichier est plus court. J'ai lu les mutations qui restent. Elles sont de trois sortes : celles qui ne changent rien au comportement (une borne où les deux écritures donnent le même résultat, une garde de simple économie) ; quelques seuils fins de la souris (zone de la barre de défilement au pixel près, délai exact du double clic) ; et, dans `runtime.js`, du code ancien que les tests de la vue de MapIso couvrent déjà.
 
 **Dans Edge** (sans fenêtre, par une page de sonde) :
 
@@ -136,14 +150,12 @@ J'ai lu les 124 mutations qui restent. Elles sont de trois sortes : celles qui n
 - la zone de saisie prend le focus, le rend, et ne le prend pas à un `<input>` de la page ;
 - les touches attendues sont annulées, les autres non ;
 - copier, couper, coller par les événements du navigateur, avec leur propre presse-papiers d'essai : le vôtre n'a pas été touché ;
-- les sondes existantes du champ de texte simple et de MapIso donnent le même relevé qu'avant la modification de `runtime.js`.
+- les sondes existantes du champ de texte simple et de MapIso donnent le même relevé qu'avant la modification de `runtime.js`, et encore après le déplacement vers `dispatcher.js`.
 
-**Ce que je n'ai pas pu vérifier.** Les événements de la sonde sont fabriqués par un script. Deux choses demandent une vraie main sur un vrai clavier, dans `demo.html` :
+**À la main, sur un vrai clavier.** Les événements de la sonde sont fabriqués par un script : ils ne prouvent pas que le navigateur envoie les siens dans l'ordre attendu. Vous avez donc fait deux vérifications dans `demo.html`, le 10 décembre 2026, et les deux sont bonnes :
 
-1. taper `^` puis `e` : on doit voir un seul `ê` ;
-2. copier un texte dans un autre logiciel et le coller dans le champ, puis l'inverse.
-
-La logique est testée ; ce qui ne l'est pas, c'est que le navigateur envoie bien les événements dans l'ordre que j'attends.
+1. taper `^` puis `e` donne un seul `ê` ;
+2. un texte copié dans un autre logiciel se colle dans le champ, et l'inverse.
 
 ## 6. Défauts connus, non corrigés
 
@@ -156,7 +168,6 @@ La logique est testée ; ce qui ne l'est pas, c'est que le navigateur envoie bie
 Par ordre d'utilité, à mon avis :
 
 1. Un contrôle bouton dans Control, puis une vraie barre d'outils.
-2. Déplacer dans `dispatcher.js` ce que `runtime.js` fait aujourd'hui en lisant `Core.focus`.
-3. Donner `acceptsKey` et `mouseCursor` à `ControlText`.
-4. Le presse-papiers en HTML, pour échanger la mise en forme avec d'autres logiciels.
-5. Redimensionner une image à la souris.
+2. Donner `acceptsKey` et `mouseCursor` à `ControlText`.
+3. Le presse-papiers en HTML, pour échanger la mise en forme avec d'autres logiciels.
+4. Redimensionner une image à la souris.

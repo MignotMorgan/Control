@@ -13,6 +13,11 @@ import { DragDropManager } from './dragdropmanager.js';
  *   - x, y : position en coordonnées de page (l'adaptateur ajoute le défilement) ;
  *   - button : 'left', 'middle', 'right', ou 'other' pour tout autre bouton ;
  *   - buttons : les boutons tenus, 1 gauche + 2 droit + 4 milieu, ou null si le support ne le dit pas.
+ *
+ * Un « champ de texte » est le contrôle qui a le focus, s'il a les méthodes insertAtCursor(text) et
+ * paste(text). Deux méthodes facultatives sont lues si le contrôle les a :
+ *   - acceptsKey(keys) sur le champ de texte : true s'il se sert de la touche ;
+ *   - mouseCursor() sur le contrôle survolé : le curseur à afficher ('text', 'default'...).
  */
 export class Dispatcher {
 
@@ -86,10 +91,16 @@ export class Dispatcher {
 
     // === CLAVIER ===
 
-    /** keys : { key, keyCode, shift, ctrl, alt, meta }. */
+    /**
+     * keys : { key, keyCode, shift, ctrl, alt, meta }.
+     * Renvoie true si un champ de texte a le focus et se sert de cette touche : le support ne doit
+     * pas s'en servir aussi (Tab qui quitte la page, Espace qui la fait défiler...).
+     */
     keyDown(keys){
         const modifiers = Core.modifiers;
         const focus = Core.focus;
+        // La réponse est calculée avant d'envoyer la touche : elle peut changer le focus.
+        const used = this.#usesKey(keys);
 
         modifiers.shift = keys.shift;
         modifiers.ctrl = keys.ctrl;
@@ -109,6 +120,7 @@ export class Dispatcher {
         if(focus !== null){
             focus.Input.Keyboard.keyDown();
         }
+        return used;
     }
 
     /** keys : { key, keyCode, shift, ctrl, alt, meta }. */
@@ -125,6 +137,47 @@ export class Dispatcher {
         if(focus !== null){
             focus.Input.Keyboard.keyUp();
         }
+    }
+
+    // === TEXTE ET PRESSE-PAPIERS VENUS DU SUPPORT ===
+    // Ce que les touches seules ne donnent pas : les caractères composés par le support (accents à
+    // touche morte, méthodes de saisie, émojis) et son presse-papiers.
+
+    /** Un champ de texte a-t-il le focus ? Le support peut alors lui envoyer du texte et son presse-papiers. */
+    acceptsText(){
+        return this.#textTarget() !== null;
+    }
+
+    /** Du texte écrit par le support. Renvoie true si un champ de texte l'a reçu. */
+    text(text){
+        const target = this.#textTarget();
+        if(target === null) return false;
+        target.insertAtCursor(text);
+        return true;
+    }
+
+    /** Le texte que le champ copie, à mettre dans le presse-papiers du support ; "" s'il n'y a rien à copier. */
+    copy(){
+        const target = this.#textTarget();
+        if(target === null || typeof target.copy !== 'function') return "";
+        const text = target.copy();
+        return typeof text === 'string' ? text : "";
+    }
+
+    /** Comme copy, et le champ retire ce qu'il a copié. */
+    cut(){
+        const target = this.#textTarget();
+        if(target === null || typeof target.cut !== 'function') return "";
+        const text = target.cut();
+        return typeof text === 'string' ? text : "";
+    }
+
+    /** Le texte du presse-papiers du support. Renvoie true si un champ de texte a le focus : le support ne doit pas le coller en plus. */
+    paste(text){
+        const target = this.#textTarget();
+        if(target === null) return false;
+        if(text !== "") target.paste(text);
+        return true;
     }
 
     // === DÉPÔT DE FICHIERS OU DE TEXTE VENUS DU SUPPORT ===
@@ -238,7 +291,31 @@ export class Dispatcher {
             else if(L || R) cursor = "ew-resize";
             else if(T || B) cursor = "ns-resize";
         }
+        // Quand Control ne demande rien de particulier, le contrôle survolé peut choisir son curseur.
+        if(cursor === "default" && transformation.control === null && mousehover.control && typeof mousehover.control.mouseCursor === 'function')
+            cursor = mousehover.control.mouseCursor();
         return cursor;
+    }
+
+    /** Le champ de texte qui a le focus, ou null. */
+    #textTarget(){
+        const focus = Core.focus;
+        if(focus === null || focus === undefined) return null;
+        return typeof focus.insertAtCursor === 'function' && typeof focus.paste === 'function' ? focus : null;
+    }
+
+    /** Le champ de texte se sert-il de cette touche ? Il le dit par acceptsKey ; sinon, les touches d'un champ de texte. */
+    #usesKey(keys){
+        const target = this.#textTarget();
+        if(target === null) return false;
+        if(typeof target.acceptsKey === 'function') return target.acceptsKey(keys) === true;
+        const key = keys.key;
+        if(typeof key !== 'string' || key.length === 0) return false;
+        if((keys.ctrl || keys.meta) && !keys.alt)
+            return ['a', 'z', 'y'].includes(key.toLowerCase()) || ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Backspace', 'Delete'].includes(key);
+        if(keys.alt && !keys.ctrl) return false;
+        return [...key].length === 1
+            || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Backspace', 'Delete', 'Enter', 'Tab'].includes(key);
     }
 
     /**

@@ -1,7 +1,7 @@
 import '../runtime.js';
 import { Core } from '../core.js';
 import { FactoryForm } from '../form.js';
-import { FactoryRichText } from './richtext.js';
+import { FactoryRichText } from './factoryrichtext.js';
 
 /**
  * La page de démonstration du texte enrichi : une fenêtre, un champ enrichi, et une barre de boutons.

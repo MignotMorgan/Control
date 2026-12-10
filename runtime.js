@@ -1,5 +1,4 @@
 import { Dispatcher } from './dispatcher.js';
-import { Core } from './core.js';
 
 /**
  * L'adaptateur du navigateur : le seul fichier de Control qui parle au navigateur.
@@ -12,12 +11,9 @@ import { Core } from './core.js';
  * Pour les champs de texte, il apporte en plus ce que seul le navigateur sait faire :
  *   - le presse-papiers du système (copier, couper, coller) ;
  *   - les caractères composés : accents à touche morte (^ puis e), claviers à méthode de saisie, émojis ;
- *   - l'annulation des raccourcis du navigateur dont le champ se sert (Tab, Espace, Ctrl+U…) ;
- *   - le curseur de souris que demande le contrôle survolé.
- * Un « champ de texte » est ici le contrôle qui a le focus, s'il a les méthodes insertAtCursor(text)
- * et paste(text). Deux méthodes facultatives sont lues si le contrôle les a :
- *   - acceptsKey(keys) sur le contrôle qui a le focus : true si le champ se sert de la touche ;
- *   - mouseCursor() sur le contrôle survolé : le curseur à afficher ('text', 'default'…).
+ *   - l'annulation des raccourcis du navigateur dont le champ se sert (Tab, Espace, Ctrl+U…).
+ * Il ne connaît pas les contrôles : c'est le répartiteur qui dit si un champ de texte a le focus
+ * (acceptsText), qui lui remet le texte (text, copy, cut, paste) et qui dit si une touche a servi (keyDown).
  */
 const dispatcher = new Dispatcher();
 
@@ -61,14 +57,6 @@ function showCursor(cursor){
     if(cursor !== null) document.body.style.cursor = cursor;
 }
 
-/** Quand Control ne demande rien de particulier ('default'), le contrôle survolé peut choisir son curseur. */
-function cursorOf(cursor){
-    if(cursor !== 'default') return cursor;
-    const hover = Core.mousehover.control;
-    if(hover === null || hover === undefined || typeof hover.mouseCursor !== 'function') return cursor;
-    return hover.mouseCursor();
-}
-
 // === SAISIE DE TEXTE ===
 
 // Une zone de saisie invisible. Tant qu'un champ de texte de Control a le focus, c'est elle qui a le focus
@@ -76,13 +64,6 @@ function cursorOf(cursor){
 let input = null;
 // Une touche morte (^, ¨…) vient d'être frappée : le caractère suivant arrivera composé, par la zone de saisie.
 let dead = false;
-
-/** Le champ de texte qui a le focus dans Control, ou null. */
-function textTarget(){
-    const focus = Core.focus;
-    if(focus === null || focus === undefined) return null;
-    return typeof focus.insertAtCursor === 'function' && typeof focus.paste === 'function' ? focus : null;
-}
 
 function createInput(){
     const element = document.createElement('textarea');
@@ -113,7 +94,7 @@ function inputReady(){
 function syncInput(){
     if(input === null) return;
     const active = document.activeElement;
-    if(textTarget() !== null){
+    if(dispatcher.acceptsText()){
         if(active === null || active === document.body) input.focus({ preventScroll: true });
     } else if(active === input){
         input.blur();
@@ -125,8 +106,7 @@ function flushInput(){
     const text = input.value;
     input.value = '';
     dead = false;
-    const target = textTarget();
-    if(text !== '' && target !== null) target.insertAtCursor(text);
+    if(text !== '') dispatcher.text(text);
 }
 
 function onInput(e){
@@ -149,42 +129,27 @@ function isClipboardKey(e){
     return e.shiftKey && (key === 'insert' || key === 'delete');
 }
 
-/** Le champ se sert-il de cette touche ? Il le dit par acceptsKey ; sinon, les touches d'un champ de texte. */
-function usesKey(target, keys){
-    if(typeof target.acceptsKey === 'function') return target.acceptsKey(keys) === true;
-    const key = keys.key;
-    if(typeof key !== 'string' || key.length === 0) return false;
-    if((keys.ctrl || keys.meta) && !keys.alt)
-        return ['a', 'z', 'y'].includes(key.toLowerCase()) || ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Backspace', 'Delete'].includes(key);
-    if(keys.alt && !keys.ctrl) return false;
-    return [...key].length === 1
-        || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Backspace', 'Delete', 'Enter', 'Tab'].includes(key);
-}
-
 function onCopy(e){
-    const target = textTarget();
-    if(target === null || !inputReady() || !e.clipboardData || typeof target.copy !== 'function') return;
-    const text = target.copy();
-    if(typeof text !== 'string' || text === '') return;
+    if(!inputReady() || !e.clipboardData) return;
+    const text = dispatcher.copy();
+    // Rien à copier : le navigateur garde la main, et le presse-papiers n'est pas vidé.
+    if(text === '') return;
     e.clipboardData.setData('text/plain', text);
     e.preventDefault();
 }
 
 function onCut(e){
-    const target = textTarget();
-    if(target === null || !inputReady() || !e.clipboardData || typeof target.cut !== 'function') return;
-    const text = target.cut();
-    if(typeof text !== 'string' || text === '') return;
+    if(!inputReady() || !e.clipboardData) return;
+    const text = dispatcher.cut();
+    if(text === '') return;
     e.clipboardData.setData('text/plain', text);
     e.preventDefault();
 }
 
 function onPaste(e){
-    const target = textTarget();
-    if(target === null || !inputReady() || !e.clipboardData) return;
-    const text = e.clipboardData.getData('text/plain');
-    e.preventDefault();
-    if(text !== '') target.paste(text);
+    if(!inputReady() || !e.clipboardData) return;
+    // Un champ de texte l'a reçu : le navigateur ne doit pas l'écrire en plus dans la zone de saisie.
+    if(dispatcher.paste(e.clipboardData.getData('text/plain'))) e.preventDefault();
 }
 
 // === ÉVÉNEMENTS ===
@@ -196,7 +161,7 @@ let lastClient = null;
 function onMouseMove(e){
     lastClient = { clientX: e.clientX, clientY: e.clientY };
     const buttons = typeof e.buttons === 'number' ? e.buttons : null;
-    showCursor(cursorOf(dispatcher.pointerMove(pageX(e), pageY(e), buttons)));
+    showCursor(dispatcher.pointerMove(pageX(e), pageY(e), buttons));
 }
 
 function onMouseDown(e){
@@ -213,7 +178,7 @@ function onMouseUp(e){
 // boutons (null), pour que le survol, le curseur et un glisser en cours suivent.
 function onScroll(){
     if(lastClient === null) return;
-    showCursor(cursorOf(dispatcher.pointerMove(pageX(lastClient), pageY(lastClient), null)));
+    showCursor(dispatcher.pointerMove(pageX(lastClient), pageY(lastClient), null));
 }
 
 function onBlur(){
@@ -222,8 +187,8 @@ function onBlur(){
 
 function onKeyDown(e){
     // Un champ de texte a le focus, et la zone de saisie aussi : le navigateur peut écrire pour nous.
-    const target = inputReady() ? textTarget() : null;
-    if(target !== null){
+    const ready = inputReady() && dispatcher.acceptsText();
+    if(ready){
         // Une composition est en cours (méthode de saisie) : ses touches ne sont pas pour le champ.
         if(e.isComposing || e.key === 'Process' || e.keyCode === 229) return;
         if(e.key === 'Dead'){ dead = true; return; }
@@ -235,10 +200,8 @@ function onKeyDown(e){
             if(producesText(e)) return;
         }
     }
-    const keys = keysOf(e);
-    dispatcher.keyDown(keys);
     // Le champ s'est servi de la touche : le navigateur ne doit pas s'en servir aussi.
-    if(target !== null && usesKey(target, keys)) e.preventDefault();
+    if(dispatcher.keyDown(keysOf(e)) && ready) e.preventDefault();
 }
 
 function onKeyUp(e){
