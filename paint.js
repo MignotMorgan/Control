@@ -36,7 +36,6 @@ export class PaintCanvas extends Paint {
     constructor(x, y, width, height, hide = false){
         super(x, y, width, height, hide);
         this.canvas = document.createElement('canvas');
-        this.canvas.style.border = '2px solid black';
         if(this.hide)
             this.canvas.style.display = 'none';
         this.canvas.style.position = 'absolute';
