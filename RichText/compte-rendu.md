@@ -1,0 +1,162 @@
+# Texte enrichi : compte rendu
+
+Ce dossier ajoute à Control un champ de texte enrichi : gras, italique, souligné, barré, couleur, taille, police, titres, alignement, listes à puces et numérotées, retrait, images dans le texte.
+
+Pour l'essayer : servir le dossier `Control` par un serveur web local et ouvrir `RichText/demo.html`.
+
+## 1. Ce qui a été fait
+
+| Fichier | Rôle | Lignes |
+|---|---|---|
+| `richstyle.js` | `CharStyle` (style de caractères) et `ParagraphStyle` (style de paragraphe) | 167 |
+| `richdocument.js` | `RichDocument` : le texte, ses styles, ses paragraphes, ses images | 339 |
+| `richlayout.js` | `RichLayout` : la mise en lignes (repli, hauteurs, alignement, listes) | 361 |
+| `controlrichtext.js` | `ControlRichText` : le contrôle (curseur, sélection, historique, gestes) | 663 |
+| `drawrichtext.js` | `DrawRichText` : le dessin | 136 |
+| `inputrichtext.js` | `MouseRichText`, `KeyboardRichText` : souris et clavier | 90 |
+| `richtext.js` | `FactoryRichText`, et le point d'entrée du dossier | 26 |
+| `demo.html`, `demo.js` | La page de démonstration | 133 |
+
+Un seul fichier existant a été modifié, comme demandé : `Control/runtime.js` (voir le point 4).
+
+Utilisation :
+
+```js
+import { FactoryRichText } from './RichText/richtext.js';
+
+const editor = new FactoryRichText().create(20, 20, 500, 300);
+form.add(editor);
+editor.insertAtCursor('Bonjour');
+editor.select(0, 7);
+editor.toggleBold();
+const saved = editor.toJSON();   // à enregistrer
+editor.fromJSON(saved);          // à relire
+```
+
+## 2. Comment c'est construit
+
+### Le document : un texte et des étiquettes
+
+Le document n'est pas un arbre (document, paragraphes, morceaux). C'est une « chaîne attribuée », le modèle de Quill et de la plupart des éditeurs en ligne :
+
+- `text` : tout le texte, dans une seule chaîne. Un `'\n'` termine un paragraphe. Une image y occupe un caractère réservé (`OBJECT`, U+FFFC).
+- `runs` : des morceaux qui se suivent et couvrent tout le texte. Chacun a une longueur et un style de caractères. Deux voisins de même style sont toujours réunis.
+- `paragraphs` : un style par paragraphe (alignement, liste, titre, retrait).
+
+Ce choix a trois conséquences utiles :
+
+1. Une position reste un simple nombre, comme dans `ControlText`. Le curseur, la sélection, les mots et le clic se calculent de la même façon.
+2. Toute modification passe par une seule méthode, `splice(début, fin, fragment)`. Les autres (`replace`, `insertImage`…) l'appellent.
+3. Les tableaux ne sont jamais modifiés sur place : on en crée de nouveaux. Garder un état pour « annuler » ne copie donc rien.
+
+Les styles sont partagés : `CharStyle.get({ bold: true })` rend toujours le même objet pour les mêmes valeurs. On compare deux styles avec `===`, et mille morceaux en gras ne créent qu'un style.
+
+### La mise en page
+
+`RichLayout` découpe chaque paragraphe en « atomes » : un mot avec ses espaces, ou une image. Il remplit les lignes atome par atome.
+
+- Un mot écrit en plusieurs styles n'est pas coupé entre deux styles.
+- Un mot plus large que la ligne est coupé au caractère.
+- Chaque ligne a sa hauteur : celle de sa plus grande police ou de sa plus grande image. Tous les segments reposent sur la même ligne de base.
+- L'alignement, le retrait, la puce ou le numéro sont calculés ici.
+
+Les largeurs mesurées sont gardées en mémoire. La mise en page n'est refaite que si le document, la largeur ou la police change.
+
+### Le contrôle
+
+`ControlRichText` n'hérite pas de `ControlText` : son texte n'est pas une chaîne, et ses lignes n'ont pas toutes la même hauteur. Il en reprend les noms de méthodes et les gestes, pour qu'on passe de l'un à l'autre sans surprise.
+
+Ce qui est propre au texte enrichi :
+
+- **Le style de frappe.** Ctrl+B sans sélection règle le style du prochain caractère. Il est oublié dès que le curseur bouge.
+- **Les listes.** Entrée continue la liste ; Entrée sur un élément vide en sort. Tab et Maj+Tab changent le retrait. Retour arrière au début d'un élément retire la liste, puis le retrait, puis rejoint le paragraphe d'avant.
+- **Les titres.** Entrée à la fin d'un titre commence un paragraphe normal.
+- **Le presse-papiers.** Le texte simple part dans le presse-papiers commun. La mise en forme et les images sont gardées à part dans Control : recoller le même texte dans un champ enrichi les retrouve.
+- **L'enregistrement.** `toJSON()` et `fromJSON(json)`. Un JSON invalide est refusé en entier et laisse le document comme avant.
+
+## 3. Ce qui manque
+
+Je le dis clairement, pour qu'on ne le découvre pas à l'usage.
+
+- **Pas de tableaux, de colonnes, de pages, ni de texte qui contourne une image.** Le modèle plat ne les porte pas : il faudrait un arbre. J'avais dit plus tôt qu'un arbre était nécessaire dès les listes et les images : c'était trop fort, le modèle plat les porte très bien.
+- **Pas de texte justifié, pas de liens, pas de surlignage, pas d'exposant.**
+- **Le formatage ne passe pas vers d'autres logiciels.** Copier depuis le champ vers Word donne du texte simple, et inversement. Il faudrait lire et écrire du HTML dans le presse-papiers.
+- **Les images ne se redimensionnent pas à la souris**, et ne peuvent pas être collées depuis le presse-papiers.
+- **Pas de barre d'outils dans Control.** Control n'a pas de bouton. La démonstration utilise des boutons HTML.
+- **Écriture de droite à gauche (arabe, hébreu) : non gérée.** Comme dans `ControlText`.
+- **Très longs documents.** La mise en page est refaite en entier à chaque modification. C'est sans effet sur quelques pages ; sur des centaines, il faudrait ne refaire que le paragraphe modifié.
+
+## 4. Ce qui a changé dans runtime.js
+
+`runtime.js` est le seul fichier qui parle au navigateur. Trois choses ne pouvaient venir que de lui. Elles servent le champ enrichi, et aussi le champ de texte simple (`ControlText`), sans modifier celui-ci.
+
+**Le défaut avant.** Aucune touche n'était annulée : Tab quittait la page, Espace la faisait défiler, Ctrl+U ouvrait le code source en plus de souligner. Le presse-papiers était interne à Control : impossible de coller un texte venu d'ailleurs. Les accents à touche morte (`^` puis `e`) dépendaient de ce que le navigateur voulait bien mettre dans l'événement de touche.
+
+**Ce qui est fait.**
+
+1. **Une zone de saisie invisible.** Tant qu'un champ de texte a le focus dans Control, une zone de texte d'un pixel a le focus du navigateur. Le navigateur y écrit les caractères composés (touche morte, méthode de saisie des claviers asiatiques, panneau d'émojis), et `runtime.js` les envoie au champ par `insertAtCursor`.
+2. **Le presse-papiers du système.** Ctrl+C, Ctrl+X et Ctrl+V déclenchent les événements `copy`, `cut` et `paste` du navigateur. `runtime.js` y appelle `copy()`, `cut()` et `paste(text)` du champ.
+3. **Les touches annulées.** Si le champ se sert d'une touche, le navigateur ne s'en sert plus. Le champ le dit par `acceptsKey(keys)` s'il a cette méthode ; sinon `runtime.js` applique la liste habituelle d'un champ de texte. F5, Ctrl+R, Ctrl+T et les autres raccourcis du navigateur restent au navigateur.
+4. **Le curseur de souris.** Quand Control ne demande rien, le contrôle survolé peut choisir son curseur par `mouseCursor()`. Le champ enrichi montre la barre de texte au-dessus de son texte.
+
+**Ce qui ne change pas.** Un contrôle qui n'est pas un champ de texte reçoit ses touches comme avant, et aucune n'est annulée. Si un autre élément de la page a le focus du navigateur (un `<input>` de la page hôte), la zone de saisie ne le lui prend pas.
+
+**Trois points à connaître.**
+
+- Un « champ de texte » est reconnu à ses méthodes : `insertAtCursor` et `paste`. `runtime.js` lit donc `Core.focus` directement. L'endroit propre serait le répartiteur (`dispatcher.js`), avec des méthodes comme `text(…)`, `copy()`, `paste(…)` : je n'avais pas le droit de le modifier.
+- Si le support ne sait pas créer une vraie zone de saisie, `runtime.js` s'en passe et les champs marchent par les touches seules, comme avant. Cette garde existe pour une raison précise : les tests de la vue de MapIso chargent `runtime.js` avec un faux document très simple, dans `tests/view/harness.js`, que je n'avais pas le droit de modifier.
+- La fenêtre de choix d'une méthode de saisie (claviers asiatiques) s'ouvre en haut à gauche de la page, et non près du curseur : la zone invisible ne suit pas le curseur.
+
+## 5. Vérifications
+
+**Tests sous Node** (dans `MapIso/tests/control`, hors du dépôt comme les autres) :
+
+- `richtext.test.js` : 102 tests. Styles, document, mise en page, puis le contrôle piloté par le répartiteur comme le ferait le navigateur : frappe, mise en forme, listes, images, dessin, annuler, presse-papiers, enregistrement, souris, défilement.
+- `runtime.test.js` : 31 tests. `runtime.js` chargé avec un faux navigateur : zone de saisie, touches annulées, touche morte, méthode de saisie, presse-papiers, curseur.
+- La suite complète de MapIso passe : 86 groupes, aucun échec.
+
+**Mutations.** Un script introduit un défaut à la fois dans le code (une garde retirée, un `<` changé en `<=`, un `&&` en `||`…) et vérifie qu'un test échoue. Les premiers passages ont montré des trous : les mots, les émojis, le dessin de la sélection et du curseur, plusieurs cas limites. 46 tests ont été ajoutés pour les combler (40 pour le dossier, 6 pour `runtime.js`), sans qu'aucun ne révèle de défaut dans le code. Résultat final :
+
+| Fichier | Mutations détectées |
+|---|---|
+| `richstyle.js` | 49 sur 50 |
+| `richdocument.js` | 141 sur 156 |
+| `richlayout.js` | 108 sur 146 |
+| `controlrichtext.js` | 147 sur 198 |
+| `drawrichtext.js` | 38 sur 45 |
+| `inputrichtext.js` | 12 sur 13 |
+| `runtime.js` | 68 sur 79 |
+| Total | 563 sur 687 (82 %) |
+
+J'ai lu les 124 mutations qui restent. Elles sont de trois sortes : celles qui ne changent rien au comportement (une borne où les deux écritures donnent le même résultat, une garde de simple économie) ; quelques seuils fins de la souris (zone de la barre de défilement au pixel près, délai exact du double clic) ; et, dans `runtime.js`, du code ancien que les tests de la vue de MapIso couvrent déjà.
+
+**Dans Edge** (sans fenêtre, par une page de sonde) :
+
+- la démonstration s'affiche correctement : titres, styles mêlés, liste numérotée à deux niveaux, image, paragraphe centré, sélection, barre de défilement ;
+- la zone de saisie prend le focus, le rend, et ne le prend pas à un `<input>` de la page ;
+- les touches attendues sont annulées, les autres non ;
+- copier, couper, coller par les événements du navigateur, avec leur propre presse-papiers d'essai : le vôtre n'a pas été touché ;
+- les sondes existantes du champ de texte simple et de MapIso donnent le même relevé qu'avant la modification de `runtime.js`.
+
+**Ce que je n'ai pas pu vérifier.** Les événements de la sonde sont fabriqués par un script. Deux choses demandent une vraie main sur un vrai clavier, dans `demo.html` :
+
+1. taper `^` puis `e` : on doit voir un seul `ê` ;
+2. copier un texte dans un autre logiciel et le coller dans le champ, puis l'inverse.
+
+La logique est testée ; ce qui ne l'est pas, c'est que le navigateur envoie bien les événements dans l'ordre que j'attends.
+
+## 6. Défauts connus, non corrigés
+
+- **Touches tapées dans un autre élément de la page.** Si un `<input>` de la page hôte a le focus du navigateur pendant qu'un champ de Control a le focus de Control, les touches vont aux deux. C'était déjà le cas avant ; je ne l'ai pas changé, pour ne pas modifier le comportement de MapIso sans le demander.
+- **Alt+flèche gauche** déplace le curseur dans le champ, et le navigateur revient aussi à la page précédente. Même comportement dans `ControlText`.
+- **Le champ de texte simple ne montre pas la barre de texte** au survol : il lui faudrait une méthode `mouseCursor()`, dans `controltext.js`.
+
+## 7. Suites possibles
+
+Par ordre d'utilité, à mon avis :
+
+1. Un contrôle bouton dans Control, puis une vraie barre d'outils.
+2. Déplacer dans `dispatcher.js` ce que `runtime.js` fait aujourd'hui en lisant `Core.focus`.
+3. Donner `acceptsKey` et `mouseCursor` à `ControlText`.
+4. Le presse-papiers en HTML, pour échanger la mise en forme avec d'autres logiciels.
+5. Redimensionner une image à la souris.
