@@ -703,7 +703,7 @@ export class ControlText extends Control {
      * pour que le support n'en fasse pas autre chose en plus (Tab qui quitte la page, Espace qui la fait défiler).
      * C'est le reflet de KeyboardText.keyDown : un raccourci ajouté là-bas doit l'être ici.
      *   - Copier, couper et coller répondent false : le support les envoie par son presse-papiers.
-     *   - Alt seul répond false : le support garde ses raccourcis.
+     *   - Alt seul répond false : le support garde ses raccourcis, et le champ ne fait rien de la touche.
      *   - En lecture seule, seuls les déplacements, Échap et Ctrl+A servent.
      */
     acceptsKey(keys){
@@ -992,6 +992,8 @@ export class KeyboardText extends Keyboard {
         const shift = modifiers.shift;
         // Ctrl+Alt est AltGr sur un clavier Windows : il tape des caractères (@, €), ce n'est pas un raccourci.
         const command = (modifiers.ctrl || modifiers.meta) && !modifiers.alt;
+        // Alt seul : la touche est un raccourci du support (Alt+flèche gauche : la page précédente), pas pour le champ.
+        if(modifiers.alt && !modifiers.ctrl) return;
 
         if (command) {
             switch (key.toLowerCase()) {

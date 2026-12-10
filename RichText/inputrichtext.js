@@ -42,6 +42,8 @@ export class KeyboardRichText extends Keyboard {
         const shift = modifiers.shift;
         // Ctrl+Alt est AltGr sur un clavier Windows : il tape des caractères (@, €), ce n'est pas un raccourci.
         const command = (modifiers.ctrl || modifiers.meta) && !modifiers.alt;
+        // Alt seul : la touche est un raccourci du support (Alt+flèche gauche : la page précédente), pas pour le champ.
+        if(modifiers.alt && !modifiers.ctrl) return;
 
         if(command){
             switch(key.toLowerCase()){

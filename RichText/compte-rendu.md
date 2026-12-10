@@ -157,10 +157,20 @@ Les chiffres de `runtime.js` sont ceux d'après le déplacement : le fichier est
 1. taper `^` puis `e` donne un seul `ê` ;
 2. un texte copié dans un autre logiciel se colle dans le champ, et l'inverse.
 
-## 6. Défauts connus, non corrigés
+## 6. Défauts connus
 
-- **Touches tapées dans un autre élément de la page.** Si un `<input>` de la page hôte a le focus du navigateur pendant qu'un champ de Control a le focus de Control, les touches vont aux deux. C'était déjà le cas avant ; je ne l'ai pas changé, pour ne pas modifier le comportement de MapIso sans le demander.
-- **Alt+flèche gauche** déplace le curseur dans le champ, et le navigateur revient aussi à la page précédente. Même comportement dans `ControlText`.
+Deux défauts étaient notés ici. Ils sont traités (10 décembre 2026).
+
+- **Alt+flèche gauche déplaçait le curseur**, en plus de faire revenir le navigateur à la page précédente. Corrigé : le clavier du champ enrichi, comme celui de `ControlText`, ignore toute touche tapée avec Alt seul. AltGr écrit toujours.
+- **Les touches tapées dans un champ HTML de la page allaient aussi à Control.** Réglé pour le cas courant : un clic hors de tout contrôle retire maintenant le focus de Control (`dispatcher.js`), donc cliquer dans un champ HTML désactive le champ de Control. Cliquer à côté d'un champ le désactive aussi.
+
+Trois cas restent ouverts, qu'aucune page n'a aujourd'hui :
+
+1. un élément HTML atteint sans clic, par la touche Tab ou par programme : Control garde son focus et reçoit aussi les touches ;
+2. un élément HTML posé par-dessus un canvas : Control calcule le survol par coordonnées, croit que le clic est pour le contrôle du dessous et lui donne le focus. Ce cas dépasse le clavier : le clic agit aussi sur ce contrôle ;
+3. un élément HTML qui arrête son clic avant qu'il n'arrive à Control : Control garde son focus. Les boutons de la démonstration le font exprès, pour que le champ garde sa sélection.
+
+Le jour où une page superposera du HTML à un canvas, il faudra traiter la souris et le clavier ensemble.
 
 ## 7. Suites possibles
 

@@ -341,6 +341,9 @@ export class Dispatcher {
             } else {
                 mousehover.control.Mouse.clickLeft();
             }
+        } else {
+            // Un appui hors de tout contrôle : plus aucun contrôle n'a le focus, et les touches ne vont plus à personne.
+            Core.focus = null;
         }
     }
 
@@ -370,6 +373,8 @@ export class Dispatcher {
             mousehover.control.onFocus();
             mousehover.control.Transformation.on();
             mousehover.control.Mouse.clickRight();
+        } else {
+            Core.focus = null;
         }
     }
 
