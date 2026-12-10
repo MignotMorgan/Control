@@ -46,7 +46,9 @@ export class DragDropManager {
     if(dnd.armed && !dnd.active){ this.reset(); return; }
     if(target === null){ this.restore(); return; }
     let valid = control.Drag.validate(target) && target.Drop.validate(control);
-    if(valid && target !== control ){
+    // La cible doit aussi avoir la place : sinon le contrôle, déjà retiré de
+    // son parent, ne serait plus nulle part. Refusé, il revient à sa place.
+    if(valid && target !== control && target.Lineage.accepts(control)){
       const mouseFormX = mouse.x - target.form.Inside.x;
       const mouseFormY = mouse.y - target.form.Inside.y;
       const desiredFormX = mouseFormX - dnd.offsetX;

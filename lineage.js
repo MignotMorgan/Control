@@ -14,10 +14,22 @@ export class Lineage {
     set Max(value){ this.max = value; }
     get Parent(){ return this.parent; }
     set Parent(value){ this.parent = value; }
-    add(control){
-        if(!control || control === this.control) return false;
+    /**
+     * Ce contrôle accepterait-il cet enfant ? Sans aucun effet : add et le
+     * glisser-déposer le demandent avant de toucher à quoi que ce soit.
+     * Refusé : rien, lui-même, un de ses ancêtres (ce serait une boucle),
+     * ou plus de place (max). Un enfant déjà là est toujours accepté.
+     */
+    accepts(control){
+        if(!control) return false;
+        if(this.isAncestor(control)) return false;
+        if(control.parent === this.control) return true;
         if(this.max === 0) return false;
         if(this.max > -1 && this.max <= this.children.length) return false;
+        return true;
+    }
+    add(control){
+        if(!this.accepts(control)) return false;
         if(control.parent === this.control) return true;
         if(control.parent) control.parent.Lineage.remove(control);
 
