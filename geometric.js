@@ -37,7 +37,10 @@ export class Rectangle {
         return this.contains(mouse.x, mouse.y);
     }
     contains(x, y){
-        const form = this.control.form;
+        const control = this.control;
+        const form = control.form;
+        // Hors de toute fenêtre (jamais ajouté, ou retiré depuis) : pas affiché, donc sous aucun point.
+        if(form === null || !control.Lineage.isAncestor(form)) return false;
         return ( x > form.Inside.x +  this.Absolute.x && x < form.Inside.x + this.Absolute.x + this.Size.width 
             && y > form.Inside.y + this.Absolute.y && y < form.Inside.y + this.Absolute.y + this.Size.height );
     }
