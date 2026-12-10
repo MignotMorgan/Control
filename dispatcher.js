@@ -69,18 +69,11 @@ export class Dispatcher {
 
     /**
      * La molette, déjà ramenée à un déplacement (dx, dy). Elle va au contrôle
-     * survolé, sinon à celui qui a le focus.
+     * survolé, et à personne hors de tout contrôle : la page défile alors.
      * Renvoie true si le contrôle s'en est servi : la page ne doit pas défiler.
      */
     wheel(dx, dy){
-        const focus = Core.focus;
-        const mousehover = Core.mousehover;
-        let target = null;
-        if(mousehover.control){
-            target = mousehover.control;
-        } else if(focus){
-            target = focus;
-        }
+        const target = Core.mousehover.control;
         if(target && target.Input && target.Input.Mouse && typeof target.Input.Mouse.wheel === 'function')
             return target.Input.Mouse.wheel(dx, dy) === true;
         return false;
