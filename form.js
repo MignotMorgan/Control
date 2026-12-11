@@ -2,7 +2,7 @@ import { Control } from './control.js';
 import { Core } from './core.js';
 import { Draw } from './draw.js';
 import { Move, Resize, Scale } from './transformation.js';
-import { Rectangle, Point, Size, Border } from './geometric.js';
+import { Point } from './geometric.js';
 import { PaintCanvas } from './paint.js';
 import { Factory } from './factory.js';
 
@@ -87,9 +87,6 @@ export class Form extends Control {
 export class DrawForm extends Draw {
     constructor(control){
         super(control);
-    }
-    draw(){
-        super.draw();
     }
     drawChildren(){
         super.drawChildren();

@@ -221,7 +221,7 @@ export class Dispatcher {
         for(let i = 0; i < controls.length; i++){
             controls[i].Paint.clear();
             controls[i].update();
-            controls[i].onDraw(undefined);
+            controls[i].onDraw();
         }
     }
 
@@ -381,7 +381,6 @@ export class Dispatcher {
     #upRight(){
         const mouse = Core.mouse;
         const mousehover = Core.mousehover;
-        mouse.time = mouse.up - mouse.down;
 
         if( mousehover.control !== null){
             mousehover.control.Mouse.clickRightUp();

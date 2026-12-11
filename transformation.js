@@ -14,9 +14,6 @@ export class Move {
         const x = mouse.x - control.form.Inside.x - transformation.offsetX;
         const y = mouse.y - control.form.Inside.y - transformation.offsetY;
 
-        // Bring the whole ancestry to the absolute front during move
-        //if(control && control.Lineage){ control.Lineage.bringHierarchyToFront(control); }
-
         const parent = control.parent;
         if( parent && parent.clip){ this.to(x, y); }
         else{ this.toIn(x, y); }
@@ -181,12 +178,8 @@ export class Resize {
     }
     to(width, height=width){
         const control = this.control;
-        const border = control.Border;
         control.Size.width = width;
         control.Size.height = height;
-
-        if(control.clip === true){
-        }
 
         if( control.children !== null )
             for(let i = 0; i < control.children.length; i++)
@@ -213,9 +206,6 @@ export class Scale {
         border.top = border.top * ratio_height;
         border.bottom = border.bottom * ratio_height;
 
-        if(control.clip === true){
-        }
-
         if( control.children !== null )
             for(let i = 0; i < control.children.length; i++)
                 control.children[i].Scale.parentScale(ratio_width, ratio_height);
@@ -225,8 +215,6 @@ export class Scale {
         const parent = control.parent;
         control.Inside.x = parent === null ? x : x - parent.Absolute.x - parent.Border.left;
         control.Inside.y = parent === null ? y : y - parent.Absolute.y - parent.Border.top;
-        //control.x = x;
-        //control.y = y;
         control.Absolute.x = x;
         control.Absolute.y = y;
     }
@@ -243,10 +231,8 @@ export class Scale {
             if( (control.Size.width-border.left-border.right) * ratio_size.width < 2)ratio_size.width = 1;
             if( (control.Size.height-border.top-border.bottom) * ratio_size.height < 2)ratio_size.height = 1;
         }
-        if(control.canResize && control.Size.width * ratio_size.width < 2)ratio_size.width = 1;
-        else if(control.Size.width * ratio_size.width < 2)ratio_size.width = 1;
-        if(control.canResize && control.Size.height * ratio_size.height < 2)ratio_size.height = 1;
-        else if(control.Size.height * ratio_size.height < 2)ratio_size.height = 1;
+        if(control.Size.width * ratio_size.width < 2)ratio_size.width = 1;
+        if(control.Size.height * ratio_size.height < 2)ratio_size.height = 1;
         if( control.children !== null )
             for(let i = 0; i < control.children.length; i++)
                 ratio_size = control.children[i].Scale.minimumScale(ratio_size);

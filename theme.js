@@ -1,4 +1,3 @@
-import { Core } from './core.js';
 
 export class ThemeImages {
     static #images = new Map();

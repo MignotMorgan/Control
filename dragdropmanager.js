@@ -38,7 +38,6 @@ export class DragDropManager {
   }
   static dropControl(){
     const mouse = Core.mouse;
-    const mousehover = Core.mousehover;
     const dnd = Core.dragdrop;
     const control = dnd.control;
     let target = dnd.target;
@@ -81,25 +80,8 @@ export class DragDropManager {
     if(localX < threshold){ stepH = (threshold - localX) * speed; }
     else if(localX > innerW - threshold){ stepH = -(localX - (innerW - threshold)) * speed; }
     if(stepV === 0 && stepH === 0) return;
-/*
-    const dnd = Core.dragdrop;
-    if(dnd.active && dnd.control && dnd.control.Lineage.isAncestor(container)){
 
-      const oldX = dnd.control.Absolute.x;
-      const oldY = dnd.control.Absolute.y;
-      container.Move.scroll(stepV, stepH);
-      const newX = dnd.control.Absolute.x;
-      const newY = dnd.control.Absolute.y;
-
-      dnd.offsetX += newX - oldX;
-      dnd.offsetY += newY - oldY;
-    }
-    else{
-      container.Move.scroll(stepV, stepH);
-    }
-*/
     container.Move.scroll(stepV, stepH);
-
   }
    static restore(){
     const dnd = Core.dragdrop;

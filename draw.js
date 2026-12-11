@@ -76,7 +76,7 @@ export class Draw {
             this.drawBackgroundImage( rect.x, rect.y, rect.width, rect.height, this.Theme.backgroundImage, theme.image.mode);
         }
         if (theme.rectangle.lineWidth > 0){
-            paint.borderRectangleStyled(rect.x, rect.y, rect.width, rect.height, { color: theme.rectangle.color, lineWidth: theme.rectangle.lineWidth, style: theme.rectangle.style });
+            paint.borderRectangleStyled(rect.x, rect.y, rect.width, rect.height, { color: theme.rectangle.color, lineWidth: theme.rectangle.lineWidth });
         }
     }
     drawBackgroundImage(x, y, w, h, image, mode = 'stretch'){
