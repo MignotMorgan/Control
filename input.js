@@ -52,13 +52,13 @@ export class Mouse {
     // contrôle reçoit clickLeft puis clickLeftUp.
     // Le bouton du milieu, lui, sert à faire glisser : dragMiddle et
     // clickMiddleUp vont au contrôle de l'appui, même si la souris en sort.
-    clickLeft(){};
-    clickLeftUp(){};
-    clickRight(){};
-    clickRightUp(){};
-    clickMiddle(){};
-    clickMiddleUp(){};
-    dragMiddle(){};
+    clickLeft(){}
+    clickLeftUp(){}
+    clickRight(){}
+    clickRightUp(){}
+    clickMiddle(){}
+    clickMiddleUp(){}
+    dragMiddle(){}
     /**
      * La molette sur ce contrôle. Renvoie true si le contrôle s'en est servi :
      * la page ne défile pas alors. Par défaut, rien n'est fait et la page défile.

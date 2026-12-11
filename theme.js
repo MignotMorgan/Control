@@ -1,4 +1,3 @@
-
 export class ThemeImages {
     static #images = new Map();
     static get(url){

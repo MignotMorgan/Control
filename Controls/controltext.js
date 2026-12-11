@@ -1025,14 +1025,14 @@ export class ResizeText extends Resize {
     to(width, height){
         super.to(width, height);
         this.control.modified = true;
-    };
+    }
 }
 
 export class ScaleText extends Scale {
     to(ratio_width, ratio_height){
         super.to(ratio_width, ratio_height);
         this.control.modified = true;
-    };
+    }
 }
 
 export class FactoryText extends Factory{

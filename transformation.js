@@ -17,7 +17,7 @@ export class Move {
         const parent = control.parent;
         if( parent && parent.clip){ this.to(x, y); }
         else{ this.toIn(x, y); }
-    };
+    }
     to(x, y){
         const control = this.control;
         const parent = control.parent;
@@ -29,7 +29,7 @@ export class Move {
         if( control.children !== null )
             for(let i = 0; i < control.children.length; i++)
                 control.children[i].Move.parentMove();
-    };
+    }
     toIn(x, y){
         const control = this.control;
         const parent = control.parent;
@@ -38,7 +38,7 @@ export class Move {
         if( x < parent.Absolute.x + parent.Border.left ) x = parent.Absolute.x + parent.Border.left;
         if( y < parent.Absolute.y + parent.Border.top ) y = parent.Absolute.y + parent.Border.top;
         this.to(x, y);
-    };
+    }
     parentMove(){
         const control = this.control;
         const parent = control.parent;
@@ -47,7 +47,7 @@ export class Move {
         const y = parent.Absolute.y + parent.Border.top + control.Inside.y;
         if (parent.clip === true){ this.to(x, y); }
         else{ this.toIn(x, y); }
-    };
+    }
     scroll(stepV = 0, stepH = 0){
         const control = this.control;
         if(!control.clip) return;
@@ -104,8 +104,8 @@ export class Resize {
         let right = control.Absolute.x + control.Size.width;
         let bottom = control.Absolute.y + control.Size.height;
 
-        let minsizeWidth = border.left + border.right+1 > transformation.border*2 ? border.left + border.right+1 : transformation.border*2;
-        let minsizeHeight = border.top + border.bottom+1 > transformation.border*2 ? border.top + border.bottom+1 : transformation.border*2;
+        const minsizeWidth = Math.max(border.left + border.right + 1, transformation.border * 2);
+        const minsizeHeight = Math.max(border.top + border.bottom + 1, transformation.border * 2);
 
         if( transformation.left ){
             left = mouse.x - control.form.Inside.x;

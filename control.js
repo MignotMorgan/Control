@@ -47,9 +47,9 @@ export class Control {
     get canScale(){ return this.Geometric.Transformation.Scale.active; }
     set canScale(value){ this.Geometric.Transformation.Scale.active = value; }
 
-    get canDrag(){ return this.Lineage.Drag.active }
-    set canDrag(value){ this.Lineage.Drag.active = !!value }
-    get canDrop(){ return this.Lineage.Drop.active }
+    get canDrag(){ return this.Lineage.Drag.active; }
+    set canDrag(value){ this.Lineage.Drag.active = !!value; }
+    get canDrop(){ return this.Lineage.Drop.active; }
     set canDrop(value){ this.Lineage.Drop.active = !!value; }
 
     get form(){ return this.Lineage.form; }

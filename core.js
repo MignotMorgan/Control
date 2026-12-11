@@ -1,5 +1,3 @@
-
-
 export class Core {
     static #version = "1.0.0";
     static #controls = [];

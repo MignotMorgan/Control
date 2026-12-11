@@ -89,7 +89,7 @@ export class DrawForm extends Draw {
         super.drawChildren();
         const dnd = Core.dragdrop;
         if(dnd.control !== null)dnd.control.Draw.execute();
-    };
+    }
 }
 
 export class MoveForm extends Move {
@@ -99,7 +99,7 @@ export class MoveForm extends Move {
         let x = mouse.x - transformation.offsetX;
         let y = mouse.y - transformation.offsetY;
         this.to(x, y);
-    };
+    }
     to(x, y){
         const control = this.control;
         control.Paint.move(x, y);
@@ -116,10 +116,10 @@ export class ResizeForm extends Resize {
         const transformation = Core.transformation;
         const control = this.control;
         const border = control.Border;
-        var left = control.Inside.x;
-        var top = control.Inside.y;
-        var right = control.Inside.x + control.Size.width;
-        var bottom = control.Inside.y + control.Size.height;
+        let left = control.Inside.x;
+        let top = control.Inside.y;
+        let right = control.Inside.x + control.Size.width;
+        let bottom = control.Inside.y + control.Size.height;
 
         // Même minimum que Resize.on : une fenêtre trop petite ne pourrait plus être saisie.
         const minsizeWidth = Math.max(border.left + border.right + 1, transformation.border * 2);
@@ -131,12 +131,12 @@ export class ResizeForm extends Resize {
         if( transformation.bottom )bottom = Math.max(mouse.y, top + minsizeHeight);
 
         if(control.canScale){
-            var width = right - left;
-            var height = bottom - top;
-            var ratio_width = width / control.Size.width;
-            var ratio_height = height / control.Size.height;
+            const width = right - left;
+            const height = bottom - top;
+            const ratio_width = width / control.Size.width;
+            const ratio_height = height / control.Size.height;
 
-            var ratio_size = control.Scale.minimumScale( {width:ratio_width, height:ratio_height} );
+            const ratio_size = control.Scale.minimumScale( {width:ratio_width, height:ratio_height} );
             if(transformation.left && ratio_size.width === 1)left = control.Inside.x;
             if(transformation.top && ratio_size.height === 1)top = control.Inside.y;
             if(transformation.left || transformation.top)
@@ -148,7 +148,7 @@ export class ResizeForm extends Resize {
                 control.Move.to(left, top);
             this.to(right - left, bottom - top);
         }
-    };
+    }
     to(width, height){
         const control = this.control;
         control.Paint.resize(width, height);
@@ -157,9 +157,9 @@ export class ResizeForm extends Resize {
         control.Size.height = height;
 
         if( control.children != null )
-            for(var i = 0; i < control.children.length; i++)
+            for(let i = 0; i < control.children.length; i++)
                 control.children[i].Resize.parentResize();
-    };
+    }
 }
 
 export class ScaleForm extends Scale {
@@ -177,9 +177,9 @@ export class ScaleForm extends Scale {
         border.bottom = border.bottom * ratio_height;
 
         if( control.children != null )
-            for(var i = 0; i < control.children.length; i++)
+            for(let i = 0; i < control.children.length; i++)
                 control.children[i].Scale.parentScale(ratio_width, ratio_height);
-    };
+    }
 
     moveToScale(x, y){
         const control = this.control;
@@ -187,7 +187,7 @@ export class ScaleForm extends Scale {
         control.Inside.x = parent === null ? x : x - parent.Absolute.x - parent.Border.left;
         control.Inside.y = parent === null ? y : y - parent.Absolute.y - parent.Border.top;
         control.Paint.move(x, y);
-    };
+    }
 
 }
 
