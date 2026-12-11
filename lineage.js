@@ -40,7 +40,6 @@ export class Lineage {
         if(control.isForm()) return false;
         if(this.isWithin(control)) return false;
         if(control.parent === this.control) return true;
-        if(this.max === 0) return false;
         if(this.max > -1 && this.max <= this.children.length) return false;
         return true;
     }
@@ -145,11 +144,8 @@ export class Lineage {
     }
     /** Ce contrôle est-il dans container ? Vrai aussi s'il est container lui-même. */
     isWithin(container){
-        const control = this.control;
         const parent = this.parent;
-        if(control === container){ return true; }
-        else if (parent){ return parent.Lineage.isWithin(container); }
-        else { return false; }
+        return this.control === container || (parent !== null && parent.Lineage.isWithin(container));
     }
     updateChildren(){
         // Une copie : un enfant qui se retire pendant sa mise à jour ne fait pas sauter le suivant.
