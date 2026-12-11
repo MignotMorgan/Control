@@ -3,9 +3,6 @@ import { Mouse, Keyboard } from '../../input.js';
 
 /** La souris d'un ControlRichText : clic, Maj+clic, glisser, double et triple clic, molette. */
 export class MouseRichText extends Mouse {
-    constructor(control){
-        super(control);
-    }
     clickLeft(){
         super.clickLeft();
         this.control.mouseDown();
@@ -29,9 +26,6 @@ export class MouseRichText extends Mouse {
  * En lecture seule, seuls les déplacements, la sélection et la copie agissent.
  */
 export class KeyboardRichText extends Keyboard {
-    constructor(control){
-        super(control);
-    }
     keyDown(){
         super.keyDown();
         const control = this.control;

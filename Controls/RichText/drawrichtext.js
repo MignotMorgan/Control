@@ -10,9 +10,6 @@ const MARKER_GAP = 6;     // px entre la puce ou le numéro et le texte
  * Seules les lignes visibles sont dessinées.
  */
 export class DrawRichText extends Draw {
-    constructor(control){
-        super(control);
-    }
     draw(){
         super.draw();
         const control = this.control;

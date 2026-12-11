@@ -85,9 +85,6 @@ export class Form extends Control {
 }
 
 export class DrawForm extends Draw {
-    constructor(control){
-        super(control);
-    }
     drawChildren(){
         super.drawChildren();
         const dnd = Core.dragdrop;
@@ -96,9 +93,6 @@ export class DrawForm extends Draw {
 }
 
 export class MoveForm extends Move {
-    constructor(control){
-        super(control);
-    }
     on(){
         const mouse = Core.mouse;
         const transformation = Core.transformation;
@@ -117,9 +111,6 @@ export class MoveForm extends Move {
 }
 
 export class ResizeForm extends Resize {
-    constructor(control){
-        super(control);
-    }
     on(){
         const mouse = Core.mouse;
         const transformation = Core.transformation;
@@ -172,9 +163,6 @@ export class ResizeForm extends Resize {
 }
 
 export class ScaleForm extends Scale {
-    constructor(control){
-        super(control);
-    }
     to(ratio_width, ratio_height){
         const control = this.control;
         const border = control.Border;

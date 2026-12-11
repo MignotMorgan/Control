@@ -15,8 +15,6 @@ export class Core {
     static #AUTOSCROLL = 20;
     static #AUTOSCROLL_SPEED = 0.5;
 
-    constructor() {
-    }
     static get version(){ return this.#version; }
     static get controls(){ return this.#controls; }
     static get mouse(){ return this.#mouse; }

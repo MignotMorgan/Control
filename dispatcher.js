@@ -21,9 +21,6 @@ import { DragDropManager } from './dragdropmanager.js';
  */
 export class Dispatcher {
 
-    constructor(){
-    }
-
     // === SOURIS ===
 
     /**

@@ -859,10 +859,6 @@ export class ControlText extends Control {
 // ================================================
 
 export class DrawText extends Draw {
-    constructor(control) {
-        super(control);
-    }
-
     /** Dessine le fond et les enfants, puis le texte : sélection, lignes visibles, curseur, barre de défilement. */
     draw() {
         super.draw();
@@ -949,10 +945,6 @@ export class DrawText extends Draw {
 // ================================================
 
 export class MouseText extends Mouse {
-    constructor(control) {
-        super(control);
-    }
-
     /** Place le curseur (Maj : étend la sélection) ; double clic : le mot ; triple clic : le paragraphe. */
     clickLeft() {
         super.clickLeft();
@@ -977,10 +969,6 @@ export class MouseText extends Mouse {
 // ================================================
 
 export class KeyboardText extends Keyboard {
-    constructor(control) {
-        super(control);
-    }
-
     /** Raccourcis, déplacements, suppressions, puis saisie. En lecture seule, seuls les déplacements et la copie agissent. */
     keyDown() {
         super.keyDown();
@@ -1034,9 +1022,6 @@ export class KeyboardText extends Keyboard {
 }
 
 export class ResizeText extends Resize {
-    constructor(control){
-        super(control);
-    }
     to(width, height){
         super.to(width, height);
         this.control.modified = true;
@@ -1044,9 +1029,6 @@ export class ResizeText extends Resize {
 }
 
 export class ScaleText extends Scale {
-    constructor(control){
-        super(control);
-    }
     to(ratio_width, ratio_height){
         super.to(ratio_width, ratio_height);
         this.control.modified = true;
