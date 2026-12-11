@@ -1,4 +1,4 @@
-import { FactoryText, ControlText } from '../controltext.js';
+import { FactoryText, ControlText } from './controltext.js';
 import { Core } from '../core.js';
 
 export class ControlInfo extends ControlText {

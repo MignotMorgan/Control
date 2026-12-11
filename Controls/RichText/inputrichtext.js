@@ -1,5 +1,5 @@
-import { Core } from '../core.js';
-import { Mouse, Keyboard } from '../input.js';
+import { Core } from '../../core.js';
+import { Mouse, Keyboard } from '../../input.js';
 
 /** La souris d'un ControlRichText : clic, Maj+clic, glisser, double et triple clic, molette. */
 export class MouseRichText extends Mouse {

@@ -1,9 +1,9 @@
-import { Control } from './control.js';
-import { Core } from './core.js';
-import { Draw } from './draw.js';
-import { Mouse, Keyboard } from './input.js';
-import { Resize, Scale } from './transformation.js';
-import { Factory } from './factory.js';
+import { Control } from '../control.js';
+import { Core } from '../core.js';
+import { Draw } from '../draw.js';
+import { Mouse, Keyboard } from '../input.js';
+import { Resize, Scale } from '../transformation.js';
+import { Factory } from '../factory.js';
 
 /**
  * ControlText : un champ de texte éditable, sur une ou plusieurs lignes.

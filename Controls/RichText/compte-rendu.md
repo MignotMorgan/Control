@@ -2,7 +2,9 @@
 
 Ce dossier ajoute à Control un champ de texte enrichi : gras, italique, souligné, barré, couleur, taille, police, titres, alignement, listes à puces et numérotées, retrait, images dans le texte.
 
-Pour l'essayer : servir le dossier `Control` par un serveur web local et ouvrir `RichText/demo.html`.
+Pour l'essayer : servir le dossier `Control` par un serveur web local et ouvrir `Controls/RichText/demo.html`.
+
+*Le 11 décembre 2026, à votre demande, le dossier `RichText` et `controltext.js` ont été déplacés dans `Control/Controls/`, le dossier des contrôles de base. Les chemins de ce compte rendu suivent ; seuls les imports ont changé dans le code (`../` devient `../../` vers le cœur de Control, et l'image de la démo devient `../../Background.jpg`).*
 
 ## 1. Ce qui a été fait
 
@@ -22,7 +24,7 @@ Deux fichiers existants ont été modifiés : `Control/runtime.js`, puis `Contro
 Utilisation :
 
 ```js
-import { FactoryRichText } from './RichText/factoryrichtext.js';
+import { FactoryRichText } from './Controls/RichText/factoryrichtext.js';
 
 const editor = new FactoryRichText().create(20, 20, 500, 300);
 form.add(editor);

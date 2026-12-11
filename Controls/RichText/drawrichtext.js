@@ -1,6 +1,6 @@
-import { Core } from '../core.js';
-import { Draw } from '../draw.js';
-import { ThemeImages } from '../theme.js';
+import { Core } from '../../core.js';
+import { Draw } from '../../draw.js';
+import { ThemeImages } from '../../theme.js';
 
 const MARKER_GAP = 6;     // px entre la puce ou le numéro et le texte
 

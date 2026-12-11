@@ -1,7 +1,7 @@
-import { Control } from '../control.js';
-import { Core } from '../core.js';
+import { Control } from '../../control.js';
+import { Core } from '../../core.js';
 import { ControlText } from '../controltext.js';
-import { CharStyle, ParagraphStyle, MAX_INDENT } from './richstyle.js';
+import { ParagraphStyle, MAX_INDENT } from './richstyle.js';
 import { RichDocument, OBJECT } from './richdocument.js';
 import { RichLayout } from './richlayout.js';
 

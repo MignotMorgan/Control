@@ -1,7 +1,7 @@
 import './runtime.js';
 import { Factory } from './factory.js';
 import { FactoryForm } from './form.js';
-import { FactoryText } from './controltext.js';
+import { FactoryText } from './Controls/controltext.js';
 import { FactoryControlInfo } from './Controls/controlinfo.js';
 
 window.onload = ()=>{
