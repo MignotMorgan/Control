@@ -2,30 +2,43 @@ import { Core } from './core.js';
 import { DragDropManager } from './dragdropmanager.js';
 
 export class Lineage {
+    Drag = null;
+    Drop = null;
+    #control;
+    #children = [];
+    #parent = null;
+    #form = null;
+    #max = -1; // -1 : illimité ; 0 : aucun enfant
     constructor(control){
-        this.control = control;
-        this.Drag = null;
-        this.Drop = null;
-        this.children = [];
-        this.max = -1; // -1 = unlimited; 0 = none;
-        this.parent = null;
-        this.form = null;
+        this.#control = control;
     }
-    unlimited(){ this.max = -1; }
-    none(){ this.max = 0; }
-    get Max(){ return this.max; }
-    set Max(value){ this.max = value; }
-    get Parent(){ return this.parent; }
-    set Parent(value){ this.parent = value; }
+    get control(){ return this.#control; }
+    get children(){ return this.#children; }
+    get parent(){ return this.#parent; }
+    get form(){ return this.#form; }
+    get max(){ return this.#max; }
+    /** Ce contrôle est une fenêtre (Form) : il devient la fenêtre de toute sa branche. Une fenêtre n'a pas de parent. */
+    becomeForm(){
+        if(this.#parent !== null) throw new Error('Lineage.becomeForm(): the control has a parent');
+        this.#setForm(this.control);
+    }
+    unlimited(){ this.#max = -1; }
+    none(){ this.#max = 0; }
+    /** value : le nombre d'enfants au plus, -1 pour illimité. Les enfants déjà là restent, même s'ils sont plus nombreux. */
+    setMax(value){
+        if(!Number.isInteger(value) || value < -1) throw new Error('Lineage.setMax(value): value must be an integer >= -1');
+        this.#max = value;
+    }
     /**
      * Ce contrôle accepterait-il cet enfant ? Sans aucun effet : add et le
      * glisser-déposer le demandent avant de toucher à quoi que ce soit.
-     * Refusé : rien, lui-même, un de ses ancêtres (ce serait une boucle),
-     * ou plus de place (max). Un enfant déjà là est toujours accepté.
+     * Refusé : rien, une fenêtre (Form, l'enfant de personne), lui-même, un de ses
+     * ancêtres (ce serait une boucle), ou plus de place (max). Un enfant déjà là est toujours accepté.
      */
     accepts(control){
         if(!control) return false;
-        if(this.isAncestor(control)) return false;
+        if(control.isForm()) return false;
+        if(this.isWithin(control)) return false;
         if(control.parent === this.control) return true;
         if(this.max === 0) return false;
         if(this.max > -1 && this.max <= this.children.length) return false;
@@ -36,11 +49,9 @@ export class Lineage {
         if(control.parent === this.control) return true;
         if(control.parent) control.parent.Lineage.remove(control);
 
-        control.Lineage.parent = this.control;
         if (control.canMove){ this.children.push(control); }
         else{ this.children.unshift(control); }
-
-        control.Lineage.changedParent();
+        control.Lineage.#added(this.control);
 
         return true;
     }
@@ -50,34 +61,53 @@ export class Lineage {
         const i = children.indexOf(control);
         if(i === -1) return false;
         children.splice(i, 1);
-        control.Lineage.parent = null;
+        control.Lineage.#removed();
         return true;
     }
-    changedParent(){
-        this.form = this.Parent.Lineage.form;
-        for(let i = 0; i < this.children.length; i++){
-            this.children[i].Lineage.form = this.form;
-            this.children[i].Lineage.changedParent();
-        }
+    /**
+     * Appelées une fois ce contrôle ajouté à un parent, ou retiré de son parent. Elles ne font rien :
+     * à remplacer pour réagir. Passer d'un parent à un autre appelle onRemoved, puis onAdded.
+     * Ne pas y ajouter ni retirer de contrôle : l'arbre n'a pas fini de changer. Pendant un add,
+     * onRemoved est appelée avant que le contrôle soit rangé chez son nouveau parent.
+     */
+    onAdded(){}
+    onRemoved(){}
+    /** Ce contrôle vient d'arriver chez ce parent : toute sa branche prend la fenêtre du parent, puis il se replace. */
+    #added(parent){
+        this.#parent = parent;
+        this.#setForm(parent.Lineage.form);
+        // Move.to replace aussi les enfants, et ceux-ci les leurs : un seul appel suffit pour toute la branche.
         this.control.Move.parentMove();
-        let children = this.children;
-        if(children && children.length)
-            for(let i = 0; i < children.length; i++)
-                children[i].Move.parentMove();
+        this.onAdded();
+    }
+    /** Ce contrôle vient de quitter son parent : plus de parent, ni de fenêtre pour toute sa branche. */
+    #removed(){
+        this.#parent = null;
+        this.#setForm(null);
+        this.onRemoved();
+    }
+    /** Donne cette fenêtre (ou null) au contrôle et à tous ses descendants. */
+    #setForm(form){
+        this.#form = form;
+        for(let i = 0; i < this.children.length; i++)
+            this.children[i].Lineage.#setForm(form);
     }
 
-    firstPosition(control){
+    /**
+     * Met cet enfant au premier plan : à la fin de la liste, il est dessiné en dernier et touché
+     * en premier par la souris. Seul un enfant qu'on peut déplacer (canMove) change de place.
+     * Le parent fait de même chez le sien, jusqu'à la fenêtre.
+     */
+    bringToFront(control){
         if(!control) return;
         const children = this.children;
-        let i = children.indexOf(control);
+        const i = children.indexOf(control);
         if(i === -1) return;
-        if(i < children.length - 1){
-            if(control.canMove){
-                children.splice(i, 1);
-                children.push(control);
-            }
+        if(i < children.length - 1 && control.canMove){
+            children.splice(i, 1);
+            children.push(control);
         }
-        if(this.parent !== null) this.parent.Lineage.firstPosition(this.control);
+        if(this.parent !== null) this.parent.Lineage.bringToFront(this.control);
     }
     /**
      * Libère tout ce qui pointe vers ce contrôle ou l'un de ses descendants :
@@ -87,7 +117,7 @@ export class Lineage {
      * Control.dispose() ; pas par remove(), qui ne fait que déplacer.
      */
     release(){
-        const mine = control => control !== null && control !== undefined && control.Lineage.isAncestor(this.control);
+        const mine = control => control !== null && control !== undefined && control.Lineage.isWithin(this.control);
         const mouse = Core.mouse;
         const mousehover = Core.mousehover;
         const transformation = Core.transformation;
@@ -113,17 +143,18 @@ export class Lineage {
         if(mine(dnd.control)) DragDropManager.restore();
         else if(mine(dnd.target)) dnd.target = null;
     }
-    isAncestor(ancestor){
+    /** Ce contrôle est-il dans container ? Vrai aussi s'il est container lui-même. */
+    isWithin(container){
         const control = this.control;
-        const parent = control.parent;
-        if(control === ancestor){return true ;}
-        else if (parent){ return parent.Lineage.isAncestor(ancestor); }
+        const parent = this.parent;
+        if(control === container){ return true; }
+        else if (parent){ return parent.Lineage.isWithin(container); }
         else { return false; }
     }
     updateChildren(){
-        const children = this.children;
-        if(children && children.length > 0)
-            for(let i = 0; i < children.length; i++)
-                children[i].update();
+        // Une copie : un enfant qui se retire pendant sa mise à jour ne fait pas sauter le suivant.
+        const children = this.children.slice();
+        for(let i = 0; i < children.length; i++)
+            children[i].update();
     }
 }

@@ -25,7 +25,7 @@ export class Form extends Control {
     }
     initialize(){
         super.initialize();
-        this.Lineage.form = this;
+        this.Lineage.becomeForm();
         this.x = 0;
         this.y = 0;        
     }    

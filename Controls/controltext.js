@@ -71,9 +71,11 @@ export class CursorText {
     #x = 0;
     #y = 0;
     #lastX = 0;
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     get position(){ return this.#position; }
     set position(value){ this.#position = value; }
     get line(){ return this.#line; }
@@ -94,9 +96,11 @@ export class CursorText {
 /** La sélection : de anchor au curseur. Vide quand les deux sont égaux. */
 export class SelectionText {
     #anchor = 0;
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     get anchor(){ return this.#anchor; }
     set anchor(value){ this.#anchor = value; }
     get start(){ return Math.min(this.#anchor, this.control.cursor.position); }

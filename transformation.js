@@ -2,9 +2,11 @@ import { Core } from './core.js';
 
 export class Move {
     #active = false;
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     get active(){ return this.#active === true; }
     set active(value){ this.#active = !!value; }
     on(){
@@ -88,9 +90,11 @@ export class Move {
 
 export class Resize {
     #active = false;
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     get active(){ return this.#active === true; }
     set active(value){ this.#active = !!value; }
     on(){
@@ -190,9 +194,11 @@ export class Resize {
 
 export class Scale {
     #active = false;
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     get active(){ return this.#active === true; }
     set active(value){ this.#active = !!value; }
     to(ratio_width, ratio_height){
@@ -242,12 +248,14 @@ export class Scale {
 }
 
 export class Transformation {
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
         this.Move = null;
         this.Resize = null;
         this.Scale = null;
     }
+    get control(){ return this.#control; }
     on(){
         const control = this.control;
         const mouse = Core.mouse;

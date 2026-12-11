@@ -4,12 +4,14 @@ import { Themes } from './theme.js';
 export class Draw {
     #Paint;
     #clip;
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
         this.#Paint = null;
         this.#clip = false;
         this.Theme = null;
     }
+    get control(){ return this.#control; }
     get clip(){ return this.#clip === true; }
     set clip(value){ this.#clip = !!value; }
 

@@ -24,14 +24,16 @@ export class Border {
 }
 
 export class Rectangle {
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
         this.Location = null;
         this.Absolute = null;
         this.Inside = null;
         this.Size = null;
         this.Border = null;
     }
+    get control(){ return this.#control; }
     containMouse(){
         const mouse = Core.mouse;
         return this.contains(mouse.x, mouse.y);
@@ -40,7 +42,7 @@ export class Rectangle {
         const control = this.control;
         const form = control.form;
         // Hors de toute fenêtre (jamais ajouté, ou retiré depuis) : pas affiché, donc sous aucun point.
-        if(form === null || !control.Lineage.isAncestor(form)) return false;
+        if(form === null || !control.Lineage.isWithin(form)) return false;
         return ( x > form.Inside.x +  this.Absolute.x && x < form.Inside.x + this.Absolute.x + this.Size.width 
             && y > form.Inside.y + this.Absolute.y && y < form.Inside.y + this.Absolute.y + this.Size.height );
     }
@@ -57,9 +59,11 @@ export class Rectangle {
 }
 
 export class Geometric {
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
         this.Rectangle = null;
         this.Transformation = null;
     }
+    get control(){ return this.#control; }
 }

@@ -1,8 +1,10 @@
 export class Drag {
     #active = false;
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     get active(){ return this.#active === true; }
     set active(value){ this.#active = !!value; }
 
@@ -16,9 +18,11 @@ export class Drag {
 
 export class Drop {
     #active = false;
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     get active(){ return this.#active === true; }
     set active(value){ this.#active = !!value; }
 

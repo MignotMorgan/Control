@@ -65,7 +65,7 @@ export class Control {
 
     containMouse(){ return this.Geometric.Rectangle.containMouse(); }
     contains(x, y){ return this.Geometric.Rectangle.contains(x, y); }
-    add(control){ this.Lineage.add(control); }
+    add(control){ return this.Lineage.add(control); }
     /** Retire un enfant de la liste : un simple déplacement dans l'arbre, qui ne libère rien. Pour supprimer, dispose(). */
     remove(control){ return this.Lineage.remove(control); }
     /**
@@ -82,7 +82,7 @@ export class Control {
     onFocus(){
         if( this.canFocus ){ 
             Core.focus = this; 
-            if(this.parent !== null){ this.parent.Lineage.firstPosition(this); }
+            if(this.parent !== null){ this.parent.Lineage.bringToFront(this); }
         } else if( this.parent !== null ){
             this.parent.onFocus();
         }

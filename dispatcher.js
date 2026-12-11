@@ -254,6 +254,8 @@ export class Dispatcher {
 
         if(dnd.control){ DragDropManager.move(); }
 
+        // Le contrôle déplacé ou redimensionné a été retiré de sa fenêtre : la transformation s'arrête.
+        if(transformation.control !== null && transformation.control.form === null) this.#clear();
         if(transformation.control === null){
             transformation.left = false;
             transformation.right = false;

@@ -1,9 +1,11 @@
 import { Core } from './core.js';
 
 export class Mouse {
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     hover(){
         const control = this.control;
         const form = control.form;
@@ -67,17 +69,21 @@ export class Mouse {
 }
 
 export class Keyboard {
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
     }
+    get control(){ return this.#control; }
     keyDown(){}
     keyUp(){}
 }
 
 export class Input {
+    #control;
     constructor(control){
-        this.control = control;
+        this.#control = control;
         this.Mouse = null;
         this.Keyboard = null;
     }
+    get control(){ return this.#control; }
 }

@@ -22,6 +22,8 @@ export class DragDropManager {
         const mousehover = Core.mousehover;
         const dnd = Core.dragdrop;
         const control = dnd.control;
+        // Le contrôle glissé a été retiré de sa fenêtre : le glisser-déposer s'arrête.
+        if(control.form === null){ this.reset(); return; }
         if (dnd.armed && !dnd.active){
             const dx = Math.abs(mouse.x - dnd.startX);
             const dy = Math.abs(mouse.y - dnd.startY);
@@ -41,7 +43,7 @@ export class DragDropManager {
         const dnd = Core.dragdrop;
         const control = dnd.control;
         let target = dnd.target;
-        if(!control){ this.reset(); return; }
+        if(!control || control.form === null){ this.reset(); return; }
         if(dnd.armed && !dnd.active){ this.reset(); return; }
         if(target === null){ this.restore(); return; }
         let valid = control.Drag.validate(target) && target.Drop.validate(control);
