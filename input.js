@@ -77,7 +77,7 @@ export class Keyboard {
 export class Input {
     constructor(control){
         this.control = control;
-        this.Mouse;
-        this.Keyboard;
+        this.Mouse = null;
+        this.Keyboard = null;
     }
 }

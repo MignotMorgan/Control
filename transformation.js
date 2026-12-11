@@ -244,9 +244,9 @@ export class Scale {
 export class Transformation {
     constructor(control){
         this.control = control;
-        this.Move;
-        this.Resize;
-        this.Scale;
+        this.Move = null;
+        this.Resize = null;
+        this.Scale = null;
     }
     on(){
         const control = this.control;

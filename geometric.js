@@ -26,11 +26,11 @@ export class Border {
 export class Rectangle {
     constructor(control){
         this.control = control;
-        this.Location;
-        this.Absolute;
-        this.Inside;
-        this.Size;
-        this.Border;
+        this.Location = null;
+        this.Absolute = null;
+        this.Inside = null;
+        this.Size = null;
+        this.Border = null;
     }
     containMouse(){
         const mouse = Core.mouse;
@@ -59,7 +59,7 @@ export class Rectangle {
 export class Geometric {
     constructor(control){
         this.control = control;
-        this.Rectangle;
-        this.Transformation;
+        this.Rectangle = null;
+        this.Transformation = null;
     }
 }

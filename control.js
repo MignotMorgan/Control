@@ -2,10 +2,10 @@ import { Core } from './core.js';
 
 export class Control {
     constructor(){
-        this.Geometric;
-        this.Draw;
-        this.Lineage;
-        this.Input;
+        this.Geometric = null;
+        this.Draw = null;
+        this.Lineage = null;
+        this.Input = null;
         this.id = "";
         // Deux réglages indépendants, pour les contrôles posés dans une fenêtre :
         //   enable  : peut-on l'utiliser ? À false, la souris le traverse (input.js), mais il reste dessiné.

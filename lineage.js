@@ -4,8 +4,8 @@ import { DragDropManager } from './dragdropmanager.js';
 export class Lineage {
     constructor(control){
         this.control = control;
-        this.Drag;
-        this.Drop;
+        this.Drag = null;
+        this.Drop = null;
         this.children = [];
         this.max = -1; // -1 = unlimited; 0 = none;
         this.parent = null;
