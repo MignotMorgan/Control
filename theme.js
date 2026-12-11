@@ -38,8 +38,7 @@ export class Theme {
         color: "#ffffff", 
         image:{Url: "", mode: 'stretch'}, 
         rectangle:{ color: "#000", lineWidth: 2 },
-        border: { color: "#cf2929ff", rectangle:{ color: "#000", lineWidth: 2} },
-        font : { family: "Arial", size: 16, style: "bold", color: "#000" }
+        border: { color: "#cf2929ff", rectangle:{ color: "#000", lineWidth: 2} }
     };
     #drag = { color: "#2979ff", alpha: 0.5 };
     #text = { 
@@ -71,10 +70,6 @@ export class Theme {
         theme.background.border.color = this.background.border.color;
         theme.background.border.rectangle.color = this.background.border.rectangle.color;
         theme.background.border.rectangle.lineWidth = this.background.border.rectangle.lineWidth;
-        theme.background.font.family = this.background.font.family;
-        theme.background.font.size = this.background.font.size;
-        theme.background.font.style = this.background.font.style;
-        theme.background.font.color = this.background.font.color;
         theme.drag.color = this.drag.color;
         theme.drag.alpha = this.drag.alpha;
         theme.text.font.family = this.text.font.family;
