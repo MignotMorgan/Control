@@ -34,6 +34,7 @@ export class Themes {
 export class Theme {
     #name;
     #customized = false;
+    #base = null; // le thème sur lequel celui-ci est posé (derive), ou null
     #background = {
         color: "#ffffff", 
         image:{Url: "", mode: 'stretch'}, 
@@ -55,6 +56,7 @@ export class Theme {
     }
     
     get name(){ return this.#name;}
+    get base(){ return this.#base; }
     get background(){ return this.#background;}
     get drag(){ return this.#drag;}
     get text(){ return this.#text;}
@@ -70,10 +72,25 @@ export class Theme {
      */
     derive(name = this.name){
         const theme = new Theme(name);
+        theme.#base = this;
         theme.#background = this.#layer(this.#background);
         theme.#drag = this.#layer(this.#drag);
         theme.#text = this.#layer(this.#text);
         return theme;
+    }
+    /** Pose ce thème sur une autre base, en gardant ses modifications. Seulement pour un thème créé par derive(). */
+    setBase(base){
+        if(this.#base === null) throw new Error('Theme.setBase(base): this theme has no base');
+        this.#attach(this.#background, base.#background);
+        this.#attach(this.#drag, base.#drag);
+        this.#attach(this.#text, base.#text);
+        this.#base = base;
+    }
+    /** Relie un groupe et ses sous-groupes à ceux de la nouvelle base. Ses propres valeurs ne bougent pas. */
+    #attach(layer, base){
+        Object.setPrototypeOf(layer, base);
+        for(const key in base)
+            if(typeof base[key] === 'object') this.#attach(layer[key], base[key]);
     }
     /** Un groupe vierge posé sur base, avec ses sous-groupes, vierges eux aussi. */
     #layer(base){

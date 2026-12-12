@@ -39,6 +39,7 @@ export class Control {
     get Keyboard(){ return this.Input.Keyboard; }
     get Theme(){ return this.Draw.Theme; }
     get customTheme(){ return this.Draw.customTheme(); }
+    setTheme(theme){ this.Draw.setTheme(theme); }
 
     get canMove(){ return this.Geometric.Transformation.Move.active; }
     set canMove(value){ this.Geometric.Transformation.Move.active = value; }

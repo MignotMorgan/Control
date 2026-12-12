@@ -157,6 +157,12 @@ export class Draw {
             }
         });
     }
+    /** Donne un thème partagé à ce contrôle. S'il a un thème propre, ses modifications restent, posées sur ce thème. */
+    setTheme(theme){
+        if(theme.customized) throw new Error('Draw.setTheme(theme): this theme belongs to another control');
+        if(this.Theme.customized) this.Theme.setBase(theme);
+        else this.Theme = theme;
+    }
     /**
      * Le thème propre à ce contrôle : au premier appel, un thème vierge posé sur le thème partagé.
      * Le modifier ne change que ce contrôle.
