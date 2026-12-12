@@ -109,11 +109,13 @@ describe('Draw : l\'image de fond', () => {
     it('une image pas encore chargée n\'est pas dessinée', () => {
         assert.deepEqual(drawn('stretch', { naturalWidth: 0, naturalHeight: 0 }), []);
     });
-    it('cover et none ne débordent pas du cadre',
-        { skip: 'défaut connu : l\'image n\'est pas coupée au cadre (Draw.drawBackgroundImage)' }, () => {
-        const form = createForm();
-        form.Draw.drawBackgroundImage(10, 20, 200, 100, square, 'cover');
-        assert.deepEqual(form.Paint.named('clip'), [[10, 20, 200, 100]]);
+    it('cover et none sont coupés au cadre, pour ne pas couvrir les voisins', () => {
+        for(const mode of ['cover', 'none']){
+            const form = createForm();
+            form.Draw.drawBackgroundImage(10, 20, 200, 100, wide, mode);
+            assert.deepEqual(form.Paint.calls.map(call => call[0]), ['clip', 'drawImage', 'endClip'], mode);
+            assert.deepEqual(form.Paint.named('clip'), [[10, 20, 200, 100]]);
+        }
     });
 });
 

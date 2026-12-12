@@ -17,7 +17,7 @@ function scene(){
     item = createControl(form, 'item', 20, 30, 200, 150);
     dispatcher = new Dispatcher();
 }
-const it = (name, options, fn = options) => nodeIt(name, typeof options === 'object' ? options : {}, () => { scene(); fn(); });
+const it = (name, fn) => nodeIt(name, () => { scene(); fn(); });
 
 /** Appuie à droite en from, passe par les points suivants, relâche au dernier (positions dans la page). */
 function drag(from, ...points){
@@ -184,12 +184,16 @@ describe('Resize : à la souris', () => {
         assert.deepEqual(box(item), [30, 40, 70, 150]);
         assert.deepEqual([inside(child), child.Size.width], [[50, 40], 60]);
     });
-    it('avec clip, un geste rapide va aussi jusqu\'à la plus petite taille',
-        { skip: 'défaut connu : le contrôle garde sa taille d\'avant le geste (Resize.toMouse)' }, () => {
+    it('avec clip, un geste rapide s\'arrête à la plus petite taille : ses bords plus deux pixels', () => {
         item.canResize = true;
         item.clip = true;
-        drag([328, 160], [-5000, 160]);
-        assert.ok(item.Size.width < 30, `largeur ${item.Size.width}`);
+        drag([328, 238], [-5000, -5000]);
+        assert.deepEqual(box(item), [30, 40, 22, 22]);
+        scene();
+        item.canResize = true;
+        item.clip = true;
+        drag([132, 92], [5000, 5000]);
+        assert.deepEqual(box(item), [208, 168, 22, 22]);
     });
     it('to prévient les enfants', () => {
         const child = createControl(item, 'child', 10, 10, 60, 50);
@@ -251,8 +255,7 @@ describe('Scale : mettre à l\'échelle', () => {
         assert.deepEqual(item.Scale.minimumScale({ width: 0.1, height: 0.5 }), { width: 1, height: 0.5 });
         assert.deepEqual(child.Scale.minimumScale({ width: 0.5, height: 0.01 }), { width: 0.5, height: 1 });
     });
-    it('minimumScale ne modifie pas le rapport reçu',
-        { skip: 'défaut connu : l\'objet reçu est modifié (Scale.minimumScale)' }, () => {
+    it('minimumScale ne modifie pas le rapport reçu', () => {
         const ratio = { width: 0.001, height: 1 };
         item.Scale.minimumScale(ratio);
         assert.deepEqual(ratio, { width: 0.001, height: 1 });

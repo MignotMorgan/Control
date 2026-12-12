@@ -93,8 +93,9 @@ export class Draw {
             paint.drawImage(image, x, y, w, h);
             return;
         }
+        // none et cover peuvent dépasser du cadre : l'image y est coupée, sinon elle couvrirait les voisins.
         if(mode === 'none'){
-            paint.drawImage(image, x, y, imgW, imgH);
+            paint.clipRectangle(x, y, w, h, () => { paint.drawImage(image, x, y, imgW, imgH); });
             return;
         }
         const ratioImage = imgW / imgH;
@@ -107,7 +108,8 @@ export class Draw {
         }
         dx = x + (w - dw) / 2;
         dy = y + (h - dh) / 2;
-        paint.drawImage(image, dx, dy, dw, dh);
+        if(mode === 'cover') paint.clipRectangle(x, y, w, h, () => { paint.drawImage(image, dx, dy, dw, dh); });
+        else paint.drawImage(image, dx, dy, dw, dh);
     }
     drawBorder(){
         const control = this.control;

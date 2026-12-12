@@ -110,8 +110,10 @@ export class Resize {
         let right = control.Absolute.x + control.Size.width;
         let bottom = control.Absolute.y + control.Size.height;
 
-        const minWidth = Math.max(border.left + border.right + 1, transformation.grip * 2);
-        const minHeight = Math.max(border.top + border.bottom + 1, transformation.grip * 2);
+        // Au moins un pixel d'intérieur, deux s'il coupe ses enfants (clip), et de quoi saisir les deux bords.
+        const minInside = control.clip ? 2 : 1;
+        const minWidth = Math.max(border.left + border.right + minInside, transformation.grip * 2);
+        const minHeight = Math.max(border.top + border.bottom + minInside, transformation.grip * 2);
 
         if( transformation.left ){
             left = mouse.x - control.form.Inside.x;
@@ -152,16 +154,6 @@ export class Resize {
                 for(let b = 0; b < control.children.length; b++)
                     if( top + control.children[b].Inside.y + control.children[b].Size.height + border.top + border.bottom > bottom )
                         bottom = top + control.children[b].Inside.y + control.children[b].Size.height + border.top + border.bottom;
-        }
-        if(control.clip){
-            if( right - left -border.left-border.right < 2){
-                if( transformation.left )left = control.Absolute.x;
-                if( transformation.right )right = control.Absolute.x + control.Size.width;
-            }
-            if( bottom - top -border.top-border.bottom < 2){
-                if( transformation.top )top = control.Absolute.y;
-                if( transformation.bottom )bottom = control.Absolute.y + control.Size.height;
-            }
         }
         if(control.canScale){
             let width = right - left;
@@ -230,18 +222,23 @@ export class Scale {
         this.moveToScale(parent.Absolute.x + parent.Border.left + (control.Inside.x * ratioWidth), parent.Absolute.y + parent.Border.top + (control.Inside.y * ratioHeight) );
         this.to(ratioWidth, ratioHeight);
     }
+    /**
+     * Le rapport { width, height } à appliquer : celui reçu, ou 1 dans le sens où ce contrôle
+     * ou un de ses descendants deviendrait trop petit. L'objet reçu n'est pas modifié.
+     */
     minimumScale(ratioSize){
         const control = this.control;
         const border = control.Border;
+        let { width, height } = ratioSize;
         if(control.clip){
-            if( (control.Size.width-border.left-border.right) * ratioSize.width < 2)ratioSize.width = 1;
-            if( (control.Size.height-border.top-border.bottom) * ratioSize.height < 2)ratioSize.height = 1;
+            if( (control.Size.width-border.left-border.right) * width < 2)width = 1;
+            if( (control.Size.height-border.top-border.bottom) * height < 2)height = 1;
         }
-        if(control.Size.width * ratioSize.width < 2)ratioSize.width = 1;
-        if(control.Size.height * ratioSize.height < 2)ratioSize.height = 1;
+        if(control.Size.width * width < 2)width = 1;
+        if(control.Size.height * height < 2)height = 1;
         for(let i = 0; i < control.children.length; i++)
-            ratioSize = control.children[i].Scale.minimumScale(ratioSize);
-        return ratioSize;
+            ({ width, height } = control.children[i].Scale.minimumScale({ width, height }));
+        return { width, height };
     }
 
 }
