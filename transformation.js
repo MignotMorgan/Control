@@ -20,11 +20,12 @@ export class Move {
         if( parent && parent.clip){ this.to(x, y); }
         else{ this.toIn(x, y); }
     }
+    /** Place le contrôle en (x, y) dans sa fenêtre. Sans parent, c'est la position qu'il prendra dans le prochain. */
     to(x, y){
         const control = this.control;
         const parent = control.parent;
-        control.Inside.x = x - parent.Absolute.x - parent.Border.left;
-        control.Inside.y = y - parent.Absolute.y - parent.Border.top;
+        control.Inside.x = parent === null ? x : x - parent.Absolute.x - parent.Border.left;
+        control.Inside.y = parent === null ? y : y - parent.Absolute.y - parent.Border.top;
         control.Absolute.x = x;
         control.Absolute.y = y;
 

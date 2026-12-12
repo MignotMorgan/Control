@@ -19,13 +19,11 @@ import { Factory } from './factory.js';
 export class Form extends Control {
     #disposed = false;
     #closing = false;
-    constructor(){
-        super();
-        Core.controls.push(this);
-    }
     initialize(){
         super.initialize();
         this.Lineage.becomeForm();
+        // En dernier : la fenêtre a toutes ses pièces, elle peut être dessinée.
+        Core.controls.push(this);
     }    
 
     /** Demandée avant la fermeture par close(). Seul un false explicite refuse : la fenêtre reste ouverte, intacte. */

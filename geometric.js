@@ -42,8 +42,9 @@ export class Rectangle {
         const form = control.form;
         // Hors de toute fenêtre (jamais ajouté, ou retiré depuis) : pas affiché, donc sous aucun point.
         if(form === null || !control.Lineage.isWithin(form)) return false;
-        return ( x > form.Inside.x +  this.Absolute.x && x < form.Inside.x + this.Absolute.x + this.Size.width 
-            && y > form.Inside.y + this.Absolute.y && y < form.Inside.y + this.Absolute.y + this.Size.height );
+        // Le premier pixel (gauche, haut) compris, le dernier exclu : deux contrôles collés ne laissent aucun trou.
+        return ( x >= form.Inside.x +  this.Absolute.x && x < form.Inside.x + this.Absolute.x + this.Size.width 
+            && y >= form.Inside.y + this.Absolute.y && y < form.Inside.y + this.Absolute.y + this.Size.height );
     }
     rectangleBackground(){
         const size = this.Size;

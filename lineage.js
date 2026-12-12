@@ -48,8 +48,11 @@ export class Lineage {
         if(control.parent === this.control) return true;
         if(control.parent) control.parent.Lineage.remove(control);
 
-        if (control.canMove){ this.children.push(control); }
-        else{ this.children.unshift(control); }
+        // Un enfant fixe se range derrière les déplaçables, mais devant les fixes déjà là.
+        const children = this.children;
+        const first = control.canMove ? -1 : children.findIndex(child => child.canMove);
+        if(first === -1) children.push(control);
+        else children.splice(first, 0, control);
         control.Lineage.#added(this.control);
 
         return true;
