@@ -22,3 +22,14 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+
+  # La part des lignes exécutées par les tests, fichier par fichier, à lire dans le journal. Elle ne bloque rien.
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run coverage
