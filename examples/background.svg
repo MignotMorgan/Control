@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <!-- Drawn for Control: hills at dawn. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#35507f"/>
+      <stop offset="0.6" stop-color="#e39a86"/>
+      <stop offset="1" stop-color="#f9d9a0"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#sky)"/>
+  <circle cx="690" cy="235" r="58" fill="#fff1c9"/>
+  <path d="M0 330 L150 215 L270 305 L430 180 L610 320 L760 240 L960 345 V540 H0 Z" fill="#8a6f96"/>
+  <path d="M0 390 C160 320 300 350 450 385 S760 420 960 350 V540 H0 Z" fill="#4f5d86"/>
+  <path d="M0 455 C200 400 380 470 560 445 S840 410 960 450 V540 H0 Z" fill="#2b3a5c"/>
+</svg>

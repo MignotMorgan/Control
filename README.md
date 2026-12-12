@@ -11,18 +11,20 @@ champs de texte simple et enrichi, thèmes.
 git clone https://github.com/MignotMorgan/Control.git
 ```
 
-Lancer un serveur depuis le dossier qui contient `Control`, par exemple avec Python :
+Lancer un serveur depuis le dossier `Control`, par exemple avec Python :
 
 ```
+cd Control
 python -m http.server 5501
 ```
 
 Puis ouvrir :
 
-- <http://localhost:5501/Control/> : les contrôles ;
-- <http://localhost:5501/Control/Controls/RichText/demo.html> : le texte enrichi.
+- <http://localhost:5501/examples/> : la liste des démos ;
+- <http://localhost:5501/examples/controls.html> : les contrôles ;
+- <http://localhost:5501/examples/rich-text.html> : le texte enrichi.
 
-Ouvrir `index.html` directement ne fonctionne pas : le navigateur refuse de charger
+Ouvrir ces fichiers directement ne fonctionne pas : le navigateur refuse de charger
 des modules depuis un fichier local.
 
 ## Un exemple
@@ -59,6 +61,7 @@ HTML posée dans le dossier `Control` :
   remplaçables : souris, clavier, dessin, déplacement, thème…
 - `dispatcher.js` contient la logique et ne connaît pas le navigateur.
 - `runtime.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
+- `Controls/` contient les contrôles prêts à l'emploi, `examples/` les démos, `tests/` les tests (`npm test`).
 - Le dessin est net sur les écrans à haute densité (Retina, Windows à 125 % ou plus) : le canvas reçoit
   autant de pixels que l'écran en a, jusqu'à `PaintCanvas.maxDensity` (2 par défaut, réglable).
 

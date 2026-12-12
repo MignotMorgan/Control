@@ -1,7 +1,7 @@
-import '../../runtime.js';
-import { Core } from '../../core.js';
-import { FactoryForm } from '../../form.js';
-import { FactoryRichText } from './factoryrichtext.js';
+import '../runtime.js';
+import { Core } from '../core.js';
+import { FactoryForm } from '../form.js';
+import { FactoryRichText } from '../Controls/RichText/factoryrichtext.js';
 
 /**
  * La page de démonstration du texte enrichi : une fenêtre, un champ enrichi, et une barre de boutons.
@@ -47,7 +47,7 @@ function fill(editor){
     editor.insertParagraph();
     editor.insertParagraph();
     editor.insertAtCursor('Une image dans le texte : ');
-    editor.insertImage('../../Background.jpg', 96, 54);
+    editor.insertImage('background.svg', 96, 54);
     editor.insertAtCursor(' compte pour un caractère.');
     editor.insertParagraph();
     editor.insertAtCursor('Un paragraphe centré.');
@@ -94,7 +94,7 @@ function toolbar(editor){
     button(bar, '1. Numéros', 'Liste numérotée', () => editor.setList(editor.currentParagraphStyle().list === 'number' ? 'none' : 'number'));
     button(bar, '→', 'Augmenter le retrait', () => editor.indent());
     button(bar, '←', 'Diminuer le retrait', () => editor.outdent());
-    button(bar, 'Image', 'Insérer une image', () => editor.insertImage('../../Background.jpg', 96, 54));
+    button(bar, 'Image', 'Insérer une image', () => editor.insertImage('background.svg', 96, 54));
     button(bar, 'Annuler', 'Annuler (Ctrl+Z)', () => editor.undo());
     button(bar, 'Refaire', 'Refaire (Ctrl+Y)', () => editor.redo());
     button(bar, 'Enregistrer', 'Garde le document dans le navigateur', () => localStorage.setItem(SAVE_KEY, JSON.stringify(editor.toJSON())));

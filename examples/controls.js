@@ -1,8 +1,8 @@
-import './runtime.js';
-import { Factory } from './factory.js';
-import { FactoryForm } from './form.js';
-import { FactoryText } from './Controls/controltext.js';
-import { FactoryControlInfo } from './Controls/controlinfo.js';
+import '../runtime.js';
+import { Factory } from '../factory.js';
+import { FactoryForm } from '../form.js';
+import { FactoryText } from '../Controls/controltext.js';
+import { FactoryControlInfo } from '../Controls/controlinfo.js';
 
 window.addEventListener('load', () => {
     let factory = new Factory();
@@ -118,7 +118,7 @@ window.addEventListener('load', () => {
     themedBgCtrl.id = "themedBg";
     themedBgCtrl.canMove = true;
     themedBgCtrl.canResize = true;
-    themedBgCtrl.customTheme().background.image.url = "Background.jpg";
+    themedBgCtrl.customTheme().background.image.url = "background.svg";
     form.add(themedBgCtrl);
 
     const themedBorderCtrl = factory.create(1200, 400, 500, 350);
