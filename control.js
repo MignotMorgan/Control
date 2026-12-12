@@ -8,11 +8,11 @@ export class Control {
         this.Input = null;
         this.id = "";
         // Deux réglages indépendants, pour les contrôles posés dans une fenêtre :
-        //   enable  : peut-on l'utiliser ? À false, la souris le traverse (input.js), mais il reste dessiné.
+        //   enabled  : peut-on l'utiliser ? À false, la souris le traverse (input.js), mais il reste dessiné.
         //   visible : le voit-on ? À false, il n'est pas dessiné (draw.js), mais il reste utilisable :
         //             une zone cliquable invisible, par exemple. Pour le cacher et le couper, mettre les deux à false.
         // Une fenêtre (Form) ignore aujourd'hui les deux : elle est toujours dessinée et reçoit toujours la souris.
-        this.enable = true;
+        this.enabled = true;
         this.visible = true;
         this.canFocus = true;
     }
@@ -64,7 +64,7 @@ export class Control {
 
     isForm(){ return this.Lineage.form === this; }
 
-    containMouse(){ return this.Geometric.Rectangle.containMouse(); }
+    containsMouse(){ return this.Geometric.Rectangle.containsMouse(); }
     contains(x, y){ return this.Geometric.Rectangle.contains(x, y); }
     add(control){ return this.Lineage.add(control); }
     /** Retire un enfant de la liste : un simple déplacement dans l'arbre, qui ne libère rien. Pour supprimer, dispose(). */
@@ -78,14 +78,14 @@ export class Control {
         this.Lineage.release();
         if(this.parent !== null) this.parent.Lineage.remove(this);
     }
-    onDraw(){ this.Draw.execute(); }
+    draw(){ this.Draw.execute(); }
 
-    onFocus(){
+    focus(){
         if( this.canFocus ){ 
             Core.focus = this; 
             if(this.parent !== null){ this.parent.Lineage.bringToFront(this); }
         } else if( this.parent !== null ){
-            this.parent.onFocus();
+            this.parent.focus();
         }
     }
 }

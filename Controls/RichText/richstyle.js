@@ -6,6 +6,23 @@
  * toujours le même objet pour les mêmes valeurs. Deux styles égaux sont donc le même objet (===).
  */
 
+// Les vérifications des valeurs d'un style de caractère.
+function checkFlag(value, name){
+    if(value === undefined || value === null) return false;
+    if(typeof value !== 'boolean') throw new TypeError(`CharStyle: ${name} must be a boolean`);
+    return value;
+}
+function checkText(value, name){
+    if(value === undefined || value === null) return null;
+    if(typeof value !== 'string' || value === '') throw new TypeError(`CharStyle: ${name} must be a non-empty string or null`);
+    return value;
+}
+function checkSize(value){
+    if(value === undefined || value === null) return null;
+    if(typeof value !== 'number' || !Number.isFinite(value) || value <= 0) throw new TypeError('CharStyle: size must be a positive number or null');
+    return value;
+}
+
 /** Le style d'un caractère. Une valeur null veut dire : celle du thème du contrôle. */
 export class CharStyle {
     static #cache = new Map();
@@ -47,13 +64,13 @@ export class CharStyle {
      */
     static get(values){
         const clean = {
-            bold: CharStyle.flag(values.bold, 'bold'),
-            italic: CharStyle.flag(values.italic, 'italic'),
-            underline: CharStyle.flag(values.underline, 'underline'),
-            strike: CharStyle.flag(values.strike, 'strike'),
-            color: CharStyle.text(values.color, 'color'),
-            size: CharStyle.size(values.size),
-            family: CharStyle.text(values.family, 'family')
+            bold: checkFlag(values.bold, 'bold'),
+            italic: checkFlag(values.italic, 'italic'),
+            underline: checkFlag(values.underline, 'underline'),
+            strike: checkFlag(values.strike, 'strike'),
+            color: checkText(values.color, 'color'),
+            size: checkSize(values.size),
+            family: checkText(values.family, 'family')
         };
         const key = JSON.stringify(clean);
         let style = CharStyle.#cache.get(key);
@@ -63,22 +80,6 @@ export class CharStyle {
         }
         return style;
     }
-    static flag(value, name){
-        if(value === undefined || value === null) return false;
-        if(typeof value !== 'boolean') throw new TypeError(`CharStyle: ${name} must be a boolean`);
-        return value;
-    }
-    static text(value, name){
-        if(value === undefined || value === null) return null;
-        if(typeof value !== 'string' || value === '') throw new TypeError(`CharStyle: ${name} must be a non-empty string or null`);
-        return value;
-    }
-    static size(value){
-        if(value === undefined || value === null) return null;
-        if(typeof value !== 'number' || !Number.isFinite(value) || value <= 0) throw new TypeError('CharStyle: size must be a positive number or null');
-        return value;
-    }
-
     /** Le même style avec quelques valeurs changées : style.with({ bold: true }). */
     with(patch){
         return CharStyle.get({ ...this.toJSON(), ...patch });
@@ -101,6 +102,18 @@ const ALIGNS = ['left', 'center', 'right'];
 const LISTS = ['none', 'bullet', 'number'];
 export const MAX_HEADING = 3;
 export const MAX_INDENT = 8;
+
+// Les vérifications des valeurs d'un style de paragraphe.
+function checkChoice(value, choices, name){
+    if(value === undefined || value === null) return choices[0];
+    if(!choices.includes(value)) throw new TypeError(`ParagraphStyle: ${name} must be one of ${choices.join(', ')}`);
+    return value;
+}
+function checkLevel(value, max, name){
+    if(value === undefined || value === null) return 0;
+    if(!Number.isInteger(value) || value < 0 || value > max) throw new TypeError(`ParagraphStyle: ${name} must be an integer from 0 to ${max}`);
+    return value;
+}
 
 /** Le style d'un paragraphe : alignement, liste, niveau de titre (0 : texte normal), retrait. */
 export class ParagraphStyle {
@@ -129,10 +142,10 @@ export class ParagraphStyle {
     /** values : { align : 'left' | 'center' | 'right' ; list : 'none' | 'bullet' | 'number' ; heading : 0 à 3 ; indent : 0 à 8 }. */
     static get(values){
         const clean = {
-            align: ParagraphStyle.choice(values.align, ALIGNS, 'align'),
-            list: ParagraphStyle.choice(values.list, LISTS, 'list'),
-            heading: ParagraphStyle.level(values.heading, MAX_HEADING, 'heading'),
-            indent: ParagraphStyle.level(values.indent, MAX_INDENT, 'indent')
+            align: checkChoice(values.align, ALIGNS, 'align'),
+            list: checkChoice(values.list, LISTS, 'list'),
+            heading: checkLevel(values.heading, MAX_HEADING, 'heading'),
+            indent: checkLevel(values.indent, MAX_INDENT, 'indent')
         };
         const key = JSON.stringify(clean);
         let style = ParagraphStyle.#cache.get(key);
@@ -142,17 +155,6 @@ export class ParagraphStyle {
         }
         return style;
     }
-    static choice(value, choices, name){
-        if(value === undefined || value === null) return choices[0];
-        if(!choices.includes(value)) throw new TypeError(`ParagraphStyle: ${name} must be one of ${choices.join(', ')}`);
-        return value;
-    }
-    static level(value, max, name){
-        if(value === undefined || value === null) return 0;
-        if(!Number.isInteger(value) || value < 0 || value > max) throw new TypeError(`ParagraphStyle: ${name} must be an integer from 0 to ${max}`);
-        return value;
-    }
-
     with(patch){
         return ParagraphStyle.get({ ...this.toJSON(), ...patch });
     }

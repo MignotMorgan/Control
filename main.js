@@ -29,64 +29,64 @@ window.onload = ()=>{
     control.clip = true;
     form.add(control);
 
-    let control_11 = factory.create(205, 10, 150, 150);
-    control_11.id = "11";
-    control_11.canMove = true;
-    control_11.canResize = true;
-    control_11.canDrag = true;
-    control_11.canDrop = true;
-    control_11.customTheme.background.border.color = "#f0a605ff";
-    control.add(control_11);
+    let control11 = factory.create(205, 10, 150, 150);
+    control11.id = "11";
+    control11.canMove = true;
+    control11.canResize = true;
+    control11.canDrag = true;
+    control11.canDrop = true;
+    control11.customTheme.background.border.color = "#f0a605ff";
+    control.add(control11);
 
-    let control_12 = factory.create(20, 10, 50, 50);
-    control_12.id = "12";
-    control_12.canMove = true;
-    control_12.canResize = true;
-    control_12.canDrag = true;
-    control_12.customTheme.background.border.color = "#f0a605ff";
-    control_11.add(control_12);
+    let control12 = factory.create(20, 10, 50, 50);
+    control12.id = "12";
+    control12.canMove = true;
+    control12.canResize = true;
+    control12.canDrag = true;
+    control12.customTheme.background.border.color = "#f0a605ff";
+    control11.add(control12);
 
-    let control_2 = factory.create(-25, -5, 200, 600); 
-    control_2.id = "02";
-    control_2.canMove = true;
-    control_2.canDrag = true;
-    control_2.customTheme.background.border.color = "#f0a605ff"; 
-    control.add(control_2);
+    let control2 = factory.create(-25, -5, 200, 600); 
+    control2.id = "02";
+    control2.canMove = true;
+    control2.canDrag = true;
+    control2.customTheme.background.border.color = "#f0a605ff"; 
+    control.add(control2);
     
-    let control_25 = factory.create(20, 0, 100, 100);
-    control_25.id = "25";
-    control_25.canMove = true;
-    control_2.add(control_25);
+    let control25 = factory.create(20, 0, 100, 100);
+    control25.id = "25";
+    control25.canMove = true;
+    control2.add(control25);
 
-    let control_3 = factory.create(10, 400, 250, 250);
-    control_3.id = "03";
-    control_3.canMove = true;
-    control_3.canResize = true;
-    form.add(control_3);
+    let control3 = factory.create(10, 400, 250, 250);
+    control3.id = "03";
+    control3.canMove = true;
+    control3.canResize = true;
+    form.add(control3);
 
-    let control_4 = factory.create(0, 0, 150, 150);
-    control_4.id = "04";
-    control_4.canMove = true;
-    control_4.canDrop = true; 
-    control_3.add(control_4);
+    let control4 = factory.create(0, 0, 150, 150);
+    control4.id = "04";
+    control4.canMove = true;
+    control4.canDrop = true; 
+    control3.add(control4);
 
-    let control_5 = factory.create(5, 5, 50, 50);
-    control_5.id = "05";
-    control_5.canMove = true;
-    control_5.canDrag = true; 
-    control_5.customTheme.background.border.color = "#f0a605ff";
-    control_4.add(control_5);
+    let control5 = factory.create(5, 5, 50, 50);
+    control5.id = "05";
+    control5.canMove = true;
+    control5.canDrag = true; 
+    control5.customTheme.background.border.color = "#f0a605ff";
+    control4.add(control5);
 
-    let control_6 = factory.create(700,325, 500, 400);
-    control_6.id = "06";
-    control_6.canMove = true;
-    control_6.canResize = true;
-    control_6.canDrop = true; 
-    form.add(control_6);
+    let control6 = factory.create(700,325, 500, 400);
+    control6.id = "06";
+    control6.canMove = true;
+    control6.canResize = true;
+    control6.canDrop = true; 
+    form.add(control6);
 
-    let control_7 = factory.create(50,50, 50, 40);
-    control_7.id = "07";
-    control_6.add(control_7);
+    let control7 = factory.create(50,50, 50, 40);
+    control7.id = "07";
+    control6.add(control7);
 
     // Avec options (multiligne)
     const factorytext = new FactoryText();

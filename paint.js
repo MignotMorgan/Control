@@ -17,7 +17,7 @@ export class Paint {
     drawImage(image, x, y, width, height){ throw new Error('Paint.drawImage(...) must be implemented by the subclass'); }
     /** Dessine le morceau (sx, sy, sWidth, sHeight) de l'image, en pixels de l'image, dans le rectangle (x, y, width, height). */
     drawImagePart(image, sx, sy, sWidth, sHeight, x, y, width, height){ throw new Error('Paint.drawImagePart(...) must be implemented by the subclass'); }
-    default(){ throw new Error('Paint.default() must be implemented by the subclass'); }
+    reset(){ throw new Error('Paint.reset() must be implemented by the subclass'); }
     dispose(){ throw new Error('Paint.dispose() must be implemented by the subclass'); }
     /** Montre la surface, au premier plan. */
     open(){ throw new Error('Paint.open() must be implemented by the subclass'); }
@@ -39,7 +39,7 @@ export class PaintCanvas extends Paint {
         this.canvas.oncontextmenu = ()=> { return false; };
         this.context = this.canvas.getContext("2d");
         document.body.appendChild(this.canvas);
-        this.default();
+        this.reset();
     }
 
     clear(){
@@ -62,7 +62,7 @@ export class PaintCanvas extends Paint {
         this.canvas = null;
         this.context = null;
     }
-    default(){
+    reset(){
         const ctx = this.context;
         ctx.fillStyle = "#000000";
         ctx.filter = "none";

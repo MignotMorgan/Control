@@ -533,7 +533,7 @@ export class ControlRichText extends Control {
 
     /** La souris par rapport au coin du rectangle de texte. */
     #mouseText(){
-        const inside = this.Mouse.inside();
+        const inside = this.Mouse.position();
         return {
             x: inside.x - this.Border.left - this.margin.left,
             y: inside.y - this.Border.top - this.margin.top
@@ -548,7 +548,7 @@ export class ControlRichText extends Control {
     mouseCursor(){
         if(this.form === null) return "default";
         this.layout();
-        const inside = this.Mouse.inside();
+        const inside = this.Mouse.position();
         if(this.#overScrollbar(inside)) return "default";
         const point = this.#mouseText();
         const rect = this.rectangleText();
@@ -558,7 +558,7 @@ export class ControlRichText extends Control {
     mouseDown(){
         this.layout();
         const mouse = Core.mouse;
-        const inside = this.Mouse.inside();
+        const inside = this.Mouse.position();
         if(this.#overScrollbar(inside)){
             const bar = this.scrollbarRectangle();
             const onThumb = inside.y >= bar.thumbY && inside.y <= bar.thumbY + bar.thumbHeight;
@@ -605,7 +605,7 @@ export class ControlRichText extends Control {
             const bar = this.scrollbarRectangle();
             if(bar === null){ this.#drag = null; return; }
             const span = bar.height - bar.thumbHeight;
-            this.#scroll = span > 0 ? (this.Mouse.inside().y - drag.grab - bar.y) / span * this.maxScroll() : 0;
+            this.#scroll = span > 0 ? (this.Mouse.position().y - drag.grab - bar.y) / span * this.maxScroll() : 0;
             this.#clampScroll();
             return;
         }

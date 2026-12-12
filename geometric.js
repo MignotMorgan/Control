@@ -33,7 +33,7 @@ export class Rectangle {
         this.Border = null;
     }
     get control(){ return this.#control; }
-    containMouse(){
+    containsMouse(){
         const mouse = Core.mouse;
         return this.contains(mouse.x, mouse.y);
     }

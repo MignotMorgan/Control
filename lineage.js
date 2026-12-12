@@ -129,7 +129,7 @@ export class Lineage {
         if(mine(mousehover.control)){
             const hovered = mousehover.control;
             mousehover.control = null;
-            mousehover.selected = null;
+            mousehover.candidate = null;
             hovered.Mouse.leave();
         }
         if(mine(mouse.middleControl)){

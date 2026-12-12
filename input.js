@@ -14,9 +14,9 @@ export class Mouse {
         const mousehover = Core.mousehover;
         const dnd = Core.dragdrop;
 
-        if(dnd.active && dnd.control === control) return;
+        if(dnd.dragging && dnd.control === control) return;
 
-        mousehover.selected = control;
+        mousehover.candidate = control;
 
         if(control.clip === false || (mouse.x >= form.Inside.x + control.Absolute.x+control.Border.left 
             && mouse.x < form.Inside.x + control.right-control.Border.right 
@@ -26,15 +26,15 @@ export class Mouse {
         {
             for(let i = children.length - 1; i >= 0; i--){
                 const child = children[i];
-                if ( child && child.enable && child.containMouse() ){
-                    if(dnd.active && dnd.control === child)continue;
+                if ( child && child.enabled && child.containsMouse() ){
+                    if(dnd.dragging && dnd.control === child)continue;
                     child.Mouse.hover();
                     return;
                 }
             }
         }
     }
-    inside(){
+    position(){
         const control = this.control;
         const form = control.form;
         const mouse = Core.mouse;

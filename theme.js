@@ -61,7 +61,7 @@ export class Theme {
     #base = null; // le thème sur lequel celui-ci est posé (derive), ou null
     #background = {
         color: "#ffffff", 
-        image:{Url: "", mode: 'stretch'}, 
+        image:{url: "", mode: 'stretch'}, 
         rectangle:{ color: "#000", lineWidth: 2 },
         border: { color: "#cf2929ff", rectangle:{ color: "#000", lineWidth: 2} }
     };
@@ -84,8 +84,8 @@ export class Theme {
     get background(){ return this.#background;}
     get drag(){ return this.#drag;}
     get text(){ return this.#text;}
-    get backgroundImage(){ return ThemeImages.get(this.background.image.Url);}
-    set backgroundImage(value){this.background.image.Url = value; ThemeImages.add(value);}
+    get backgroundImage(){ return ThemeImages.get(this.background.image.url);}
+    set backgroundImage(value){this.background.image.url = value; ThemeImages.add(value);}
 
     get customized(){ return this.#customized; }
     set customized(value){ this.#customized = value; }

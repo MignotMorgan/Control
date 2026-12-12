@@ -733,7 +733,7 @@ export class ControlText extends Control {
 
     /** La souris par rapport au coin du rectangle de texte. */
     #mouseText(){
-        const inside = this.Mouse.inside();
+        const inside = this.Mouse.position();
         return {
             x: inside.x - this.Border.left - this.margin.left,
             y: inside.y - this.Border.top - this.margin.top
@@ -752,7 +752,7 @@ export class ControlText extends Control {
     mouseCursor(){
         if(this.form === null) return "default";
         this.layout();
-        const inside = this.Mouse.inside();
+        const inside = this.Mouse.position();
         if(this.#overScrollbar(inside)) return "default";
         const point = this.#mouseText();
         const rect = this.rectangleText();
@@ -762,7 +762,7 @@ export class ControlText extends Control {
     mouseDown(){
         this.layout();
         const mouse = Core.mouse;
-        const inside = this.Mouse.inside();
+        const inside = this.Mouse.position();
         const bar = this.scrollbarRectangle();
         if(this.#overScrollbar(inside)){
             const onThumb = inside.y >= bar.thumbY && inside.y <= bar.thumbY + bar.thumbHeight;
@@ -810,7 +810,7 @@ export class ControlText extends Control {
             const bar = this.scrollbarRectangle();
             if(bar === null){ this.#drag = null; return; }
             const span = bar.height - bar.thumbHeight;
-            this.#scroll = span > 0 ? (this.Mouse.inside().y - drag.grab - bar.y) / span * this.maxScroll() : 0;
+            this.#scroll = span > 0 ? (this.Mouse.position().y - drag.grab - bar.y) / span * this.maxScroll() : 0;
             this.#clampScroll();
             this.#locate();
             return;
@@ -1032,8 +1032,8 @@ export class ResizeText extends Resize {
 }
 
 export class ScaleText extends Scale {
-    to(ratio_width, ratio_height){
-        super.to(ratio_width, ratio_height);
+    to(ratioWidth, ratioHeight){
+        super.to(ratioWidth, ratioHeight);
         this.control.invalidate();
     }
 }

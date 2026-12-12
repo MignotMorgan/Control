@@ -40,7 +40,7 @@ export class Dispatcher {
      */
     pointerDown(button){
         const mouse = Core.mouse;
-        mouse.down = Date.now();
+        mouse.downTime = Date.now();
         if (button === 'left') mouse.left = true;
         if (button === 'middle') mouse.middle = true;
         if (button === 'right') mouse.right = true;
@@ -58,8 +58,8 @@ export class Dispatcher {
     /** Un bouton est relâché. */
     pointerUp(button){
         const mouse = Core.mouse;
-        mouse.up = Date.now();
-        mouse.time = mouse.up - mouse.down;
+        mouse.upTime = Date.now();
+        mouse.duration = mouse.upTime - mouse.downTime;
         if (button === 'left') mouse.left = false;
         if (button === 'middle') mouse.middle = false;
         if (button === 'right') mouse.right = false;
@@ -182,17 +182,17 @@ export class Dispatcher {
 
     dropEnter(x, y){
         const cursor = this.#move(x, y);
-        DragDropManager.dragenter();
+        DragDropManager.enter();
         return cursor;
     }
     dropOver(x, y){
         const cursor = this.#move(x, y);
-        DragDropManager.dragover();
+        DragDropManager.over();
         return cursor;
     }
     dropLeave(x, y){
         const cursor = this.#move(x, y);
-        DragDropManager.dragleave();
+        DragDropManager.leave();
         return cursor;
     }
     /** data : { text, files } lus par le support, ou null s'il n'a rien pu lire. */
@@ -218,7 +218,7 @@ export class Dispatcher {
         for(let i = 0; i < controls.length; i++){
             controls[i].Paint.clear();
             controls[i].update();
-            controls[i].onDraw();
+            controls[i].draw();
         }
     }
 
@@ -235,21 +235,21 @@ export class Dispatcher {
         const controls = Core.controls;
         const dnd = Core.dragdrop;
 
-        mousehover.selected = null;
+        mousehover.candidate = null;
         for(let i = controls.length - 1; i >= 0; i--)
-            if( controls[i].containMouse() ){
+            if( controls[i].containsMouse() ){
                 controls[i].Mouse.hover();
                 break;
             }
 
-        if( mousehover.control !== mousehover.selected ){
+        if( mousehover.control !== mousehover.candidate ){
             if( mousehover.control !== null ){
                 mousehover.control.Mouse.leave();
             }
-            if( mousehover.selected !== null ){
-                mousehover.selected.Mouse.enter();
+            if( mousehover.candidate !== null ){
+                mousehover.candidate.Mouse.enter();
             }
-            mousehover.control = mousehover.selected;
+            mousehover.control = mousehover.candidate;
         }
 
         if(dnd.control){ DragDropManager.move(); }
@@ -263,10 +263,10 @@ export class Dispatcher {
             transformation.bottom = false;
 
             if( mousehover.control !== null && mousehover.control.canResize ){
-                if(mouse.x <= mousehover.control.form.Inside.x + mousehover.control.Absolute.x + transformation.border)transformation.left = true;
-                if(mouse.y <= mousehover.control.form.Inside.y + mousehover.control.Absolute.y + transformation.border)transformation.top = true;
-                if(mouse.x >= mousehover.control.form.Inside.x + mousehover.control.Absolute.x + mousehover.control.Size.width - transformation.border)transformation.right = true;
-                if(mouse.y >= mousehover.control.form.Inside.y + mousehover.control.Absolute.y + mousehover.control.Size.height - transformation.border)transformation.bottom = true;
+                if(mouse.x <= mousehover.control.form.Inside.x + mousehover.control.Absolute.x + transformation.grip)transformation.left = true;
+                if(mouse.y <= mousehover.control.form.Inside.y + mousehover.control.Absolute.y + transformation.grip)transformation.top = true;
+                if(mouse.x >= mousehover.control.form.Inside.x + mousehover.control.Absolute.x + mousehover.control.Size.width - transformation.grip)transformation.right = true;
+                if(mouse.y >= mousehover.control.form.Inside.y + mousehover.control.Absolute.y + mousehover.control.Size.height - transformation.grip)transformation.bottom = true;
             }
         }
         else if( transformation.resize ){
@@ -334,7 +334,7 @@ export class Dispatcher {
     #downLeft(){
         const mousehover = Core.mousehover;
         if( mousehover.control !== null){
-            mousehover.control.onFocus();
+            mousehover.control.focus();
             if(mousehover.control.canDrag){
                 DragDropManager.start();
             } else {
@@ -353,12 +353,12 @@ export class Dispatcher {
         transformation.control = null;
         transformation.resize = false;
 
-        if(dnd.armed && !dnd.active && dnd.control){
+        if(dnd.armed && !dnd.dragging && dnd.control){
             dnd.control.Mouse.leftDown();
             dnd.control.Mouse.leftUp();
             DragDropManager.reset();
         }
-        else if(dnd.active && dnd.control){
+        else if(dnd.dragging && dnd.control){
             DragDropManager.dropControl();
         }
         else if(mousehover.control !== null){
@@ -369,7 +369,7 @@ export class Dispatcher {
     #downRight(){
         const mousehover = Core.mousehover;
         if( mousehover.control !== null){
-            mousehover.control.onFocus();
+            mousehover.control.focus();
             mousehover.control.Transformation.start();
             mousehover.control.Mouse.rightDown();
         } else {
@@ -391,7 +391,7 @@ export class Dispatcher {
         const mousehover = Core.mousehover;
         Core.mouse.middleControl = mousehover.control;
         if( mousehover.control !== null){
-            mousehover.control.onFocus();
+            mousehover.control.focus();
             mousehover.control.Mouse.middleDown();
         }
     }

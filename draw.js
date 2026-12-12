@@ -73,7 +73,7 @@ export class Draw {
         const theme = this.Theme.background;
 
         paint.fillRectangle(rect.x, rect.y, rect.width, rect.height, theme.color);
-        if(theme.image.Url !== ""){
+        if(theme.image.url !== ""){
             this.drawBackgroundImage( rect.x, rect.y, rect.width, rect.height, this.Theme.backgroundImage, theme.image.mode);
         }
         if (theme.rectangle.lineWidth > 0){

@@ -118,26 +118,26 @@ export class ResizeForm extends Resize {
         let bottom = control.Inside.y + control.Size.height;
 
         // Même minimum que Resize.toMouse : une fenêtre trop petite ne pourrait plus être saisie.
-        const minsizeWidth = Math.max(border.left + border.right + 1, transformation.border * 2);
-        const minsizeHeight = Math.max(border.top + border.bottom + 1, transformation.border * 2);
+        const minWidth = Math.max(border.left + border.right + 1, transformation.grip * 2);
+        const minHeight = Math.max(border.top + border.bottom + 1, transformation.grip * 2);
 
-        if( transformation.left )left = Math.min(mouse.x, right - minsizeWidth);
-        if( transformation.top )top = Math.min(mouse.y, bottom - minsizeHeight);
-        if( transformation.right )right = Math.max(mouse.x, left + minsizeWidth);
-        if( transformation.bottom )bottom = Math.max(mouse.y, top + minsizeHeight);
+        if( transformation.left )left = Math.min(mouse.x, right - minWidth);
+        if( transformation.top )top = Math.min(mouse.y, bottom - minHeight);
+        if( transformation.right )right = Math.max(mouse.x, left + minWidth);
+        if( transformation.bottom )bottom = Math.max(mouse.y, top + minHeight);
 
         if(control.canScale){
             const width = right - left;
             const height = bottom - top;
-            const ratio_width = width / control.Size.width;
-            const ratio_height = height / control.Size.height;
+            const ratioWidth = width / control.Size.width;
+            const ratioHeight = height / control.Size.height;
 
-            const ratio_size = control.Scale.minimumScale( {width:ratio_width, height:ratio_height} );
-            if(transformation.left && ratio_size.width === 1)left = control.Inside.x;
-            if(transformation.top && ratio_size.height === 1)top = control.Inside.y;
+            const ratioSize = control.Scale.minimumScale( {width:ratioWidth, height:ratioHeight} );
+            if(transformation.left && ratioSize.width === 1)left = control.Inside.x;
+            if(transformation.top && ratioSize.height === 1)top = control.Inside.y;
             if(transformation.left || transformation.top)
                 control.Scale.moveToScale(left, top);
-            control.Scale.to(ratio_size.width, ratio_size.height);
+            control.Scale.to(ratioSize.width, ratioSize.height);
         }
         else{
             if(transformation.left || transformation.top)
@@ -159,22 +159,22 @@ export class ResizeForm extends Resize {
 }
 
 export class ScaleForm extends Scale {
-    to(ratio_width, ratio_height){
+    to(ratioWidth, ratioHeight){
         const control = this.control;
         const border = control.Border;
-        control.Paint.resize(control.Size.width*ratio_width, control.Size.height*ratio_height);
+        control.Paint.resize(control.Size.width*ratioWidth, control.Size.height*ratioHeight);
 
-        control.Size.width = control.Size.width * ratio_width;
-        control.Size.height = control.Size.height * ratio_height;
+        control.Size.width = control.Size.width * ratioWidth;
+        control.Size.height = control.Size.height * ratioHeight;
 
-        border.left = border.left * ratio_width;
-        border.right = border.right * ratio_width;
-        border.top = border.top * ratio_height;
-        border.bottom = border.bottom * ratio_height;
+        border.left = border.left * ratioWidth;
+        border.right = border.right * ratioWidth;
+        border.top = border.top * ratioHeight;
+        border.bottom = border.bottom * ratioHeight;
 
         if( control.children != null )
             for(let i = 0; i < control.children.length; i++)
-                control.children[i].Scale.parentScale(ratio_width, ratio_height);
+                control.children[i].Scale.parentScale(ratioWidth, ratioHeight);
     }
 
     moveToScale(x, y){

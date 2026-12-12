@@ -14,7 +14,7 @@ export class DragDropManager {
         dnd.srcX = control.Absolute.x;
         dnd.srcY = control.Absolute.y;
         dnd.armed = true;
-        dnd.active = false;
+        dnd.dragging = false;
         control.Drag.start();
     }
     static move(){
@@ -24,14 +24,14 @@ export class DragDropManager {
         const control = dnd.control;
         // Le contrôle glissé a été retiré de sa fenêtre : le glisser-déposer s'arrête.
         if(control.form === null){ this.reset(); return; }
-        if (dnd.armed && !dnd.active){
+        if (dnd.armed && !dnd.dragging){
             const dx = Math.abs(mouse.x - dnd.startX);
             const dy = Math.abs(mouse.y - dnd.startY);
             if (dx + dy >= Core.DRAG_ACTIVATION){
-                dnd.active = true;
+                dnd.dragging = true;
             }
         }
-        if(!dnd.active){ return; }
+        if(!dnd.dragging){ return; }
         const xForm = mouse.x - control.form.Inside.x - dnd.offsetX;
         const yForm = mouse.y - control.form.Inside.y - dnd.offsetY;
         control.Move.to(xForm, yForm);
@@ -44,7 +44,7 @@ export class DragDropManager {
         const control = dnd.control;
         let target = dnd.target;
         if(!control || control.form === null){ this.reset(); return; }
-        if(dnd.armed && !dnd.active){ this.reset(); return; }
+        if(dnd.armed && !dnd.dragging){ this.reset(); return; }
         if(target === null){ this.restore(); return; }
         let valid = control.Drag.validate(target) && target.Drop.validate(control);
         // La cible doit aussi avoir la place : sinon le contrôle, déjà retiré de
@@ -83,7 +83,7 @@ export class DragDropManager {
         else if(localX > innerW - threshold){ stepH = -(localX - (innerW - threshold)) * speed; }
         if(stepV === 0 && stepH === 0) return;
 
-        container.Move.scroll(stepV, stepH);
+        container.Move.scroll(stepH, stepV);
     }
     static restore(){
         const dnd = Core.dragdrop;
@@ -95,7 +95,7 @@ export class DragDropManager {
     static reset(){
         const dnd = Core.dragdrop;
         dnd.armed = false;
-        dnd.active = false;
+        dnd.dragging = false;
         dnd.control = null;
         dnd.parent = null;
         dnd.target = null;
@@ -108,17 +108,17 @@ export class DragDropManager {
         dnd.data = { text: "", files: null };
     }
 
-    static dragenter(){
+    static enter(){
         const dnd = Core.dragdrop;
         if(dnd.control){ dnd.control.Drag.enter(); }
         if(dnd.target){ dnd.target.Drop.enter(); }
     }
-    static dragover(){
+    static over(){
         const dnd = Core.dragdrop;
         if(dnd.control){ dnd.control.Drag.over(); }
         if(dnd.target){ dnd.target.Drop.over(); }
     }
-    static dragleave(){
+    static leave(){
         const dnd = Core.dragdrop;
         if(dnd.control){ dnd.control.Drag.leave(); }
         if(dnd.target){ dnd.target.Drop.leave(); }
