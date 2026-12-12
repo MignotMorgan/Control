@@ -7,8 +7,8 @@ export class Move {
         this.#control = control;
     }
     get control(){ return this.#control; }
-    get active(){ return this.#active === true; }
-    set active(value){ this.#active = !!value; }
+    get active(){ return this.#active; }
+    set active(value){ this.#active = value; }
     toMouse(){
         const control = this.control;
         const mouse = Core.mouse;
@@ -29,9 +29,8 @@ export class Move {
         control.Absolute.x = x;
         control.Absolute.y = y;
 
-        if( control.children !== null )
-            for(let i = 0; i < control.children.length; i++)
-                control.children[i].Move.parentMove();
+        for(let i = 0; i < control.children.length; i++)
+            control.children[i].Move.parentMove();
     }
     /** Comme to, mais sans sortir du parent. Sans parent, rien ne le retient : comme to. */
     toIn(x, y){
@@ -50,13 +49,13 @@ export class Move {
         if (parent === null) return;
         const x = parent.Absolute.x + parent.Border.left + control.Inside.x;
         const y = parent.Absolute.y + parent.Border.top + control.Inside.y;
-        if (parent.clip === true){ this.to(x, y); }
+        if (parent.clip){ this.to(x, y); }
         else{ this.toIn(x, y); }
     }
     scroll(x = 0, y = 0){
         const control = this.control;
         if(!control.clip) return;
-        if(control.children === null || control.children.length === 0) return;
+        if(control.children.length === 0) return;
         if(y === 0 && x === 0) return;
         
         let distTop = 0;
@@ -98,8 +97,8 @@ export class Resize {
         this.#control = control;
     }
     get control(){ return this.#control; }
-    get active(){ return this.#active === true; }
-    set active(value){ this.#active = !!value; }
+    get active(){ return this.#active; }
+    set active(value){ this.#active = value; }
     toMouse(){
         const control = this.control;
         const parent = control.parent;
@@ -116,45 +115,45 @@ export class Resize {
 
         if( transformation.left ){
             left = mouse.x - control.form.Inside.x;
-            if( parent !== null && parent.clip === false && left < parent.Absolute.x + parent.Border.left )left = parent.Absolute.x + parent.Border.left;
+            if( parent !== null && !parent.clip && left < parent.Absolute.x + parent.Border.left )left = parent.Absolute.x + parent.Border.left;
             if( left > control.right - minWidth )left = control.right - minWidth;
 
-            if( control.children !== null && !control.canScale && control.clip === false )
+            if( !control.canScale && !control.clip )
                 for(let l = 0; l < control.children.length; l++)
                     if( left + control.children[l].Inside.x + control.children[l].Size.width + border.left + border.right > right )
                         left = right - control.children[l].Inside.x - control.children[l].Size.width - border.left - border.right;
         }
         if( transformation.top ){
             top = mouse.y - control.form.Inside.y;
-            if( parent !== null && parent.clip === false && top < parent.Absolute.y + parent.Border.top ) top = parent.Absolute.y + parent.Border.top;
+            if( parent !== null && !parent.clip && top < parent.Absolute.y + parent.Border.top ) top = parent.Absolute.y + parent.Border.top;
             if( top > control.bottom - minHeight )top = control.bottom - minHeight;
 
-            if( control.children !== null && !control.canScale && control.clip === false )
+            if( !control.canScale && !control.clip )
                 for(let t = 0; t < control.children.length; t++)
                     if( top + control.children[t].Inside.y + control.children[t].Size.height + border.top + border.bottom > bottom )
                         top = bottom - control.children[t].Inside.y - control.children[t].Size.height - border.top - border.bottom;
         }
         if( transformation.right ){
             right = mouse.x - control.form.Inside.x;
-            if( parent !== null && parent.clip === false && right > parent.Absolute.x + parent.Size.width - parent.Border.right ) right =  parent.Absolute.x + parent.Size.width - parent.Border.right;
+            if( parent !== null && !parent.clip && right > parent.Absolute.x + parent.Size.width - parent.Border.right ) right =  parent.Absolute.x + parent.Size.width - parent.Border.right;
             if( right < control.Absolute.x + minWidth )right = control.Absolute.x + minWidth;
 
-            if( control.children !== null && !control.canScale && control.clip === false )
+            if( !control.canScale && !control.clip )
                 for(let r = 0; r < control.children.length; r++)
                     if( left + control.children[r].Inside.x + control.children[r].Size.width + border.left + border.right > right )
                         right = left + control.children[r].Inside.x + control.children[r].Size.width + border.left + border.right;
         }
         if( transformation.bottom ){
             bottom = mouse.y - control.form.Inside.y;
-            if( parent !== null && parent.clip === false && bottom > parent.Absolute.y + parent.Size.height - parent.Border.bottom ) bottom = parent.Absolute.y + parent.Size.height - parent.Border.bottom;
+            if( parent !== null && !parent.clip && bottom > parent.Absolute.y + parent.Size.height - parent.Border.bottom ) bottom = parent.Absolute.y + parent.Size.height - parent.Border.bottom;
             if( bottom < control.Absolute.y + minHeight )bottom = control.Absolute.y + minHeight;
 
-            if( control.children !== null && !control.canScale && control.clip === false )
+            if( !control.canScale && !control.clip )
                 for(let b = 0; b < control.children.length; b++)
                     if( top + control.children[b].Inside.y + control.children[b].Size.height + border.top + border.bottom > bottom )
                         bottom = top + control.children[b].Inside.y + control.children[b].Size.height + border.top + border.bottom;
         }
-        if(control.clip === true){
+        if(control.clip){
             if( right - left -border.left-border.right < 2){
                 if( transformation.left )left = control.Absolute.x;
                 if( transformation.right )right = control.Absolute.x + control.Size.width;
@@ -188,9 +187,8 @@ export class Resize {
         control.Size.width = width;
         control.Size.height = height;
 
-        if( control.children !== null )
-            for(let i = 0; i < control.children.length; i++)
-                control.children[i].Resize.parentResize();
+        for(let i = 0; i < control.children.length; i++)
+            control.children[i].Resize.parentResize();
     }
     parentResize(){}
 }
@@ -202,8 +200,8 @@ export class Scale {
         this.#control = control;
     }
     get control(){ return this.#control; }
-    get active(){ return this.#active === true; }
-    set active(value){ this.#active = !!value; }
+    get active(){ return this.#active; }
+    set active(value){ this.#active = value; }
     to(ratioWidth, ratioHeight){
         const control = this.control;
         const border = control.Border;
@@ -215,9 +213,8 @@ export class Scale {
         border.top = border.top * ratioHeight;
         border.bottom = border.bottom * ratioHeight;
 
-        if( control.children !== null )
-            for(let i = 0; i < control.children.length; i++)
-                control.children[i].Scale.parentScale(ratioWidth, ratioHeight);
+        for(let i = 0; i < control.children.length; i++)
+            control.children[i].Scale.parentScale(ratioWidth, ratioHeight);
     }
     moveToScale(x, y){
         const control = this.control;
@@ -236,15 +233,14 @@ export class Scale {
     minimumScale(ratioSize){
         const control = this.control;
         const border = control.Border;
-        if(control.clip === true){
+        if(control.clip){
             if( (control.Size.width-border.left-border.right) * ratioSize.width < 2)ratioSize.width = 1;
             if( (control.Size.height-border.top-border.bottom) * ratioSize.height < 2)ratioSize.height = 1;
         }
         if(control.Size.width * ratioSize.width < 2)ratioSize.width = 1;
         if(control.Size.height * ratioSize.height < 2)ratioSize.height = 1;
-        if( control.children !== null )
-            for(let i = 0; i < control.children.length; i++)
-                ratioSize = control.children[i].Scale.minimumScale(ratioSize);
+        for(let i = 0; i < control.children.length; i++)
+            ratioSize = control.children[i].Scale.minimumScale(ratioSize);
         return ratioSize;
     }
 

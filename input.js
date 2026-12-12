@@ -18,7 +18,7 @@ export class Mouse {
 
         mousehover.candidate = control;
 
-        if(control.clip === false || (mouse.x >= form.Inside.x + control.Absolute.x+control.Border.left 
+        if(!control.clip || (mouse.x >= form.Inside.x + control.Absolute.x+control.Border.left 
             && mouse.x < form.Inside.x + control.right-control.Border.right 
             && mouse.y >= form.Inside.y + control.Absolute.y+control.Border.top 
             && mouse.y < form.Inside.y + control.bottom-control.Border.bottom

@@ -214,18 +214,8 @@ function onKeyUp(e){
 }
 
 function onWheel(e){
-    let deltaX = 0;
-    let deltaY = 0;
-    if('deltaY' in e || 'deltaX' in e){
-        deltaX = e.deltaX || 0;
-        deltaY = e.deltaY || 0;
-    } else if('wheelDelta' in e){
-        deltaY = -e.wheelDelta;
-    } else if('detail' in e){
-        deltaY = e.detail * 16;
-    }
     // Le contrôle s'est servi de la molette : la page ne doit pas défiler en plus.
-    if(dispatcher.wheel(deltaX, deltaY)) e.preventDefault();
+    if(dispatcher.wheel(e.deltaX, e.deltaY)) e.preventDefault();
 }
 
 function onDragEnter(e){

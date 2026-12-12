@@ -38,7 +38,8 @@ export class Control {
     get Mouse(){ return this.Input.Mouse; }
     get Keyboard(){ return this.Input.Keyboard; }
     get Theme(){ return this.Draw.Theme; }
-    get customTheme(){ return this.Draw.customTheme(); }
+    /** Le thème propre à ce contrôle, créé au premier appel : control.customTheme().background.color = "red". */
+    customTheme(){ return this.Draw.customTheme(); }
     setTheme(theme){ this.Draw.setTheme(theme); }
 
     get canMove(){ return this.Geometric.Transformation.Move.active; }
@@ -49,9 +50,9 @@ export class Control {
     set canScale(value){ this.Geometric.Transformation.Scale.active = value; }
 
     get canDrag(){ return this.Lineage.Drag.active; }
-    set canDrag(value){ this.Lineage.Drag.active = !!value; }
+    set canDrag(value){ this.Lineage.Drag.active = value; }
     get canDrop(){ return this.Lineage.Drop.active; }
-    set canDrop(value){ this.Lineage.Drop.active = !!value; }
+    set canDrop(value){ this.Lineage.Drop.active = value; }
 
     get form(){ return this.Lineage.form; }
     get parent(){ return this.Lineage.parent; }

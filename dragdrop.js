@@ -5,8 +5,8 @@ export class Drag {
         this.#control = control;
     }
     get control(){ return this.#control; }
-    get active(){ return this.#active === true; }
-    set active(value){ this.#active = !!value; }
+    get active(){ return this.#active; }
+    set active(value){ this.#active = value; }
 
     start(){}
     validate(target){ return true; }
@@ -23,8 +23,8 @@ export class Drop {
         this.#control = control;
     }
     get control(){ return this.#control; }
-    get active(){ return this.#active === true; }
-    set active(value){ this.#active = !!value; }
+    get active(){ return this.#active; }
+    set active(value){ this.#active = value; }
 
     target(){
         if(this.active){ return this.control; }

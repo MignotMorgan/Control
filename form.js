@@ -153,9 +153,8 @@ export class ResizeForm extends Resize {
         control.Size.width = width;
         control.Size.height = height;
 
-        if( control.children != null )
-            for(let i = 0; i < control.children.length; i++)
-                control.children[i].Resize.parentResize();
+        for(let i = 0; i < control.children.length; i++)
+            control.children[i].Resize.parentResize();
     }
 }
 
@@ -173,9 +172,8 @@ export class ScaleForm extends Scale {
         border.top = border.top * ratioHeight;
         border.bottom = border.bottom * ratioHeight;
 
-        if( control.children != null )
-            for(let i = 0; i < control.children.length; i++)
-                control.children[i].Scale.parentScale(ratioWidth, ratioHeight);
+        for(let i = 0; i < control.children.length; i++)
+            control.children[i].Scale.parentScale(ratioWidth, ratioHeight);
     }
 
     moveToScale(x, y){
@@ -190,7 +188,7 @@ export class ScaleForm extends Scale {
 
 export class FactoryForm extends Factory {  
     createControl(){return new Form(); }
-    createPaint(x, y, width, height, hide = false){ return new PaintCanvas(x, y, width, height, hide);}
+    createPaint(x, y, width, height){ return new PaintCanvas(x, y, width, height); }
     createAbsolute(x, y){ return new Point(0, 0); }
     createDraw(control){ return new DrawForm(control); }
     createMove(control){ return new MoveForm(control); }

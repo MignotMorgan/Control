@@ -11,8 +11,8 @@ window.onload = ()=>{
     form.canMove = true;
     form.canResize = true;
     form.canScale = true;
-    form.customTheme.background.color = "#05f053ff";
-    form.customTheme.background.border.color = "#0515f0ff";
+    form.customTheme().background.color = "#05f053ff";
+    form.customTheme().background.border.color = "#0515f0ff";
 
     let factoryInfo = new FactoryControlInfo();
     let controlInfo = factoryInfo.create(10, 10, 575, 155);
@@ -35,7 +35,7 @@ window.onload = ()=>{
     control11.canResize = true;
     control11.canDrag = true;
     control11.canDrop = true;
-    control11.customTheme.background.border.color = "#f0a605ff";
+    control11.customTheme().background.border.color = "#f0a605ff";
     control.add(control11);
 
     let control12 = factory.create(20, 10, 50, 50);
@@ -43,14 +43,14 @@ window.onload = ()=>{
     control12.canMove = true;
     control12.canResize = true;
     control12.canDrag = true;
-    control12.customTheme.background.border.color = "#f0a605ff";
+    control12.customTheme().background.border.color = "#f0a605ff";
     control11.add(control12);
 
     let control2 = factory.create(-25, -5, 200, 600); 
     control2.id = "02";
     control2.canMove = true;
     control2.canDrag = true;
-    control2.customTheme.background.border.color = "#f0a605ff"; 
+    control2.customTheme().background.border.color = "#f0a605ff"; 
     control.add(control2);
     
     let control25 = factory.create(20, 0, 100, 100);
@@ -74,7 +74,7 @@ window.onload = ()=>{
     control5.id = "05";
     control5.canMove = true;
     control5.canDrag = true; 
-    control5.customTheme.background.border.color = "#f0a605ff";
+    control5.customTheme().background.border.color = "#f0a605ff";
     control4.add(control5);
 
     let control6 = factory.create(700,325, 500, 400);
@@ -118,7 +118,7 @@ window.onload = ()=>{
     themedBgCtrl.id = "themedBg";
     themedBgCtrl.canMove = true;
     themedBgCtrl.canResize = true;
-    themedBgCtrl.customTheme.backgroundImage = "Background.jpg";
+    themedBgCtrl.customTheme().background.image.url = "Background.jpg";
     form.add(themedBgCtrl);
 
     const themedBorderCtrl = factory.create(1200, 400, 500, 350);

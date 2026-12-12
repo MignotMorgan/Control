@@ -1,4 +1,5 @@
 import { Core } from './core.js';
+import { ThemeImages } from './theme.js';
 
 export class Draw {
     #Paint;
@@ -11,8 +12,8 @@ export class Draw {
         this.Theme = null;
     }
     get control(){ return this.#control; }
-    get clip(){ return this.#clip === true; }
-    set clip(value){ this.#clip = !!value; }
+    get clip(){ return this.#clip; }
+    set clip(value){ this.#clip = value; }
 
     get Paint(){
         if(this.#Paint !== null) return this.#Paint;
@@ -54,7 +55,7 @@ export class Draw {
         if ( control.canResize && ( mousehover.control === control || transformation.control === control))
             this.drawResize();
 
-        if(this.#clip === true){
+        if(this.#clip){
             paint.clipRectangle(rect.x, rect.y, rect.width, rect.height, () => { this.drawChildren(); });
         }else{
             this.drawChildren();
@@ -77,7 +78,7 @@ export class Draw {
 
         paint.fillRectangle(rect.x, rect.y, rect.width, rect.height, theme.color);
         if(theme.image.url !== ""){
-            this.drawBackgroundImage( rect.x, rect.y, rect.width, rect.height, this.Theme.backgroundImage, theme.image.mode);
+            this.drawBackgroundImage( rect.x, rect.y, rect.width, rect.height, ThemeImages.get(theme.image.url), theme.image.mode);
         }
         if (theme.rectangle.lineWidth > 0){
             paint.strokeRectangleStyled(rect.x, rect.y, rect.width, rect.height, { color: theme.rectangle.color, lineWidth: theme.rectangle.lineWidth });

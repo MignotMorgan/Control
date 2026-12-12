@@ -12,8 +12,8 @@ export class Factory {
 
         const control = this.createControl();
 
-        control.Geometric = this.createGeometric(control, x, y, width, height, top, right, bottom, left);
-        control.Geometric.Rectangle = this.createRectangle(control, x, y, width, height, top, right, bottom, left);
+        control.Geometric = this.createGeometric(control);
+        control.Geometric.Rectangle = this.createRectangle(control);
         control.Geometric.Rectangle.Absolute = this.createAbsolute(x, y);
         control.Geometric.Rectangle.Inside = this.createInside(x, y);
         control.Geometric.Rectangle.Size = this.createSize(width, height);
@@ -37,8 +37,8 @@ export class Factory {
     }
     
     createControl(){ return new Control(); }
-    createGeometric(control, x, y, width, height, top, right, bottom, left){ return new Geometric(control); }
-    createRectangle(control, x, y, width, height, top, right, bottom, left){ return new Rectangle(control); }
+    createGeometric(control){ return new Geometric(control); }
+    createRectangle(control){ return new Rectangle(control); }
     createAbsolute(x, y){ return new Point(x, y); }
     createInside(x, y){ return new Point(x, y); }
     createSize(width, height){ return new Size(width, height); }
@@ -55,7 +55,7 @@ export class Factory {
     createKeyboard(control){ return new Keyboard(control); }
     createDraw(control){ return new Draw(control); }
     createTheme(){ return Themes.default; }
-    createPaint(x, y, width, height, hide = false){ return null; }
+    createPaint(x, y, width, height){ return null; }
 
 }
 

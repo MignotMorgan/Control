@@ -25,8 +25,8 @@ import { Factory } from '../factory.js';
  *   - selection.start, end : les deux bouts dans l'ordre.
  *
  * LE TEXTE :
- *   - text, value (get/set) : lire ou remplacer tout le texte. Le remplacer ainsi vide l'historique d'annulation.
- *   - getText(), setText(text), clear()
+ *   - text (get/set) : lire ou remplacer tout le texte. Le remplacer ainsi vide l'historique d'annulation.
+ *   - setText(text), clear()
  *   - insertText(text, position), deleteText(start, end), replaceText(start, end, text)
  *     Ces méthodes sont pour le programme : elles ignorent readonly, et peuvent être annulées par undo().
  *
@@ -161,8 +161,6 @@ export class ControlText extends Control {
     }
     get text(){ return this.#text; }
     set text(value){ this.#text = value; }
-    get value(){ return this.#text; }
-    set value(value){ this.#text = value; }
     get lines(){ return this.#lines; }
     get rows(){ return this.#rows; }
     get cursor(){ return this.#cursor; }
@@ -179,9 +177,6 @@ export class ControlText extends Control {
     get scrollX(){ return this.#scrollX; }
     set scrollX(value){ this.#scrollX = value; }
 
-    initialize(){
-        super.initialize();
-    }
     tick(){
         super.tick();
         this.mouseDrag();
@@ -648,7 +643,6 @@ export class ControlText extends Control {
     }
 
     // Pour le programme : readonly est ignoré.
-    getText(){ return this.#text; }
     setText(text){ return this.#edit(0, this.#text.length, text, 'set'); }
     clear(){ return this.#edit(0, this.#text.length, "", 'set'); }
     /** Insère text à position ; sans position : au curseur, sans toucher à la sélection. */

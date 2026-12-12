@@ -97,8 +97,6 @@ export class Theme {
     get background(){ return this.#background;}
     get drag(){ return this.#drag;}
     get text(){ return this.#text;}
-    get backgroundImage(){ return ThemeImages.get(this.background.image.url);}
-    set backgroundImage(value){this.background.image.url = value; ThemeImages.add(value);}
 
     get customized(){ return this.#customized; }
     set customized(value){ this.#customized = value; }

@@ -46,7 +46,7 @@ HTML posée dans le dossier `Control` :
 
     const control = new Factory().create(20, 20, 150, 100);
     control.canMove = true;
-    control.customTheme.background.color = "#ffd54f";
+    control.customTheme().background.color = "#ffd54f";
     form.add(control);
 </script>
 </body>

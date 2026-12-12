@@ -391,7 +391,6 @@ export class Dispatcher {
     }
 
     #upRight(){
-        const mouse = Core.mouse;
         const mousehover = Core.mousehover;
 
         if( mousehover.control !== null){

@@ -1,8 +1,4 @@
 export class Paint {
-    constructor(x, y, width, height, hide = false){
-        this.hide = hide;
-    }
-
     clear(){ throw new Error('Paint.clear() must be implemented by the subclass'); }
     move(x, y){ throw new Error('Paint.move(x, y) must be implemented by the subclass'); }
     resize(width, height){ throw new Error('Paint.resize(width, height) must be implemented by the subclass'); }
@@ -26,11 +22,9 @@ export class Paint {
 }
 
 export class PaintCanvas extends Paint {
-    constructor(x, y, width, height, hide = false){
-        super(x, y, width, height, hide);
+    constructor(x, y, width, height){
+        super();
         this.canvas = document.createElement('canvas');
-        if(this.hide)
-            this.canvas.style.display = 'none';
         this.canvas.style.position = 'absolute';
         this.canvas.style.left = x+"px";
         this.canvas.style.top = y+"px";
