@@ -27,7 +27,6 @@ export class Rectangle {
     #control;
     constructor(control){
         this.#control = control;
-        this.Location = null;
         this.Absolute = null;
         this.Inside = null;
         this.Size = null;

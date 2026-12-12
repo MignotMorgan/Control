@@ -26,8 +26,6 @@ export class Form extends Control {
     initialize(){
         super.initialize();
         this.Lineage.becomeForm();
-        this.x = 0;
-        this.y = 0;        
     }    
 
     /** Demandée avant la fermeture par close(). Seul un false explicite refuse : la fenêtre reste ouverte, intacte. */
@@ -194,7 +192,6 @@ export class ScaleForm extends Scale {
 export class FactoryForm extends Factory {  
     createControl(){return new Form(); }
     createPaint(x, y, width, height, hide = false){ return new PaintCanvas(x, y, width, height, hide);}
-    createLocation(x, y){ return new Point(0, 0); }
     createAbsolute(x, y){ return new Point(0, 0); }
     createDraw(control){ return new DrawForm(control); }
     createMove(control){ return new MoveForm(control); }

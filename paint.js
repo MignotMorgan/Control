@@ -3,23 +3,14 @@ export class Paint {
         this.hide = hide;
     }
 
-    get font(){ throw new Error('Paint.font getter must be implemented by the subclass'); }
-    set font(value){ throw new Error('Paint.font setter must be implemented by the subclass'); }
-    get textbaseline(){ throw new Error('Paint.textbaseline getter must be implemented by the subclass'); }
-    set textbaseline(value){ throw new Error('Paint.textbaseline setter must be implemented by the subclass'); }
-    get fillColor(){ throw new Error('Paint.fillColor getter must be implemented by the subclass'); }
-    set fillColor(value){ throw new Error('Paint.fillColor setter must be implemented by the subclass'); }
-
     clear(){ throw new Error('Paint.clear() must be implemented by the subclass'); }
-    save(){ throw new Error('Paint.save() must be implemented by the subclass'); }
-    restore(){ throw new Error('Paint.restore() must be implemented by the subclass'); }
     move(x, y){ throw new Error('Paint.move(x, y) must be implemented by the subclass'); }
     resize(width, height){ throw new Error('Paint.resize(width, height) must be implemented by the subclass'); }
     measureText(text, font){ throw new Error('Paint.measureText(text, font) must be implemented by the subclass'); }
-    cutText(text, width){ throw new Error('Paint.cutText(text, width) must be implemented by the subclass'); }
-    borderRectangle(x, y, width, height, color = 'black'){ throw new Error('Paint.borderRectangle(...) must be implemented by the subclass'); }
+    borderRectangle(x, y, width, height, color = 'black', lineWidth = 1){ throw new Error('Paint.borderRectangle(...) must be implemented by the subclass'); }
     drawRectangle(x, y, width, height, color = 'black'){ throw new Error('Paint.drawRectangle(...) must be implemented by the subclass'); }
-    drawText(x, y, text){ throw new Error('Paint.drawText(...) must be implemented by the subclass'); }
+    drawLine(x1, y1, x2, y2, color = 'black', lineWidth = 1){ throw new Error('Paint.drawLine(...) must be implemented by the subclass'); }
+    drawText(x, y, text, font){ throw new Error('Paint.drawText(...) must be implemented by the subclass'); }
     borderRectangleStyled(x, y, width, height, options = {}){ throw new Error('Paint.borderRectangleStyled(...) must be implemented by the subclass'); }
     withAlpha(alpha, fn){ throw new Error('Paint.withAlpha(alpha, fn) must be implemented by the subclass'); }
     clipRectangle(x, y, width, height, fn){ throw new Error('Paint.clipRectangle(x, y, width, height, fn) must be implemented by the subclass'); }
@@ -48,19 +39,10 @@ export class PaintCanvas extends Paint {
         document.body.appendChild(this.canvas);
         this.default();
     }
-    
-    get font(){ return this.context.font; }
-    set font(value){ this.context.font = value; }
-    get textbaseline(){ return this.context.textBaseline; }
-    set textbaseline(value){ this.context.textBaseline = value; }
-    get fillColor(){ return this.context.fillStyle; }
-    set fillColor(value){ this.context.fillStyle = value; }
 
     clear(){
         this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
     }
-    save(){ this.context.save(); }
-    restore(){ this.context.restore(); }
     open(){
         this.canvas.style.display = '';
         // Déjà dans la page, le canvas y passe à la fin : au premier plan, comme la fenêtre dans Core.controls.
@@ -119,28 +101,6 @@ export class PaintCanvas extends Paint {
             }
         }
         return ctx.measureText(text);
-    }
-    cutText(text, width){
-        if(!text || text.length === 0) return ["", ""];
-        if(!(width > 0)) return ["", text];
-
-        const ctx = this.context;
-        const full = ctx.measureText(text).width;
-        if(full <= width) return [text, ""];
-        let lo = 0;
-        let hi = text.length;
-        while(lo < hi){
-            const mid = Math.floor((lo + hi + 1) / 2);
-            const w = ctx.measureText(text.slice(0, mid)).width;
-            if(w <= width){
-                lo = mid;
-            } else {
-                hi = mid - 1;
-            }
-        }
-        const head = text.slice(0, lo);
-        const tail = text.slice(lo);
-        return [head, tail];
     }
     borderRectangle(x, y, width, height, color = "black", lineWidth = 1){
         this.context.strokeStyle = color;

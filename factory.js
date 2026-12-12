@@ -14,7 +14,6 @@ export class Factory {
 
         control.Geometric = this.createGeometric(control, x, y, width, height, top, right, bottom, left);
         control.Geometric.Rectangle = this.createRectangle(control, x, y, width, height, top, right, bottom, left);
-        control.Geometric.Rectangle.Location = this.createLocation(x, y);
         control.Geometric.Rectangle.Absolute = this.createAbsolute(x, y);
         control.Geometric.Rectangle.Inside = this.createInside(x, y);
         control.Geometric.Rectangle.Size = this.createSize(width, height);
@@ -40,7 +39,6 @@ export class Factory {
     createControl(){ return new Control(); }
     createGeometric(control, x, y, width, height, top, right, bottom, left){ return new Geometric(control); }
     createRectangle(control, x, y, width, height, top, right, bottom, left){ return new Rectangle(control); }
-    createLocation(x, y){ return new Point(x, y); }
     createAbsolute(x, y){ return new Point(x, y); }
     createInside(x, y){ return new Point(x, y); }
     createSize(width, height){ return new Size(width, height); }

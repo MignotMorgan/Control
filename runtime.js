@@ -1,12 +1,16 @@
 import { Dispatcher } from './dispatcher.js';
 
 /**
- * L'adaptateur du navigateur : le seul fichier de Control qui parle au navigateur.
+ * L'adaptateur du navigateur : tous les événements que Control reçoit passent par ce fichier.
  *
  * Il écoute la souris, le clavier, la molette, les dépôts et la perte du focus,
  * traduit chaque événement en un appel au répartiteur (dispatcher.js), et
  * applique sa réponse : annuler l'effet du navigateur, changer le curseur.
- * Il planifie aussi les images. Pour un autre support, on remplace ce fichier.
+ * Il planifie aussi les images.
+ *
+ * Deux autres fichiers de Control parlent au navigateur : paint.js, qui crée le canvas et
+ * y dessine, et theme.js, qui charge les images de fond. Pour un autre support, on remplace
+ * ce fichier et on adapte ces deux-là.
  *
  * Pour les champs de texte, il apporte en plus ce que seul le navigateur sait faire :
  *   - le presse-papiers du système (copier, couper, coller) ;
