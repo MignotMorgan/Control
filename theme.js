@@ -17,7 +17,7 @@ export class Themes {
     static #themes = new Map();
     static #default = null;
     static get default(){
-        if(this.#default === null){this.#default = new Theme();}
+        if(this.#default === null){this.#default = this.add(new Theme());}
         return this.#default;
     }
     static get(name){
@@ -25,9 +25,33 @@ export class Themes {
         return this.default;
     }
     static add(theme){
+        if(theme.base !== null) throw new Error('Themes.add(theme): a theme laid on another one cannot be shared, use clone()');
         if(this.#themes.has(theme.name)){return this.#themes.get(theme.name);}
         this.#themes.set(theme.name, theme);
         return theme;
+    }
+    /** Tous les thèmes partagés, celui par défaut compris. */
+    static toJSON(){
+        this.add(this.default); // le crée s'il n'a pas encore servi
+        return { version: 1, themes: [...this.#themes.values()].map(theme => theme.toJSON()) };
+    }
+    /**
+     * Relit des thèmes partagés. Un thème déjà là est modifié sur place : les contrôles qui s'en servent
+     * changent aussitôt. Tout ou rien : une erreur ne change aucun thème.
+     */
+    static fromJSON(json){
+        if(json === null || typeof json !== 'object' || json.version !== 1) throw new TypeError('Themes.fromJSON(json): unknown version');
+        if(!Array.isArray(json.themes)) throw new TypeError('Themes.fromJSON(json): themes must be an array');
+        const loaded = json.themes.map(item => {
+            if(item === null || typeof item !== 'object' || typeof item.name !== 'string') throw new TypeError('Themes.fromJSON(json): each theme must have a name');
+            const theme = new Theme(item.name);
+            theme.fromJSON(item);
+            return theme;
+        });
+        loaded.forEach((theme, i) => {
+            const current = this.add(theme);
+            if(current !== theme) current.fromJSON(json.themes[i]);
+        });
     }
 }
 
@@ -108,30 +132,72 @@ export class Theme {
                 this.#lock(group[key]);
             }
     }
-    /** Un thème indépendant, avec les mêmes valeurs. */
+    /** Un thème indépendant, avec les mêmes valeurs, y compris celles qui viennent de la base. */
     clone(name = this.name){
         const theme = new Theme(name);
-        theme.background.color = this.background.color;
-        theme.background.image.Url = this.background.image.Url;
-        theme.background.image.mode = this.background.image.mode;
-        theme.background.rectangle.color = this.background.rectangle.color;
-        theme.background.rectangle.lineWidth = this.background.rectangle.lineWidth;
-        theme.background.border.color = this.background.border.color;
-        theme.background.border.rectangle.color = this.background.border.rectangle.color;
-        theme.background.border.rectangle.lineWidth = this.background.border.rectangle.lineWidth;
-        theme.drag.color = this.drag.color;
-        theme.drag.alpha = this.drag.alpha;
-        theme.text.font.family = this.text.font.family;
-        theme.text.font.size = this.text.font.size;
-        theme.text.font.style = this.text.font.style;
-        theme.text.font.color = this.text.font.color;
-        theme.text.cursor.color = this.text.cursor.color;
-        theme.text.cursor.lineWidth = this.text.cursor.lineWidth;
-        theme.text.margin.top = this.text.margin.top;
-        theme.text.margin.right = this.text.margin.right;
-        theme.text.margin.bottom = this.text.margin.bottom;
-        theme.text.margin.left = this.text.margin.left;
+        this.#copy(theme.#background, this.#background);
+        this.#copy(theme.#drag, this.#drag);
+        this.#copy(theme.#text, this.#text);
         return theme;
-    }   
+    }
+    /** Un thème partagé : son nom et toutes ses valeurs. Un thème posé sur un autre : le nom de sa base et ses modifications. */
+    toJSON(){
+        const json = { version: 1 };
+        if(this.#base === null) json.name = this.name;
+        else json.base = this.#base.name;
+        json.background = structuredClone(this.#background);
+        json.drag = structuredClone(this.#drag);
+        json.text = structuredClone(this.#text);
+        return json;
+    }
+    /**
+     * Relit ce qu'a donné toJSON ; une erreur ne change rien. Le nom ne change pas. Thème partagé : une valeur
+     * absente reste comme elle est. Thème posé sur un autre : il reprend sa base et seulement les modifications relues.
+     */
+    fromJSON(json){
+        this.#check(json);
+        if(this.#base !== null){
+            if( json.base != null ) this.setBase(Themes.get(json.base));
+            this.#clear(this.#background);
+            this.#clear(this.#drag);
+            this.#clear(this.#text);
+        }
+        this.#copy(this.#background, json.background);
+        this.#copy(this.#drag, json.drag);
+        this.#copy(this.#text, json.text);
+    }
+    #check(json){
+        if(json === null || typeof json !== 'object' || json.version !== 1) throw new TypeError('Theme.fromJSON(json): unknown version');
+        this.#checkGroup(this.#background, json.background, 'background');
+        this.#checkGroup(this.#drag, json.drag, 'drag');
+        this.#checkGroup(this.#text, json.text, 'text');
+    }
+    /** Chaque valeur présente doit être du même type que celle du thème : un texte, un nombre ou un groupe. */
+    #checkGroup(group, source, label){
+        if(source == null) return;
+        if(typeof source !== 'object') throw new TypeError('Theme.fromJSON(json): ' + label + ' must be an object');
+        for(const key in group){
+            const value = source[key];
+            const path = label + '.' + key;
+            if(typeof group[key] === 'object') this.#checkGroup(group[key], value, path);
+            else if(value != null && (typeof value !== typeof group[key] || Number.isNaN(value)))
+                throw new TypeError('Theme.fromJSON(json): ' + path + ' must be a ' + typeof group[key]);
+        }
+    }
+    /** Recopie dans group les valeurs présentes dans source ; les autres restent comme elles sont. */
+    #copy(group, source){
+        if(source == null) return;
+        for(const key in group){
+            if(source[key] == null) continue;
+            if(typeof group[key] === 'object') this.#copy(group[key], source[key]);
+            else group[key] = source[key];
+        }
+    }
+    /** Efface les modifications d'un groupe vierge : il ne répond plus qu'avec les valeurs de sa base. */
+    #clear(layer){
+        for(const key of Object.keys(layer)){
+            if(typeof layer[key] === 'object') this.#clear(layer[key]);
+            else delete layer[key];
+        }
+    }
 }
-
