@@ -10,7 +10,7 @@ export class ControlInfo extends ControlText {
         this.lastSec = performance.now();
     }
     initialize(){
-        this.customTheme.text.font = { family: "Arial", size: 12, style: "bold", color: "#000" };
+        this.customTheme.text.font.size = 12;
     }
     tick(){
         super.tick();

@@ -49,6 +49,9 @@ export class Theme {
     
     constructor(name = "default"){
         this.#name = name;
+        this.#lock(this.#background);
+        this.#lock(this.#drag);
+        this.#lock(this.#text);
     }
     
     get name(){ return this.#name;}
@@ -60,6 +63,35 @@ export class Theme {
 
     get customized(){ return this.#customized; }
     set customized(value){ this.#customized = value; }
+    /**
+     * Un thème vierge posé sur celui-ci : il ne garde que ce qu'on y écrit, et répond
+     * pour le reste avec les valeurs de celui-ci, même si elles changent plus tard.
+     * Effacer une valeur (delete) fait revenir celle de la base.
+     */
+    derive(name = this.name){
+        const theme = new Theme(name);
+        theme.#background = this.#layer(this.#background);
+        theme.#drag = this.#layer(this.#drag);
+        theme.#text = this.#layer(this.#text);
+        return theme;
+    }
+    /** Un groupe vierge posé sur base, avec ses sous-groupes, vierges eux aussi. */
+    #layer(base){
+        const layer = Object.create(base);
+        for(const key in base)
+            if(typeof base[key] === 'object')
+                Object.defineProperty(layer, key, { value: this.#layer(base[key]), enumerable: true });
+        return layer;
+    }
+    /** Interdit de remplacer un sous-groupe entier (text.font = {…}) : les thèmes posés dessus perdraient leur lien. */
+    #lock(group){
+        for(const key in group)
+            if(typeof group[key] === 'object'){
+                Object.defineProperty(group, key, { writable: false });
+                this.#lock(group[key]);
+            }
+    }
+    /** Un thème indépendant, avec les mêmes valeurs. */
     clone(name = this.name){
         const theme = new Theme(name);
         theme.background.color = this.background.color;

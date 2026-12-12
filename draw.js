@@ -1,5 +1,4 @@
 import { Core } from './core.js';
-import { Themes } from './theme.js';
 
 export class Draw {
     #Paint;
@@ -158,11 +157,14 @@ export class Draw {
             }
         });
     }
+    /**
+     * Le thème propre à ce contrôle : au premier appel, un thème vierge posé sur le thème partagé.
+     * Le modifier ne change que ce contrôle.
+     */
     customTheme(){
         if(this.Theme.customized){ return this.Theme; }
-        this.Theme = this.Theme.clone(`${this.Theme.name}_clone_${Date.now()}`);
+        this.Theme = this.Theme.derive();
         this.Theme.customized = true;
-        Themes.add(this.Theme);
         return this.Theme;
     }
 
