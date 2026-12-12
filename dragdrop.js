@@ -8,11 +8,18 @@ export class Drag {
     get active(){ return this.#active; }
     set active(value){ this.#active = value; }
 
+    // À remplacer pour réagir. Ils concernent le contrôle glissé ; la cible est Core.dragdrop.target.
+    /** Le glisser est armé : le bouton est enfoncé sur ce contrôle. */
     start(){}
+    /** Ce contrôle accepte-t-il d'être déposé dans target ? */
     validate(target){ return true; }
+    /** Ce contrôle arrive au-dessus d'une cible. */
     enter(){}
+    /** À chaque mouvement au-dessus d'une cible. */
     over(){}
+    /** Ce contrôle quitte la cible, ou le glisser est abandonné au-dessus d'elle. */
     leave(){}
+    /** Ce contrôle vient d'être déposé dans la cible : il est déjà son enfant. */
     drop(){}
 }
 
@@ -31,9 +38,16 @@ export class Drop {
         else if(this.control.parent){ return this.control.parent.Drop.target(); }
         else{ return null; }
     }
+    // À remplacer pour réagir. Ils concernent la cible. Ce qui est glissé est Core.dragdrop.control (un contrôle),
+    // ou null pour un dépôt venu du support : son contenu est alors dans Core.dragdrop.data, au moment de drop().
+    /** Cette cible accepte-t-elle ce contrôle ? */
     validate(source){ return true; }
+    /** Quelque chose de glissé arrive au-dessus de cette cible. */
     enter(){}
+    /** À chaque mouvement au-dessus de cette cible. */
     over(){}
+    /** Ce qui était glissé quitte cette cible, ou le glisser est abandonné. */
     leave(){}
+    /** Dépôt dans cette cible : le contrôle déposé est déjà son enfant ; un texte ou des fichiers sont dans Core.dragdrop.data. */
     drop(){}
 }

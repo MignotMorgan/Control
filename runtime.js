@@ -170,12 +170,14 @@ function onMouseMove(e){
 }
 
 function onMouseDown(e){
-    if(dispatcher.pointerDown(buttonOf(e))) e.preventDefault();
+    lastClient = { clientX: e.clientX, clientY: e.clientY };
+    if(dispatcher.pointerDown(buttonOf(e), pageX(e), pageY(e))) e.preventDefault();
     syncInput();
 }
 
 function onMouseUp(e){
-    dispatcher.pointerUp(buttonOf(e));
+    lastClient = { clientX: e.clientX, clientY: e.clientY };
+    dispatcher.pointerUp(buttonOf(e), pageX(e), pageY(e));
 }
 
 // La page défile sous une souris immobile : sa position dans la page change
@@ -230,7 +232,10 @@ function onDragOver(e){
 
 function onDragLeave(e){
     e.preventDefault();
-    showCursor(dispatcher.dropLeave(pageX(e), pageY(e)));
+    // dragleave arrive aussi en passant d'un élément de la page à un autre : relatedTarget est alors cet élément.
+    // Seule la sortie de la page compte.
+    if(e.relatedTarget) return;
+    showCursor(dispatcher.dropLeave());
 }
 
 function onDrop(e){
@@ -247,7 +252,8 @@ function onDrop(e){
     showCursor(dispatcher.drop(pageX(e), pageY(e), data));
 }
 
-window.addEventListener("load", () => {
+/** Branche Control sur la page : les écouteurs, la zone de saisie, puis la première image. */
+function start(){
     createInput();
     window.document.addEventListener("mousemove", onMouseMove);
     window.document.addEventListener("mouseup", onMouseUp);
@@ -266,4 +272,8 @@ window.addEventListener("load", () => {
     window.addEventListener("blur", onBlur);
     window.addEventListener("scroll", onScroll);
     queueNewFrame();
-});
+}
+
+// La page est peut-être déjà chargée (Control importé plus tard) : l'événement load ne viendrait plus.
+if(document.readyState === 'complete') start();
+else window.addEventListener("load", start);

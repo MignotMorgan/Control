@@ -19,7 +19,6 @@ export class DragDropManager {
     }
     static move(){
         const mouse = Core.mouse;
-        const mousehover = Core.mousehover;
         const dnd = Core.dragdrop;
         const control = dnd.control;
         // Le contrôle glissé a été retiré de sa fenêtre : le glisser-déposer s'arrête.
@@ -35,7 +34,8 @@ export class DragDropManager {
         const xForm = mouse.x - control.form.Inside.x - dnd.offsetX;
         const yForm = mouse.y - control.form.Inside.y - dnd.offsetY;
         control.Move.to(xForm, yForm);
-        dnd.target = mousehover.control ? mousehover.control.Drop.target() : null;
+        this.retarget();
+        this.over();
         if(dnd.target && dnd.target.clip){ this.autoScroll(dnd.target, mouse.x, mouse.y); }
     }
     static dropControl(){
@@ -60,9 +60,11 @@ export class DragDropManager {
             control.Inside.x = relX;
             control.Inside.y = relY;
             target.add(control);
-
+            control.Drag.drop();
+            target.Drop.drop();
         } else {
             control.Move.to(dnd.srcX, dnd.srcY);
+            this.leaveTarget();
         }
         this.reset();
     }
@@ -90,6 +92,7 @@ export class DragDropManager {
         const control = dnd.control;
         if(!control){ this.reset(); return; }
         control.Move.to(dnd.srcX, dnd.srcY);
+        this.leaveTarget();
         this.reset();
     }
     static reset(){
@@ -108,24 +111,42 @@ export class DragDropManager {
         dnd.data = { text: "", files: null };
     }
 
-    static enter(){
+    // === LA CIBLE ET SES CROCHETS ===
+    // La cible est le contrôle qui recevrait le dépôt : celui sous la souris, ou son premier ancêtre qui
+    // accepte les dépôts (Drop.target). Elle vaut pour un contrôle glissé comme pour un dépôt venu du support.
+
+    /** Vise la cible sous la souris. Si elle a changé, l'ancienne est quittée (leave) et la nouvelle prévenue (enter). */
+    static retarget(){
         const dnd = Core.dragdrop;
+        const hovered = Core.mousehover.control;
+        const target = hovered ? hovered.Drop.target() : null;
+        if(target === dnd.target) return;
+        this.leaveTarget();
+        dnd.target = target;
+        if(target === null) return;
         if(dnd.control){ dnd.control.Drag.enter(); }
-        if(dnd.target){ dnd.target.Drop.enter(); }
+        target.Drop.enter();
     }
+    /** La cible n'est plus visée : la souris en est sortie, ou le glisser est abandonné. */
+    static leaveTarget(){
+        const dnd = Core.dragdrop;
+        const target = dnd.target;
+        if(target === null) return;
+        dnd.target = null;
+        if(dnd.control){ dnd.control.Drag.leave(); }
+        target.Drop.leave();
+    }
+    /** Un mouvement au-dessus de la cible. */
     static over(){
         const dnd = Core.dragdrop;
+        if(dnd.target === null) return;
         if(dnd.control){ dnd.control.Drag.over(); }
-        if(dnd.target){ dnd.target.Drop.over(); }
+        dnd.target.Drop.over();
     }
-    static leave(){
+    /** Un dépôt venu du support : la cible le lit dans Core.dragdrop.data, qui est vidé ensuite. */
+    static dropData(){
         const dnd = Core.dragdrop;
-        if(dnd.control){ dnd.control.Drag.leave(); }
-        if(dnd.target){ dnd.target.Drop.leave(); }
-    }
-    static drop(){
-        const dnd = Core.dragdrop;
-        if(dnd.control){ dnd.control.Drag.drop(); }
-        if(dnd.target){ dnd.target.Drop.drop(); }
+        if(dnd.target !== null){ dnd.target.Drop.drop(); }
+        this.reset();
     }
 }

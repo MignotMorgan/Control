@@ -4,7 +4,7 @@ import { FactoryForm } from './form.js';
 import { FactoryText } from './Controls/controltext.js';
 import { FactoryControlInfo } from './Controls/controlinfo.js';
 
-window.onload = ()=>{
+window.addEventListener('load', () => {
     let factory = new Factory();
     let form = (new FactoryForm).create(100, 10, 1750, 750);
     form.id = "form";
@@ -126,4 +126,4 @@ window.onload = ()=>{
     themedBorderCtrl.canMove = true;
     themedBorderCtrl.canResize = true;
     form.add(themedBorderCtrl);
-};
+});

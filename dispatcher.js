@@ -11,7 +11,7 @@ import { DragDropManager } from './dragdropmanager.js';
  *
  * Conventions de Control :
  *   - x, y : position en coordonnées de page (l'adaptateur ajoute le défilement) ;
- *   - button : 'left', 'middle', 'right', ou 'other' pour tout autre bouton ;
+ *   - button : 'left', 'middle', 'right', ou 'other' pour tout autre bouton, qui ne fait rien ;
  *   - buttons : les boutons tenus, 1 gauche + 2 droit + 4 milieu, ou null si le support ne le dit pas.
  *
  * Un « champ de texte » est le contrôle qui a le focus, s'il a les méthodes insertAtCursor(text) et
@@ -36,12 +36,16 @@ export class Dispatcher {
     }
 
     /**
-     * Un bouton est enfoncé. La position est celle du dernier mouvement.
+     * Un bouton est enfoncé en (x, y). Le survol est refait d'abord : un contrôle apparu sous une souris
+     * immobile, ou un toucher sans mouvement avant lui, reçoit bien l'appui. Sans position, celle du dernier
+     * mouvement sert. Un autre bouton que les trois connus ('other') ne fait rien.
      * Renvoie true s'il faut annuler l'effet du support (le défilement
      * automatique du bouton du milieu, dans un navigateur).
      */
-    pointerDown(button){
+    pointerDown(button, x = null, y = null){
         const mouse = Core.mouse;
+        if(button !== 'left' && button !== 'middle' && button !== 'right') return false;
+        if( x != null && y != null ) this.#move(x, y);
         mouse.downTime = Date.now();
         if (button === 'left') mouse.left = true;
         if (button === 'middle') mouse.middle = true;
@@ -51,15 +55,16 @@ export class Dispatcher {
             this.#downMiddle();
             return true;
         }
-        // Un autre bouton ('other') est traité comme le gauche, sans être retenu comme enfoncé.
         if (button === 'right') this.#downRight();
         else this.#downLeft();
         return false;
     }
 
-    /** Un bouton est relâché. */
-    pointerUp(button){
+    /** Un bouton est relâché en (x, y) ; sans position, celle du dernier mouvement sert. */
+    pointerUp(button, x = null, y = null){
         const mouse = Core.mouse;
+        if(button !== 'left' && button !== 'middle' && button !== 'right') return;
+        if( x != null && y != null ) this.#move(x, y);
         mouse.upTime = Date.now();
         mouse.duration = mouse.upTime - mouse.downTime;
         if (button === 'left') mouse.left = false;
@@ -168,30 +173,39 @@ export class Dispatcher {
     // === DÉPÔT DE FICHIERS OU DE TEXTE VENUS DU SUPPORT ===
     // Ils renvoient, comme pointerMove, le curseur à afficher ou null.
 
+    // La cible est le contrôle sous la souris, ou son premier ancêtre qui accepte les dépôts (canDrop). Elle est
+    // prévenue par ses crochets Drop.enter, over, leave et drop (dragdrop.js). Rien de tout cela pendant qu'un
+    // contrôle de Control est lui-même glissé.
+
+    /** Ce qui est glissé arrive au-dessus du support. */
     dropEnter(x, y){
-        const cursor = this.#move(x, y);
-        DragDropManager.enter();
-        return cursor;
+        return this.dropOver(x, y);
     }
+    /** Ce qui est glissé bouge au-dessus du support. */
     dropOver(x, y){
         const cursor = this.#move(x, y);
-        DragDropManager.over();
+        if(Core.dragdrop.control === null){
+            DragDropManager.retarget();
+            DragDropManager.over();
+        }
         return cursor;
     }
-    dropLeave(x, y){
-        const cursor = this.#move(x, y);
-        DragDropManager.leave();
-        return cursor;
+    /** Ce qui est glissé quitte le support, sans être déposé. */
+    dropLeave(){
+        if(Core.dragdrop.control === null) DragDropManager.leaveTarget();
+        return null;
     }
-    /** data : { text, files } lus par le support, ou null s'il n'a rien pu lire. */
+    /** Le dépôt. data : { text, files } lus par le support, ou null s'il n'a rien pu lire. */
     drop(x, y, data){
         const dnd = Core.dragdrop;
         const cursor = this.#move(x, y);
+        if(dnd.control !== null) return cursor;
+        DragDropManager.retarget();
         if(data !== null){
             dnd.data.text = data.text;
             dnd.data.files = data.files;
         }
-        DragDropManager.drop();
+        DragDropManager.dropData();
         return cursor;
     }
 
