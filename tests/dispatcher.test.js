@@ -17,7 +17,6 @@ import { Core } from '../core.js';
 import { Factory } from '../factory.js';
 import { FactoryForm } from '../form.js';
 import { Dispatcher } from '../dispatcher.js';
-import { DragDropManager } from '../dragdropmanager.js';
 
 // Un faux contexte 2D : toute méthode existe et ne fait rien.
 const context = new Proxy({}, { get: (target, key) => key in target ? target[key] : () => undefined });
@@ -26,17 +25,6 @@ if(globalThis.document === undefined)
         body: { appendChild(){}, style: {} },
         createElement(){ return { style: {}, width: 0, height: 0, getContext(){ return context; } }; }
     };
-
-/** Remet Core à zéro : tout y est statique et partagé entre les tests. */
-function resetCore(){
-    Core.controls.length = 0;
-    Object.assign(Core.mouse, { x: 0, y: 0, left: false, middle: false, right: false, middleControl: null });
-    Object.assign(Core.mousehover, { control: null, candidate: null });
-    Object.assign(Core.modifiers, { shift: false, ctrl: false, alt: false, meta: false, capslock: false, keyCode: 0, key: '', shortcut: '' });
-    Object.assign(Core.transformation, { control: null, offsetX: 0, offsetY: 0, resize: false, left: false, top: false, right: false, bottom: false, lock: false });
-    DragDropManager.reset();
-    Core.focus = null;
-}
 
 /** Remplace les méthodes de souris et de clavier d'un contrôle par des espions. */
 function spy(control){
@@ -58,7 +46,7 @@ const both = [400, 300];           // dans A et dans B
 
 /** Chaque test part d'une scène neuve, construite au début du test lui-même. */
 function scene(){
-    resetCore();
+    Core.reset();
     A = new FactoryForm().create(100, 100, 400, 300);
     A.id = 'A';
     c = new Factory().create(50, 50, 100, 80);

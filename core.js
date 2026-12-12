@@ -1,12 +1,19 @@
+// L'état de départ de Core : au chargement, et après Core.reset().
+// middleControl : le contrôle qui a reçu l'appui du bouton du milieu ; le glisser et le relâchement vont à lui.
+const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null });
+const initialMousehover = () => ({ control:null, candidate:null });
+const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"" });
+const initialDragdrop = () => ({ armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0, data:{ text:"", files: null } });
+const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, resize:false, grip:5, left:false, top:false, right:false, bottom:false, lock:false });
+
 export class Core {
     static #version = "1.0.0";
     static #controls = [];
-    // middleControl : le contrôle qui a reçu l'appui du bouton du milieu ; le glisser et le relâchement vont à lui.
-    static #mouse = { x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null };
-    static #mousehover = { control:null, candidate:null };
-    static #modifiers = { shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"" };
-    static #dragdrop = { armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0, data:{ text:"", files: null } };
-    static #transformation = { control:null, offsetX:0, offsetY:0, resize:false, grip:5, left:false, top:false, right:false, bottom:false, lock:false };
+    static #mouse = initialMouse();
+    static #mousehover = initialMousehover();
+    static #modifiers = initialModifiers();
+    static #dragdrop = initialDragdrop();
+    static #transformation = initialTransformation();
     static #focus = null;
 
     static #DRAG_ACTIVATION = 6;
@@ -22,6 +29,21 @@ export class Core {
     static get transformation(){ return this.#transformation; }
     static get focus(){ return this.#focus; }
     static set focus(value){ this.#focus = value; }
+
+    /**
+     * Remet tout l'état à son départ, comme si rien n'avait été créé ni touché. Surtout pour les tests.
+     * Les fenêtres sont oubliées, pas détruites : aucune de leurs méthodes n'est appelée et leur
+     * surface reste en place. Pour les détruire, appeler d'abord leur dispose().
+     */
+    static reset(){
+        this.#controls.length = 0;
+        Object.assign(this.#mouse, initialMouse());
+        Object.assign(this.#mousehover, initialMousehover());
+        Object.assign(this.#modifiers, initialModifiers());
+        Object.assign(this.#dragdrop, initialDragdrop());
+        Object.assign(this.#transformation, initialTransformation());
+        this.#focus = null;
+    }
 
     static get DRAG_ACTIVATION(){ return this.#DRAG_ACTIVATION; }
     static get AUTOSCROLL(){ return this.#AUTOSCROLL; }

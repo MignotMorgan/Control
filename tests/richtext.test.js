@@ -13,7 +13,6 @@ import assert from 'node:assert/strict';
 import { Core } from '../core.js';
 import { FactoryForm } from '../form.js';
 import { Dispatcher } from '../dispatcher.js';
-import { DragDropManager } from '../dragdropmanager.js';
 import { ControlText, ClipboardText, FactoryText } from '../Controls/controltext.js';
 import { FactoryRichText, RichDocument, RichLayout, CharStyle, ParagraphStyle, OBJECT } from '../Controls/RichText/factoryrichtext.js';
 
@@ -44,21 +43,11 @@ const BASE = { family: 'Arial', size: 16, color: '#000' };
 const measure = (text, font) => text.length * font.size / 2;
 const bold = style => style.with({ bold: true });
 
-function resetCore(){
-    Core.controls.length = 0;
-    Object.assign(Core.mouse, { x: 0, y: 0, left: false, middle: false, right: false, middleControl: null });
-    Object.assign(Core.mousehover, { control: null, candidate: null });
-    Object.assign(Core.modifiers, { shift: false, ctrl: false, alt: false, meta: false, capslock: false, keyCode: 0, key: '', shortcut: '' });
-    Object.assign(Core.transformation, { control: null, offsetX: 0, offsetY: 0, resize: false, left: false, top: false, right: false, bottom: false, lock: false });
-    DragDropManager.reset();
-    Core.focus = null;
-}
-
 let A, r, dispatcher;
 const realNow = Date.now;
 let clock = null;
 function scene(){
-    resetCore();
+    Core.reset();
     clock = null;
     drawn = [];
     Date.now = () => clock === null ? realNow() : clock;

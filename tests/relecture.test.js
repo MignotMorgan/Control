@@ -10,7 +10,6 @@ import { Core } from '../core.js';
 import { Factory } from '../factory.js';
 import { FactoryForm } from '../form.js';
 import { Dispatcher } from '../dispatcher.js';
-import { DragDropManager } from '../dragdropmanager.js';
 import { Theme, Themes } from '../theme.js';
 import { PaintCanvas } from '../paint.js';
 import { FactoryRichText } from '../Controls/RichText/factoryrichtext.js';
@@ -31,12 +30,7 @@ if(savedDocument !== undefined) globalThis.document = savedDocument;
 const factory = new Factory();
 let dispatcher;
 beforeEach(() => {
-    Core.controls.length = 0;
-    Object.assign(Core.mouse, { x: 0, y: 0, left: false, middle: false, right: false, middleControl: null });
-    Object.assign(Core.mousehover, { control: null, candidate: null });
-    Object.assign(Core.transformation, { control: null, offsetX: 0, offsetY: 0, resize: false, left: false, top: false, right: false, bottom: false, lock: false });
-    DragDropManager.reset();
-    Core.focus = null;
+    Core.reset();
     dispatcher = new Dispatcher();
 });
 

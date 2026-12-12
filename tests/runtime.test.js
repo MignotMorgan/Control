@@ -10,7 +10,6 @@ import assert from 'node:assert/strict';
 import { Core } from '../core.js';
 import { Factory } from '../factory.js';
 import { FactoryForm } from '../form.js';
-import { DragDropManager } from '../dragdropmanager.js';
 import { ControlText, ClipboardText, FactoryText } from '../Controls/controltext.js';
 import { FactoryRichText } from '../Controls/RichText/factoryrichtext.js';
 
@@ -72,12 +71,7 @@ function clipboardData(text = null){
 
 let A, r, plain, box;
 function scene(){
-    Core.controls.length = 0;
-    Object.assign(Core.mouse, { x: 0, y: 0, left: false, middle: false, right: false, middleControl: null });
-    Object.assign(Core.mousehover, { control: null, candidate: null });
-    Object.assign(Core.modifiers, { shift: false, ctrl: false, alt: false, meta: false, capslock: false, keyCode: 0, key: '', shortcut: '' });
-    Object.assign(Core.transformation, { control: null, offsetX: 0, offsetY: 0, resize: false, left: false, top: false, right: false, bottom: false, lock: false });
-    DragDropManager.reset();
+    Core.reset();
     ControlText.clipboard = new ClipboardText();
     A = new FactoryForm().create(100, 100, 400, 300);
     r = new FactoryRichText().create(20, 20, 200, 140);

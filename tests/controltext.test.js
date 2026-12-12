@@ -12,7 +12,6 @@ import assert from 'node:assert/strict';
 import { Core } from '../core.js';
 import { FactoryForm } from '../form.js';
 import { Dispatcher } from '../dispatcher.js';
-import { DragDropManager } from '../dragdropmanager.js';
 import { FactoryText, ControlText, ClipboardText } from '../Controls/controltext.js';
 
 // Un faux contexte 2D : toute méthode existe et ne fait rien ; les textes mesurent 8 px par caractère.
@@ -24,22 +23,12 @@ globalThis.document = {
     createElement(){ return { style: {}, width: 0, height: 0, getContext(){ return context; } }; }
 };
 
-function resetCore(){
-    Core.controls.length = 0;
-    Object.assign(Core.mouse, { x: 0, y: 0, left: false, middle: false, right: false, middleControl: null });
-    Object.assign(Core.mousehover, { control: null, candidate: null });
-    Object.assign(Core.modifiers, { shift: false, ctrl: false, alt: false, meta: false, capslock: false, keyCode: 0, key: '', shortcut: '' });
-    Object.assign(Core.transformation, { control: null, offsetX: 0, offsetY: 0, resize: false, left: false, top: false, right: false, bottom: false, lock: false });
-    DragDropManager.reset();
-    Core.focus = null;
-}
-
 let A, t, u, dispatcher;
 const realNow = Date.now;
 let clock = null;                 // une fausse horloge, quand un test en a besoin
 
 function scene(){
-    resetCore();
+    Core.reset();
     clock = null;
     Date.now = () => clock === null ? realNow() : clock;
     ControlText.clipboard = new ClipboardText();
