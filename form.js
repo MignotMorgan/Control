@@ -89,7 +89,7 @@ export class DrawForm extends Draw {
 }
 
 export class MoveForm extends Move {
-    on(){
+    toMouse(){
         const mouse = Core.mouse;
         const transformation = Core.transformation;
         let x = mouse.x - transformation.offsetX;
@@ -107,7 +107,7 @@ export class MoveForm extends Move {
 }
 
 export class ResizeForm extends Resize {
-    on(){
+    toMouse(){
         const mouse = Core.mouse;
         const transformation = Core.transformation;
         const control = this.control;
@@ -117,7 +117,7 @@ export class ResizeForm extends Resize {
         let right = control.Inside.x + control.Size.width;
         let bottom = control.Inside.y + control.Size.height;
 
-        // Même minimum que Resize.on : une fenêtre trop petite ne pourrait plus être saisie.
+        // Même minimum que Resize.toMouse : une fenêtre trop petite ne pourrait plus être saisie.
         const minsizeWidth = Math.max(border.left + border.right + 1, transformation.border * 2);
         const minsizeHeight = Math.max(border.top + border.bottom + 1, transformation.border * 2);
 

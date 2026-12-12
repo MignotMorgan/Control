@@ -52,8 +52,8 @@ export class DrawRichText extends Draw {
             const image = ThemeImages.get(segment.image.url);
             if(image.complete && image.naturalWidth > 0) paint.drawImage(image, left, y, segment.width, segment.height);
             else {
-                paint.drawRectangle(left, y, segment.width, segment.height, "#e0e0e0");
-                paint.borderRectangle(left + 0.5, y + 0.5, segment.width - 1, segment.height - 1, "#9e9e9e", 1);
+                paint.fillRectangle(left, y, segment.width, segment.height, "#e0e0e0");
+                paint.strokeRectangle(left + 0.5, y + 0.5, segment.width - 1, segment.height - 1, "#9e9e9e", 1);
             }
         }
     }
@@ -74,7 +74,7 @@ export class DrawRichText extends Draw {
                 let right = control.xOf(i, Math.min(end, line.end));
                 // Le retour à la ligne sélectionné se voit comme un petit bloc en fin de ligne.
                 if(end > line.end && text[line.end] === '\n') right += Math.round(control.font.size * 0.4);
-                if(right > left) paint.drawRectangle(x + left, top + line.top, right - left, line.height, control.selectionColor);
+                if(right > left) paint.fillRectangle(x + left, top + line.top, right - left, line.height, control.selectionColor);
             }
         });
     }
@@ -127,7 +127,7 @@ export class DrawRichText extends Draw {
         if(bar === null) return;
         const paint = control.Paint;
         paint.withAlpha(0.35, () => {
-            paint.drawRectangle(control.Absolute.x + bar.x, control.Absolute.y + bar.thumbY, bar.width, bar.thumbHeight, control.scrollbarColor);
+            paint.fillRectangle(control.Absolute.x + bar.x, control.Absolute.y + bar.thumbY, bar.width, bar.thumbHeight, control.scrollbarColor);
         });
     }
 }

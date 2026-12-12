@@ -63,7 +63,7 @@ export class Draw {
         const theme = this.Theme.drag;
         paint.withAlpha(theme.alpha, () => {
             this.draw();
-            paint.drawRectangle(control.Absolute.x, control.Absolute.y, control.Size.width, control.Size.height, theme.color);
+            paint.fillRectangle(control.Absolute.x, control.Absolute.y, control.Size.width, control.Size.height, theme.color);
         });
     }
     drawBackground(){
@@ -72,12 +72,12 @@ export class Draw {
         const rect = control.Rectangle.rectangleBackground();
         const theme = this.Theme.background;
 
-        paint.drawRectangle(rect.x, rect.y, rect.width, rect.height, theme.color);
+        paint.fillRectangle(rect.x, rect.y, rect.width, rect.height, theme.color);
         if(theme.image.Url !== ""){
             this.drawBackgroundImage( rect.x, rect.y, rect.width, rect.height, this.Theme.backgroundImage, theme.image.mode);
         }
         if (theme.rectangle.lineWidth > 0){
-            paint.borderRectangleStyled(rect.x, rect.y, rect.width, rect.height, { color: theme.rectangle.color, lineWidth: theme.rectangle.lineWidth });
+            paint.strokeRectangleStyled(rect.x, rect.y, rect.width, rect.height, { color: theme.rectangle.color, lineWidth: theme.rectangle.lineWidth });
         }
     }
     drawBackgroundImage(x, y, w, h, image, mode = 'stretch'){
@@ -114,12 +114,12 @@ export class Draw {
         const width = control.Size.width;
         const height = control.Size.height;
         const theme = this.Theme.background;
-        paint.drawRectangle(x, y, width, border.top, theme.border.color);
-        paint.drawRectangle(x, y, border.left, height, theme.border.color);
-        paint.drawRectangle(x+width-border.right, y, border.right, height, theme.border.color);
-        paint.drawRectangle(x, y+height-border.bottom, width, border.bottom, theme.border.color);
+        paint.fillRectangle(x, y, width, border.top, theme.border.color);
+        paint.fillRectangle(x, y, border.left, height, theme.border.color);
+        paint.fillRectangle(x+width-border.right, y, border.right, height, theme.border.color);
+        paint.fillRectangle(x, y+height-border.bottom, width, border.bottom, theme.border.color);
         if(theme.border.rectangle.lineWidth > 0)
-            paint.borderRectangle(x, y, width, height, theme.border.rectangle.color, theme.border.rectangle.lineWidth);
+            paint.strokeRectangle(x, y, width, height, theme.border.rectangle.color, theme.border.rectangle.lineWidth);
     }
     drawResize(){
         const control = this.control;
@@ -152,8 +152,8 @@ export class Draw {
             for(let i=0;i<handles.length;i++){
                 const hx = handles[i][0] - half;
                 const hy = handles[i][1] - half;
-                paint.drawRectangle(hx, hy, hs, hs, "#ffffff");
-                paint.borderRectangle(hx, hy, hs, hs, "#2979ff");
+                paint.fillRectangle(hx, hy, hs, hs, "#ffffff");
+                paint.strokeRectangle(hx, hy, hs, hs, "#2979ff");
             }
         });
     }

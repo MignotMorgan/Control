@@ -9,7 +9,7 @@ export class Move {
     get control(){ return this.#control; }
     get active(){ return this.#active === true; }
     set active(value){ this.#active = !!value; }
-    on(){
+    toMouse(){
         const control = this.control;
         const mouse = Core.mouse;
         const transformation = Core.transformation;
@@ -98,7 +98,7 @@ export class Resize {
     get control(){ return this.#control; }
     get active(){ return this.#active === true; }
     set active(value){ this.#active = !!value; }
-    on(){
+    toMouse(){
         const control = this.control;
         const parent = control.parent;
         const border = control.Border;
@@ -257,7 +257,7 @@ export class Transformation {
         this.Scale = null;
     }
     get control(){ return this.#control; }
-    on(){
+    start(){
         const control = this.control;
         const mouse = Core.mouse;
         const transformation = Core.transformation;
@@ -269,7 +269,7 @@ export class Transformation {
             transformation.offsetX = mouse.x - control.form.Inside.x - control.Absolute.x;
             transformation.offsetY = mouse.y - control.form.Inside.y - control.Absolute.y;
         }else if( control.parent !== null ){
-            control.parent.Transformation.on();
+            control.parent.Transformation.start();
         }
     }
 }

@@ -3,12 +3,12 @@ import { Mouse, Keyboard } from '../../input.js';
 
 /** La souris d'un ControlRichText : clic, Maj+clic, glisser, double et triple clic, molette. */
 export class MouseRichText extends Mouse {
-    clickLeft(){
-        super.clickLeft();
+    leftDown(){
+        super.leftDown();
         this.control.mouseDown();
     }
-    clickLeftUp(){
-        super.clickLeftUp();
+    leftUp(){
+        super.leftUp();
         this.control.mouseUp();
     }
     /** Pendant un glisser, étend la sélection jusqu'à la souris. */

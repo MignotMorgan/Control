@@ -273,10 +273,10 @@ export class Dispatcher {
             // Un redimensionnement est déjà en cours : on s'arrête là, sans toucher au curseur.
             if(transformation.lock)return null;
             transformation.lock = true;
-            transformation.control.Resize.on();
+            transformation.control.Resize.toMouse();
             transformation.lock = false;
         }
-        else { transformation.control.Move.on(); }
+        else { transformation.control.Move.toMouse(); }
 
         // Le glisser va au contrôle saisi, même si la souris en sort ; rien si l'appui était hors de tout contrôle.
         if(mouse.middle && mouse.middleControl !== null)
@@ -338,7 +338,7 @@ export class Dispatcher {
             if(mousehover.control.canDrag){
                 DragDropManager.start();
             } else {
-                mousehover.control.Mouse.clickLeft();
+                mousehover.control.Mouse.leftDown();
             }
         } else {
             // Un appui hors de tout contrôle : plus aucun contrôle n'a le focus, et les touches ne vont plus à personne.
@@ -354,15 +354,15 @@ export class Dispatcher {
         transformation.resize = false;
 
         if(dnd.armed && !dnd.active && dnd.control){
-            dnd.control.Mouse.clickLeft();
-            dnd.control.Mouse.clickLeftUp();
+            dnd.control.Mouse.leftDown();
+            dnd.control.Mouse.leftUp();
             DragDropManager.reset();
         }
         else if(dnd.active && dnd.control){
             DragDropManager.dropControl();
         }
         else if(mousehover.control !== null){
-            mousehover.control.Mouse.clickLeftUp();
+            mousehover.control.Mouse.leftUp();
         }
     }
 
@@ -370,8 +370,8 @@ export class Dispatcher {
         const mousehover = Core.mousehover;
         if( mousehover.control !== null){
             mousehover.control.onFocus();
-            mousehover.control.Transformation.on();
-            mousehover.control.Mouse.clickRight();
+            mousehover.control.Transformation.start();
+            mousehover.control.Mouse.rightDown();
         } else {
             Core.focus = null;
         }
@@ -382,7 +382,7 @@ export class Dispatcher {
         const mousehover = Core.mousehover;
 
         if( mousehover.control !== null){
-            mousehover.control.Mouse.clickRightUp();
+            mousehover.control.Mouse.rightUp();
         }
         this.#clear();
     }
@@ -392,7 +392,7 @@ export class Dispatcher {
         Core.mouse.middleControl = mousehover.control;
         if( mousehover.control !== null){
             mousehover.control.onFocus();
-            mousehover.control.Mouse.clickMiddle();
+            mousehover.control.Mouse.middleDown();
         }
     }
 
@@ -400,7 +400,7 @@ export class Dispatcher {
         const control = Core.mouse.middleControl;
         Core.mouse.middleControl = null;
         if( control !== null){
-            control.Mouse.clickMiddleUp();
+            control.Mouse.middleUp();
         }
     }
 

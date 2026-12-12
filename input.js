@@ -51,15 +51,15 @@ export class Mouse {
     // n'a pas forcément reçu l'appui, et le contrôle de l'appui n'est pas
     // prévenu d'un relâchement ailleurs. Exception : un glisser-déposer
     // (canDrag) passe par DragDropManager ; lâché sans avoir bougé, son
-    // contrôle reçoit clickLeft puis clickLeftUp.
+    // contrôle reçoit leftDown puis leftUp.
     // Le bouton du milieu, lui, sert à faire glisser : dragMiddle et
-    // clickMiddleUp vont au contrôle de l'appui, même si la souris en sort.
-    clickLeft(){}
-    clickLeftUp(){}
-    clickRight(){}
-    clickRightUp(){}
-    clickMiddle(){}
-    clickMiddleUp(){}
+    // middleUp vont au contrôle de l'appui, même si la souris en sort.
+    leftDown(){}
+    leftUp(){}
+    rightDown(){}
+    rightUp(){}
+    middleDown(){}
+    middleUp(){}
     dragMiddle(){}
     /**
      * La molette sur ce contrôle. Renvoie true si le contrôle s'en est servi :

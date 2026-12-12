@@ -7,11 +7,11 @@ export class Paint {
     move(x, y){ throw new Error('Paint.move(x, y) must be implemented by the subclass'); }
     resize(width, height){ throw new Error('Paint.resize(width, height) must be implemented by the subclass'); }
     measureText(text, font){ throw new Error('Paint.measureText(text, font) must be implemented by the subclass'); }
-    borderRectangle(x, y, width, height, color = 'black', lineWidth = 1){ throw new Error('Paint.borderRectangle(...) must be implemented by the subclass'); }
-    drawRectangle(x, y, width, height, color = 'black'){ throw new Error('Paint.drawRectangle(...) must be implemented by the subclass'); }
+    strokeRectangle(x, y, width, height, color = 'black', lineWidth = 1){ throw new Error('Paint.strokeRectangle(...) must be implemented by the subclass'); }
+    fillRectangle(x, y, width, height, color = 'black'){ throw new Error('Paint.fillRectangle(...) must be implemented by the subclass'); }
     drawLine(x1, y1, x2, y2, color = 'black', lineWidth = 1){ throw new Error('Paint.drawLine(...) must be implemented by the subclass'); }
     drawText(x, y, text, font){ throw new Error('Paint.drawText(...) must be implemented by the subclass'); }
-    borderRectangleStyled(x, y, width, height, options = {}){ throw new Error('Paint.borderRectangleStyled(...) must be implemented by the subclass'); }
+    strokeRectangleStyled(x, y, width, height, options = {}){ throw new Error('Paint.strokeRectangleStyled(...) must be implemented by the subclass'); }
     withAlpha(alpha, fn){ throw new Error('Paint.withAlpha(alpha, fn) must be implemented by the subclass'); }
     clipRectangle(x, y, width, height, fn){ throw new Error('Paint.clipRectangle(x, y, width, height, fn) must be implemented by the subclass'); }
     drawImage(image, x, y, width, height){ throw new Error('Paint.drawImage(...) must be implemented by the subclass'); }
@@ -104,12 +104,12 @@ export class PaintCanvas extends Paint {
         }
         return ctx.measureText(text);
     }
-    borderRectangle(x, y, width, height, color = "black", lineWidth = 1){
+    strokeRectangle(x, y, width, height, color = "black", lineWidth = 1){
         this.context.strokeStyle = color;
         this.context.lineWidth = lineWidth;
         this.context.strokeRect(x, y, width, height);
     }
-    drawRectangle(x, y, width, height, color = "black"){
+    fillRectangle(x, y, width, height, color = "black"){
         const ctx = this.context;
         const prevFill = ctx.fillStyle;
         try{
@@ -141,7 +141,7 @@ export class PaintCanvas extends Paint {
         }
         ctx.fillText(text, x, y);
     }
-    borderRectangleStyled(x, y, width, height, options = {}){
+    strokeRectangleStyled(x, y, width, height, options = {}){
         const { color = "black", lineWidth = 2, dash = [], dashOffset = 0 } = options;
         const ctx = this.context;
         const prev = { strokeStyle: ctx.strokeStyle, lineWidth: ctx.lineWidth, dash: ctx.getLineDash(), dashOffset: ctx.lineDashOffset };

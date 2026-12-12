@@ -114,7 +114,7 @@ export class Lineage {
     /**
      * Libère tout ce qui pointe vers ce contrôle ou l'un de ses descendants :
      * le focus (remis à null), le survol (avec leave), le bouton du milieu
-     * (avec clickMiddleUp), la transformation en cours, le glisser-déposer
+     * (avec middleUp), la transformation en cours, le glisser-déposer
      * (le contrôle glissé revient à sa place). Utilisé par Form.close() et
      * Control.dispose() ; pas par remove(), qui ne fait que déplacer.
      */
@@ -135,7 +135,7 @@ export class Lineage {
         if(mine(mouse.middleControl)){
             const pressed = mouse.middleControl;
             mouse.middleControl = null;
-            pressed.Mouse.clickMiddleUp();
+            pressed.Mouse.middleUp();
         }
         if(mine(transformation.control)){
             transformation.control = null;

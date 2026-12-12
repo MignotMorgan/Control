@@ -169,9 +169,8 @@ export class ControlText extends Control {
     set cursor(value){ this.#cursor = value; }
     get selection(){ return this.#selection; }
     set selection(value){ this.#selection = value; }
-    /** À true, la mise en lignes est refaite au prochain dessin, même si rien n'a changé. */
-    get modified(){ return this.#modified; }
-    set modified(value){ this.#modified = value; }
+    /** Demande de refaire la mise en lignes au prochain dessin, même si rien n'a changé. */
+    invalidate(){ this.#modified = true; }
 
     get font(){ return this.Theme.text.font; }
     get margin(){ return this.Theme.text.margin; }
@@ -911,7 +910,7 @@ export class DrawText extends Draw {
                 // Le retour à la ligne sélectionné se voit comme un petit bloc en fin de ligne.
                 if(selection.end > row.end && text[row.end] === '\n') right += Math.round(control.font.size * 0.4);
                 if(right > left)
-                    paint.drawRectangle(rect.x + left - control.scrollX, rect.y + i * lineHeight, right - left, lineHeight, control.selectionColor);
+                    paint.fillRectangle(rect.x + left - control.scrollX, rect.y + i * lineHeight, right - left, lineHeight, control.selectionColor);
             }
         });
     }
@@ -939,7 +938,7 @@ export class DrawText extends Draw {
         if(bar === null) return;
         const paint = control.Paint;
         paint.withAlpha(0.35, () => {
-            paint.drawRectangle(control.Absolute.x + bar.x, control.Absolute.y + bar.thumbY, bar.width, bar.thumbHeight, control.scrollbarColor);
+            paint.fillRectangle(control.Absolute.x + bar.x, control.Absolute.y + bar.thumbY, bar.width, bar.thumbHeight, control.scrollbarColor);
         });
     }
 }
@@ -950,12 +949,12 @@ export class DrawText extends Draw {
 
 export class MouseText extends Mouse {
     /** Place le curseur (Maj : étend la sélection) ; double clic : le mot ; triple clic : le paragraphe. */
-    clickLeft() {
-        super.clickLeft();
+    leftDown() {
+        super.leftDown();
         this.control.mouseDown();
     }
-    clickLeftUp() {
-        super.clickLeftUp();
+    leftUp() {
+        super.leftUp();
         this.control.mouseUp();
     }
     /** Pendant un glisser, étend la sélection jusqu'à la souris. */
@@ -1028,14 +1027,14 @@ export class KeyboardText extends Keyboard {
 export class ResizeText extends Resize {
     to(width, height){
         super.to(width, height);
-        this.control.modified = true;
+        this.control.invalidate();
     }
 }
 
 export class ScaleText extends Scale {
     to(ratio_width, ratio_height){
         super.to(ratio_width, ratio_height);
-        this.control.modified = true;
+        this.control.invalidate();
     }
 }
 
