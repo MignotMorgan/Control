@@ -15,6 +15,8 @@ export class Paint {
     withAlpha(alpha, fn){ throw new Error('Paint.withAlpha(alpha, fn) must be implemented by the subclass'); }
     clipRectangle(x, y, width, height, fn){ throw new Error('Paint.clipRectangle(x, y, width, height, fn) must be implemented by the subclass'); }
     drawImage(image, x, y, width, height){ throw new Error('Paint.drawImage(...) must be implemented by the subclass'); }
+    /** Dessine le morceau (sx, sy, sWidth, sHeight) de l'image, en pixels de l'image, dans le rectangle (x, y, width, height). */
+    drawImagePart(image, sx, sy, sWidth, sHeight, x, y, width, height){ throw new Error('Paint.drawImagePart(...) must be implemented by the subclass'); }
     default(){ throw new Error('Paint.default() must be implemented by the subclass'); }
     dispose(){ throw new Error('Paint.dispose() must be implemented by the subclass'); }
     /** Montre la surface, au premier plan. */
@@ -180,5 +182,8 @@ export class PaintCanvas extends Paint {
     }
     drawImage(image, x, y, width, height){
         this.context.drawImage(image, x, y, width, height);
+    }
+    drawImagePart(image, sx, sy, sWidth, sHeight, x, y, width, height){
+        this.context.drawImage(image, sx, sy, sWidth, sHeight, x, y, width, height);
     }
 }    
