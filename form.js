@@ -84,7 +84,8 @@ export class DrawForm extends Draw {
     drawChildren(){
         super.drawChildren();
         const dnd = Core.dragdrop;
-        if(dnd.control !== null)dnd.control.Draw.execute();
+        const dragged = dnd.control;
+        if(dnd.dragging && dragged !== null && dragged.form === this.control && dragged.visible) dragged.Draw.execute();
     }
 }
 

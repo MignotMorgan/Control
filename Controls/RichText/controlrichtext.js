@@ -63,6 +63,7 @@ export class ControlRichText extends Control {
     #version = 0;           // augmente à chaque modification du document
     #laidOut = -1;          // la version de la dernière mise en page
     #layoutKey = null;
+    #surface = false;       // une surface mesurait le texte à la dernière mise en page
     #position = 0;
     #anchor = 0;
     #rowEnd = false;        // le curseur est en fin de ligne repliée, et non au début de la suivante
@@ -163,7 +164,13 @@ export class ControlRichText extends Control {
     layout(){
         const font = this.font;
         const width = this.rectangleText().width;
-        const key = `${this.Paint !== null}|${width}|${font.family}|${font.size}|${font.color}|${this.lineSpacing}`;
+        // Sans surface, chaque largeur mesurée vaut 0 : on ne les garde pas quand la surface arrive.
+        const surface = this.Paint !== null;
+        if(surface !== this.#surface){
+            this.#layout.forget();
+            this.#surface = surface;
+        }
+        const key = `${surface}|${width}|${font.family}|${font.size}|${font.color}|${this.lineSpacing}`;
         if(this.#laidOut !== this.#version || key !== this.#layoutKey){
             this.#layout.build(this.#document, width, font, this.lineSpacing);
             this.#laidOut = this.#version;
@@ -649,15 +656,25 @@ export class ControlRichText extends Control {
      * Le champ se sert-il de cette touche ? L'adaptateur du support s'en sert pour annuler l'effet que le
      * navigateur lui donnerait (Tab, Espace qui fait défiler, Ctrl+U…). keys : { key, shift, ctrl, alt, meta }.
      * Copier, couper et coller ne sont pas annulés : le support les envoie par son presse-papiers.
+     * C'est le reflet de KeyboardRichText.keyDown : un raccourci ajouté là-bas doit l'être ici.
+     * En lecture seule, seuls les déplacements, Échap et Ctrl+A servent.
      */
     acceptsKey(keys){
         const key = keys.key;
         if(typeof key !== 'string' || key.length === 0) return false;
-        const command = (keys.ctrl || keys.meta) && !keys.alt;
-        if(command) return ['a', 'z', 'y', 'b', 'i', 'u'].includes(key.toLowerCase())
-            || ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Backspace', 'Delete'].includes(key);
+        const edits = !this.readonly;
+        const moves = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'];
+        if((keys.ctrl || keys.meta) && !keys.alt){
+            const letter = key.toLowerCase();
+            if(letter === 'a') return true;
+            if(['z', 'y', 'b', 'i', 'u'].includes(letter) || key === 'Backspace' || key === 'Delete') return edits;
+            return moves.includes(key) || key === 'Escape';
+        }
         if(keys.alt && !keys.ctrl) return false;
-        return [...key].length === 1
-            || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Backspace', 'Delete', 'Enter', 'Tab'].includes(key);
+        if(moves.includes(key) || key === 'Escape') return true;
+        // Maj+Suppr coupe : c'est le presse-papiers.
+        if(key === 'Delete') return edits && !keys.shift;
+        if(key === 'Backspace' || key === 'Tab' || key === 'Enter') return edits;
+        return edits && [...key].length === 1;
     }
 }

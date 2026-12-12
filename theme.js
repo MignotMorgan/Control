@@ -17,23 +17,36 @@ export class Themes {
     static #themes = new Map();
     static #default = null;
     static get default(){
-        if(this.#default === null){this.#default = this.add(new Theme());}
+        if(this.#default === null){
+            const theme = new Theme();
+            this.#default = this.has(theme.name) ? this.get(theme.name) : this.add(theme);
+        }
         return this.#default;
     }
+    /** Le thème partagé de ce nom, ou null s'il n'y en a pas. */
     static get(name){
-        if(this.#themes.has(name)){return this.#themes.get(name);}
-        return this.default;
+        return this.#themes.has(name) ? this.#themes.get(name) : null;
     }
+    static has(name){ return this.#themes.has(name); }
+    /** Partage un thème sous son nom. Un nom déjà pris lève une erreur : pour le remplacer, remove() d'abord. */
     static add(theme){
         if(theme.base !== null) throw new Error('Themes.add(theme): a theme laid on another one cannot be shared, use clone()');
-        if(this.#themes.has(theme.name)){return this.#themes.get(theme.name);}
+        if(this.#themes.has(theme.name)) throw new Error('Themes.add(theme): a theme named "' + theme.name + '" already exists');
         this.#themes.set(theme.name, theme);
         return theme;
     }
-    /** Tous les thèmes partagés, celui par défaut compris. */
+    /**
+     * Retire un thème partagé. Renvoie true s'il existait. Les contrôles qui s'en servent le gardent.
+     * Le thème par défaut ne se retire pas.
+     */
+    static remove(name){
+        if(name === this.default.name) throw new Error('Themes.remove(name): the default theme cannot be removed');
+        return this.#themes.delete(name);
+    }
+    /** Tous les thèmes partagés, celui par défaut en premier (créé ici s'il n'a pas encore servi). */
     static toJSON(){
-        this.add(this.default); // le crée s'il n'a pas encore servi
-        return { version: 1, themes: [...this.#themes.values()].map(theme => theme.toJSON()) };
+        const themes = new Set([this.default, ...this.#themes.values()]);
+        return { version: 1, themes: [...themes].map(theme => theme.toJSON()) };
     }
     /**
      * Relit des thèmes partagés. Un thème déjà là est modifié sur place : les contrôles qui s'en servent
@@ -49,8 +62,8 @@ export class Themes {
             return theme;
         });
         loaded.forEach((theme, i) => {
-            const current = this.add(theme);
-            if(current !== theme) current.fromJSON(json.themes[i]);
+            if(this.has(theme.name)) this.get(theme.name).fromJSON(json.themes[i]);
+            else this.add(theme);
         });
     }
 }
@@ -157,7 +170,11 @@ export class Theme {
     fromJSON(json){
         this.#check(json);
         if(this.#base !== null){
-            if( json.base != null ) this.setBase(Themes.get(json.base));
+            if( json.base != null ){
+                const base = Themes.get(json.base);
+                if(base === null) throw new TypeError('Theme.fromJSON(json): unknown base "' + json.base + '"');
+                this.setBase(base);
+            }
             this.#clear(this.#background);
             this.#clear(this.#drag);
             this.#clear(this.#text);

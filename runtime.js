@@ -53,10 +53,11 @@ function buttonOf(e){
 /** Les touches et modificateurs de l'événement, dans le format de Control. */
 function keysOf(e){
     return { key: e.key, keyCode: e.keyCode ? e.keyCode : e.which,
-        shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey };
+        shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey,
+        capslock: typeof e.getModifierState === 'function' ? e.getModifierState('CapsLock') : null };
 }
 
-/** Le curseur choisi par Control ; null : on n'y touche pas. */
+/** Le curseur choisi par Control ; "" : celui de la page revient ; null : on n'y touche pas. */
 function showCursor(cursor){
     if(cursor !== null) document.body.style.cursor = cursor;
 }

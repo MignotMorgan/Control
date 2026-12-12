@@ -33,9 +33,11 @@ export class Move {
             for(let i = 0; i < control.children.length; i++)
                 control.children[i].Move.parentMove();
     }
+    /** Comme to, mais sans sortir du parent. Sans parent, rien ne le retient : comme to. */
     toIn(x, y){
         const control = this.control;
         const parent = control.parent;
+        if(parent === null){ this.to(x, y); return; }
         if( x > parent.right - parent.Border.right - control.Size.width ) x = parent.right - control.Size.width - parent.Border.right;
         if( y > parent.bottom - parent.Border.bottom - control.Size.height ) y = parent.bottom - control.Size.height - parent.Border.bottom;
         if( x < parent.Absolute.x + parent.Border.left ) x = parent.Absolute.x + parent.Border.left;

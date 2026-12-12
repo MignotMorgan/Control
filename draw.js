@@ -25,7 +25,8 @@ export class Draw {
     set Paint(value){ this.#Paint = value; }    
     execute(){
         const dnd = Core.dragdrop;
-        if(dnd.control === this.control){
+        // Teinté seulement pendant le glisser : un appui sans mouvement ne change rien.
+        if(dnd.dragging && dnd.control === this.control){
             this.drawDrag();
         }else{
             this.draw();
@@ -34,9 +35,11 @@ export class Draw {
     drawChildren(){
         const control = this.control;
         const children = control.children;
+        const dnd = Core.dragdrop;
 
+        // Le contrôle glissé n'est pas dessiné ici : sa fenêtre le dessine en dernier, par-dessus tout (DrawForm).
         for(let i = 0; i < children.length; i++)
-            if ( children[i].visible )
+            if ( children[i].visible && !(dnd.dragging && dnd.control === children[i]) )
                 children[i].Draw.execute();
     }
     draw(){

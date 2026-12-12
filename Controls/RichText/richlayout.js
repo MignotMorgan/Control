@@ -36,6 +36,8 @@ export class RichLayout {
     get lines(){ return this.#lines; }
     /** La hauteur totale du document mis en page. */
     get height(){ return this.#height; }
+    /** Oublie les largeurs déjà mesurées : ce qui mesure le texte a changé. */
+    forget(){ this.#widths.clear(); }
 
     /**
      * Met en page le document dans une largeur. base : la police par défaut { family, size, color } ;

@@ -20,13 +20,15 @@ import { DragDropManager } from './dragdropmanager.js';
  *   - mouseCursor() sur le contrôle survolé : le curseur à afficher ('text', 'default'...).
  */
 export class Dispatcher {
+    #outside = true;    // la souris est hors de tout contrôle, et le curseur a été rendu au support
 
     // === SOURIS ===
 
     /**
      * La souris bouge. On rattrape d'abord un relâchement perdu, puis on met à
      * jour le survol, le déplacement ou le redimensionnement en cours.
-     * Renvoie le curseur à afficher, ou null s'il ne faut pas le changer.
+     * Renvoie le curseur à afficher ; "" : rendre le curseur au support, la souris vient de quitter
+     * les contrôles ; null : ne pas le changer.
      */
     pointerMove(x, y, buttons){
         if(buttons !== null) this.#releaseLost(buttons);
@@ -81,56 +83,42 @@ export class Dispatcher {
         return false;
     }
 
-    /** Le support perd le focus : plus aucun relâchement n'arrivera, on relâche tous les boutons. */
+    /** Le support perd le focus : plus aucun relâchement n'arrivera, on relâche tous les boutons et les modificateurs. */
     blur(){
+        const modifiers = Core.modifiers;
         this.#releaseLost(0);
+        modifiers.shift = false;
+        modifiers.ctrl = false;
+        modifiers.alt = false;
+        modifiers.meta = false;
+        modifiers.shortcut = "";
     }
 
     // === CLAVIER ===
 
     /**
-     * keys : { key, keyCode, shift, ctrl, alt, meta }.
+     * keys : { key, keyCode, shift, ctrl, alt, meta, capslock }. capslock : l'état du verrouillage des
+     * majuscules, ou null si le support ne le dit pas.
      * Renvoie true si un champ de texte a le focus et se sert de cette touche : le support ne doit
      * pas s'en servir aussi (Tab qui quitte la page, Espace qui la fait défiler...).
      */
     keyDown(keys){
-        const modifiers = Core.modifiers;
         const focus = Core.focus;
         // La réponse est calculée avant d'envoyer la touche : elle peut changer le focus.
         const used = this.#usesKey(keys);
 
-        modifiers.shift = keys.shift;
-        modifiers.ctrl = keys.ctrl;
-        modifiers.alt = keys.alt;
-        modifiers.meta = keys.meta;
-        modifiers.keyCode = keys.keyCode;
-        if(keys.key === 'CapsLock') modifiers.capslock = !modifiers.capslock;
-        modifiers.key = keys.key;
-        const parts = [];
-        if(modifiers.ctrl) parts.push('Ctrl');
-        if(modifiers.shift) parts.push('Shift');
-        if(modifiers.alt) parts.push('Alt');
-        if(modifiers.meta) parts.push('Meta');
-        if(keys.key && keys.key.length > 0) parts.push(keys.key);
-        modifiers.shortcut = parts.join('+');
-
+        this.#readKeys(keys);
         if(focus !== null){
             focus.Input.Keyboard.keyDown();
         }
         return used;
     }
 
-    /** keys : { key, keyCode, shift, ctrl, alt, meta }. */
+    /** keys : { key, keyCode, shift, ctrl, alt, meta, capslock }. */
     keyUp(keys){
-        const modifiers = Core.modifiers;
         const focus = Core.focus;
 
-        modifiers.shift = keys.shift;
-        modifiers.ctrl = keys.ctrl;
-        modifiers.alt = keys.alt;
-        modifiers.meta = keys.meta;
-        modifiers.keyCode = keys.keyCode;
-        modifiers.key = keys.key;
+        this.#readKeys(keys);
         if(focus !== null){
             focus.Input.Keyboard.keyUp();
         }
@@ -282,6 +270,14 @@ export class Dispatcher {
         if(mouse.middle && mouse.middleControl !== null)
             mouse.middleControl.Mouse.dragMiddle();
 
+        // Hors de tout contrôle, le curseur appartient au support : on le lui rend une fois, puis on n'y touche plus.
+        if(mousehover.control === null && transformation.control === null){
+            const outside = this.#outside;
+            this.#outside = true;
+            return outside ? null : "";
+        }
+        this.#outside = false;
+
         let cursor = "default";
         if(transformation.control === null && mousehover.control && mousehover.control.canResize){
             const L = transformation.left, R = transformation.right, T = transformation.top, B = transformation.bottom;
@@ -294,6 +290,26 @@ export class Dispatcher {
         if(cursor === "default" && transformation.control === null && mousehover.control && typeof mousehover.control.mouseCursor === 'function')
             cursor = mousehover.control.mouseCursor();
         return cursor;
+    }
+
+    /** Recopie dans Core.modifiers la touche et les modificateurs d'un événement du clavier. */
+    #readKeys(keys){
+        const modifiers = Core.modifiers;
+        modifiers.shift = keys.shift;
+        modifiers.ctrl = keys.ctrl;
+        modifiers.alt = keys.alt;
+        modifiers.meta = keys.meta;
+        modifiers.keyCode = keys.keyCode;
+        if( keys.capslock != null ) modifiers.capslock = keys.capslock;
+        modifiers.key = keys.key;
+        // Le raccourci en texte (« Ctrl+Shift+a ») : une touche qui est elle-même un modificateur n'y est pas répétée.
+        const parts = [];
+        if(modifiers.ctrl) parts.push('Ctrl');
+        if(modifiers.shift) parts.push('Shift');
+        if(modifiers.alt) parts.push('Alt');
+        if(modifiers.meta) parts.push('Meta');
+        if(keys.key && keys.key.length > 0 && !['Shift', 'Control', 'Alt', 'AltGraph', 'Meta'].includes(keys.key)) parts.push(keys.key);
+        modifiers.shortcut = parts.join('+');
     }
 
     /** Le champ de texte qui a le focus, ou null. */
@@ -348,10 +364,7 @@ export class Dispatcher {
 
     #upLeft(){
         const dnd = Core.dragdrop;
-        const transformation = Core.transformation;
         const mousehover = Core.mousehover;
-        transformation.control = null;
-        transformation.resize = false;
 
         if(dnd.armed && !dnd.dragging && dnd.control){
             dnd.control.Mouse.leftDown();

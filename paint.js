@@ -105,9 +105,17 @@ export class PaintCanvas extends Paint {
         return ctx.measureText(text);
     }
     strokeRectangle(x, y, width, height, color = "black", lineWidth = 1){
-        this.context.strokeStyle = color;
-        this.context.lineWidth = lineWidth;
-        this.context.strokeRect(x, y, width, height);
+        const ctx = this.context;
+        const prevStroke = ctx.strokeStyle;
+        const prevLine = ctx.lineWidth;
+        try{
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.strokeRect(x, y, width, height);
+        } finally {
+            ctx.strokeStyle = prevStroke;
+            ctx.lineWidth = prevLine;
+        }
     }
     fillRectangle(x, y, width, height, color = "black"){
         const ctx = this.context;
@@ -123,23 +131,33 @@ export class PaintCanvas extends Paint {
         const ctx = this.context;
         const prevStroke = ctx.strokeStyle;
         const prevLine = ctx.lineWidth;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = lineWidth;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        ctx.strokeStyle = prevStroke;
-        ctx.lineWidth = prevLine;
+        try{
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        } finally {
+            ctx.strokeStyle = prevStroke;
+            ctx.lineWidth = prevLine;
+        }
     }
     drawText(x, y, text, font){
         const ctx = this.context;
         if(!text || text.length === 0){ return; }
-        if (font !== undefined){
-            ctx.font = font.style + " " + font.size + "px " + font.family;
-            ctx.fillStyle = font.color;
+        const prevFont = ctx.font;
+        const prevFill = ctx.fillStyle;
+        try{
+            if (font !== undefined){
+                ctx.font = font.style + " " + font.size + "px " + font.family;
+                ctx.fillStyle = font.color;
+            }
+            ctx.fillText(text, x, y);
+        } finally {
+            ctx.font = prevFont;
+            ctx.fillStyle = prevFill;
         }
-        ctx.fillText(text, x, y);
     }
     strokeRectangleStyled(x, y, width, height, options = {}){
         const { color = "black", lineWidth = 2, dash = [], dashOffset = 0 } = options;
