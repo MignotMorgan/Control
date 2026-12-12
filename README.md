@@ -59,6 +59,8 @@ HTML posée dans le dossier `Control` :
   remplaçables : souris, clavier, dessin, déplacement, thème…
 - `dispatcher.js` contient la logique et ne connaît pas le navigateur.
 - `runtime.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
+- Le dessin est net sur les écrans à haute densité (Retina, Windows à 125 % ou plus) : le canvas reçoit
+  autant de pixels que l'écran en a, jusqu'à `PaintCanvas.maxDensity` (2 par défaut, réglable).
 
 ## État du projet
 
