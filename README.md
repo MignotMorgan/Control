@@ -1,0 +1,65 @@
+# Control
+
+Des fenêtres et des contrôles dessinés dans un canvas, en JavaScript, sans
+dépendance extérieure : déplacement, redimensionnement, glisser-déposer,
+champs de texte simple et enrichi, thèmes.
+[MapIso](https://github.com/MignotMorgan/MapIso) s'en sert pour son interface.
+
+## Lancer les démos
+
+```
+git clone https://github.com/MignotMorgan/Control.git
+```
+
+Lancer un serveur depuis le dossier qui contient `Control`, par exemple avec Python :
+
+```
+python -m http.server 5501
+```
+
+Puis ouvrir :
+
+- <http://localhost:5501/Control/> : les contrôles ;
+- <http://localhost:5501/Control/Controls/RichText/demo.html> : le texte enrichi.
+
+Ouvrir `index.html` directement ne fonctionne pas : le navigateur refuse de charger
+des modules depuis un fichier local.
+
+## Un exemple
+
+Une fenêtre avec un contrôle qu'on déplace au bouton droit. Le fichier est une page
+HTML posée dans le dossier `Control` :
+
+```html
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script type="module">
+    import './runtime.js';                    // relie Control au navigateur
+    import { Factory } from './factory.js';
+    import { FactoryForm } from './form.js';
+
+    const form = new FactoryForm().create(40, 40, 600, 400);   // x, y, largeur, hauteur
+    form.canMove = true;
+    form.canResize = true;
+
+    const control = new Factory().create(20, 20, 150, 100);
+    control.canMove = true;
+    control.customTheme.background.color = "#ffd54f";
+    form.add(control);
+</script>
+</body>
+</html>
+```
+
+## Organisation
+
+- Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces
+  remplaçables : souris, clavier, dessin, déplacement, thème…
+- `dispatcher.js` contient la logique et ne connaît pas le navigateur.
+- `runtime.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
+
+## État du projet
+
+Version alpha : les noms et le comportement peuvent encore changer.
