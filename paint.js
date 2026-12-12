@@ -36,6 +36,10 @@ export class PaintCanvas extends Paint {
         this.canvas.style.position = 'absolute';
         this.canvas.style.left = x+"px";
         this.canvas.style.top = y+"px";
+        // Un doigt posé ici est pour Control : la page ne défile pas, ne zoome pas et ne sélectionne rien.
+        Object.assign(this.canvas.style, { touchAction: 'none', userSelect: 'none', webkitUserSelect: 'none', webkitTouchCallout: 'none' });
+        // runtime.js reconnaît ainsi un canvas de Control.
+        this.canvas.className = 'control-canvas';
         this.canvas.oncontextmenu = ()=> { return false; };
         this.context = this.canvas.getContext("2d");
         this.resize(width, height);

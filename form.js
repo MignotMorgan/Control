@@ -122,10 +122,10 @@ export class ResizeForm extends Resize {
         const minWidth = Math.max(border.left + border.right + 1, transformation.grip * 2);
         const minHeight = Math.max(border.top + border.bottom + 1, transformation.grip * 2);
 
-        if( transformation.left )left = Math.min(mouse.x, right - minWidth);
-        if( transformation.top )top = Math.min(mouse.y, bottom - minHeight);
-        if( transformation.right )right = Math.max(mouse.x, left + minWidth);
-        if( transformation.bottom )bottom = Math.max(mouse.y, top + minHeight);
+        if( transformation.left )left = Math.min(mouse.x - transformation.grabX, right - minWidth);
+        if( transformation.top )top = Math.min(mouse.y - transformation.grabY, bottom - minHeight);
+        if( transformation.right )right = Math.max(mouse.x - transformation.grabX, left + minWidth);
+        if( transformation.bottom )bottom = Math.max(mouse.y - transformation.grabY, top + minHeight);
 
         if(control.canScale){
             const width = right - left;

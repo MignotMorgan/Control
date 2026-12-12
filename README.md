@@ -55,6 +55,18 @@ HTML posée dans le dossier `Control` :
 </html>
 ```
 
+## À la souris et au doigt
+
+| Action | Souris | Doigt ou stylet |
+|---|---|---|
+| Cliquer, écrire, sélectionner | bouton gauche | toucher, glisser |
+| Glisser-déposer (`canDrag`) | bouton gauche | glisser |
+| Déplacer (`canMove`) | bouton droit | appui long (une demi-seconde), puis glisser |
+| Redimensionner (`canResize`) | bouton droit, sur un bord | appui long près d'un bord, puis glisser |
+
+Un doigt posé sur une fenêtre de Control ne fait ni défiler ni zoomer la page. Un seul doigt est suivi à la fois.
+La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
+
 ## Organisation
 
 - Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces

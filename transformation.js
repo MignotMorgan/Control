@@ -116,7 +116,7 @@ export class Resize {
         const minHeight = Math.max(border.top + border.bottom + minInside, transformation.grip * 2);
 
         if( transformation.left ){
-            left = mouse.x - control.form.Inside.x;
+            left = mouse.x - transformation.grabX - control.form.Inside.x;
             if( parent !== null && !parent.clip && left < parent.Absolute.x + parent.Border.left )left = parent.Absolute.x + parent.Border.left;
             if( left > control.right - minWidth )left = control.right - minWidth;
 
@@ -126,7 +126,7 @@ export class Resize {
                         left = right - control.children[l].Inside.x - control.children[l].Size.width - border.left - border.right;
         }
         if( transformation.top ){
-            top = mouse.y - control.form.Inside.y;
+            top = mouse.y - transformation.grabY - control.form.Inside.y;
             if( parent !== null && !parent.clip && top < parent.Absolute.y + parent.Border.top ) top = parent.Absolute.y + parent.Border.top;
             if( top > control.bottom - minHeight )top = control.bottom - minHeight;
 
@@ -136,7 +136,7 @@ export class Resize {
                         top = bottom - control.children[t].Inside.y - control.children[t].Size.height - border.top - border.bottom;
         }
         if( transformation.right ){
-            right = mouse.x - control.form.Inside.x;
+            right = mouse.x - transformation.grabX - control.form.Inside.x;
             if( parent !== null && !parent.clip && right > parent.Absolute.x + parent.Size.width - parent.Border.right ) right =  parent.Absolute.x + parent.Size.width - parent.Border.right;
             if( right < control.Absolute.x + minWidth )right = control.Absolute.x + minWidth;
 
@@ -146,7 +146,7 @@ export class Resize {
                         right = left + control.children[r].Inside.x + control.children[r].Size.width + border.left + border.right;
         }
         if( transformation.bottom ){
-            bottom = mouse.y - control.form.Inside.y;
+            bottom = mouse.y - transformation.grabY - control.form.Inside.y;
             if( parent !== null && !parent.clip && bottom > parent.Absolute.y + parent.Size.height - parent.Border.bottom ) bottom = parent.Absolute.y + parent.Size.height - parent.Border.bottom;
             if( bottom < control.Absolute.y + minHeight )bottom = control.Absolute.y + minHeight;
 

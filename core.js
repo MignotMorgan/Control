@@ -4,7 +4,9 @@ const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), 
 const initialMousehover = () => ({ control:null, candidate:null });
 const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"" });
 const initialDragdrop = () => ({ armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0, data:{ text:"", files: null } });
-const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, resize:false, grip:5, left:false, top:false, right:false, bottom:false, lock:false });
+// grip : l'épaisseur du bord qui se saisit pour redimensionner ; touchGrip : la même pour un appui long.
+// grabX, grabY : la distance entre le doigt et le bord saisi, gardée pendant le geste ; 0 à la souris.
+const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX:0, grabY:0, resize:false, grip:5, touchGrip:20, left:false, top:false, right:false, bottom:false, lock:false });
 
 export class Core {
     static #version = "1.0.0";

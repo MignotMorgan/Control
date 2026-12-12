@@ -62,8 +62,8 @@ function button(bar, label, title, action){
     element.title = title;
     element.style.cssText = 'margin:0 2px 2px 0;padding:4px 8px;font:14px Arial;cursor:pointer';
     // L'appui ne doit ni prendre le focus du navigateur, ni arriver à Control comme un clic hors du champ.
-    element.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); });
-    element.addEventListener('mouseup', e => e.stopPropagation());
+    element.addEventListener('mousedown', e => e.preventDefault());
+    element.addEventListener('pointerdown', e => e.stopPropagation());
     element.addEventListener('click', action);
     bar.appendChild(element);
     return element;

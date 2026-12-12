@@ -21,6 +21,9 @@ const listeners = new Map();
 const listen = (type, listener) => listeners.set(type, listener);
 let area = null;
 let frame = null;
+// Les minuteries demandées au navigateur : le test les déclenche lui-même, sans attendre.
+const timers = new Map();
+let lastTimer = 0;
 const body = { style: {}, appendChild(){} };
 globalThis.document = {
     body, activeElement: body,
@@ -38,7 +41,9 @@ globalThis.document = {
     }
 };
 globalThis.window = { document: globalThis.document, pageXOffset: 0, pageYOffset: 0, addEventListener: listen,
-    requestAnimationFrame(callback){ frame = callback; return 1; } };
+    requestAnimationFrame(callback){ frame = callback; return 1; },
+    setTimeout(callback, delay){ timers.set(++lastTimer, { callback, delay }); return lastTimer; },
+    clearTimeout(id){ timers.delete(id); } };
 globalThis.Image = class { src = ''; complete = true; naturalWidth = 10; };
 await import('../runtime.js');
 listeners.get('load')();
@@ -50,6 +55,32 @@ function send(type, properties = {}){
     (listeners.get(type) ?? area.listeners.get(type))(event);
     return event;
 }
+/** La souris. buttons : les boutons tenus ; button : celui qui vient de changer, -1 s'il n'y en a pas. */
+const mouse = (type, x, y, properties) => send(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...properties });
+const move = (x, y, buttons = 0, button = -1) => mouse('pointermove', x, y, { buttons, button });
+const press = (x, y, button = 0, buttons = [1, 4, 2][button]) => mouse('pointerdown', x, y, { button, buttons });
+const release = (x, y, button = 0) => mouse('pointerup', x, y, { button, buttons: 0 });
+/** Un doigt (ou un stylet) ; id : le numéro du pointeur, 10 pour le premier. */
+const finger = (type, x, y, properties = {}) => send(type, { clientX: x, clientY: y, pointerId: 10, pointerType: 'touch', isPrimary: true,
+    button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, ...properties });
+const touch = (x, y, properties) => finger('pointerdown', x, y, properties);
+const slide = (x, y, properties) => finger('pointermove', x, y, properties);
+const lift = (x, y, properties) => finger('pointerup', x, y, properties);
+/** Le temps passe : l'appui long attendu, s'il y en a un, a lieu. */
+function hold(){
+    const waiting = [...timers.values()];
+    timers.clear();
+    for(const timer of waiting) timer.callback();
+    return waiting.map(timer => timer.delay);
+}
+/** Note les appels de souris que reçoit un contrôle. */
+function spy(control){
+    const calls = [];
+    for(const name of ['enter', 'leave', 'leftDown', 'leftUp', 'rightDown', 'rightUp', 'middleDown', 'middleUp'])
+        control.Mouse[name] = () => calls.push(name);
+    return calls;
+}
+
 /** Une touche ; renvoie true si runtime.js a annulé l'effet du navigateur. */
 function key(name, ...mods){
     const init = { key: name, keyCode: 0, shiftKey: mods.includes('shift'), ctrlKey: mods.includes('ctrl'), altKey: mods.includes('alt'), metaKey: mods.includes('meta'), isComposing: mods.includes('composing') };
@@ -71,6 +102,9 @@ function clipboardData(text = null){
 
 let A, r, plain, box;
 function scene(){
+    // Un pointeur resté enfoncé dans un test précédent est oublié.
+    send('blur');
+    timers.clear();
     Core.reset();
     ControlText.clipboard = new ClipboardText();
     A = new FactoryForm().create(100, 100, 400, 300);
@@ -117,15 +151,15 @@ describe('runtime : la zone de saisie invisible', () => {
 
     it('un appui de souris la remet au focus sans attendre l\'image suivante', () => {
         globalThis.document.activeElement = body;
-        send('mousemove', { clientX: 160, clientY: 160 });
-        send('mousedown', { clientX: 160, clientY: 160 });
+        move(160, 160);
+        press(160, 160);
         assert.equal(active(), area);
     });
 
     it('un appui hors de toute fenêtre retire le focus de Control : la zone de saisie rend celui du navigateur', () => {
         r.setText('abc');
-        send('mousemove', { clientX: 5, clientY: 5 });
-        send('mousedown', { clientX: 5, clientY: 5 });
+        move(5, 5);
+        press(5, 5);
         assert.equal(Core.focus, null);
         assert.equal(active(), body);
         assert.equal(key('x'), false, 'la touche n\'est plus annulée');
@@ -307,8 +341,6 @@ describe('runtime : le presse-papiers du système', () => {
 });
 
 describe('runtime : le curseur de souris', () => {
-    const move = (x, y) => send('mousemove', { clientX: x, clientY: y });
-
     it('le contrôle survolé choisit son curseur quand Control ne demande rien', () => {
         r.setText('abc');
         move(160, 160);
@@ -324,6 +356,189 @@ describe('runtime : le curseur de souris', () => {
         r.canResize = true;
         move(131, 200);
         assert.equal(body.style.cursor, 'ew-resize');
+    });
+});
+
+// box est en (130, 280) dans la page, 100 × 100 : son centre est en (180, 330).
+describe('runtime : la souris', () => {
+    it('un clic va au contrôle, qui reste survolé ensuite', () => {
+        const calls = spy(box);
+        move(180, 330); press(180, 330); release(180, 330);
+        assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp']);
+        assert.equal(Core.mousehover.control, box);
+    });
+
+    it('deux boutons ensemble : le second n\'arrive que par pointermove', () => {
+        const calls = spy(box);
+        press(180, 330);
+        move(180, 330, 3, 2);
+        assert.deepEqual([Core.mouse.left, Core.mouse.right], [true, true]);
+        move(180, 330, 2, 0);
+        assert.deepEqual([Core.mouse.left, Core.mouse.right], [false, true]);
+        release(180, 330, 2);
+        assert.deepEqual(calls, ['enter', 'leftDown', 'rightDown', 'leftUp', 'rightUp']);
+    });
+
+    it('la souris n\'a pas d\'appui long', () => {
+        press(180, 330);
+        assert.deepEqual(hold(), []);
+        assert.equal(Core.mouse.left, true);
+    });
+
+    it('après une perte du focus, le relâchement tardif ne compte plus', () => {
+        const calls = spy(box);
+        press(180, 330); send('blur'); release(180, 330);
+        assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp']);
+    });
+
+    it('après une perte du focus, un autre bouton pressé pendant que le premier est tenu compte encore', () => {
+        press(180, 330); send('blur');
+        move(180, 330, 3, 2);
+        assert.deepEqual([Core.mouse.left, Core.mouse.right], [false, true]);
+        move(180, 330, 2, 0); release(180, 330, 2);
+        assert.equal(Core.mouse.right, false);
+    });
+
+    it('un relâchement jamais arrivé est rattrapé au mouvement suivant, et un doigt peut servir ensuite', () => {
+        press(180, 330);
+        move(180, 330, 0);
+        assert.equal(Core.mouse.left, false);
+        const calls = spy(box);
+        touch(180, 330);
+        assert.deepEqual(calls, ['leftDown']);
+    });
+
+    it('mousedown : le défilement du bouton du milieu et la perte du focus de la saisie sont annulés', () => {
+        const canvas = { className: 'control-canvas' };
+        assert.equal(send('mousedown', { button: 1, target: {} }).defaultPrevented, true);
+        assert.equal(send('mousedown', { target: canvas }).defaultPrevented, true);
+        assert.equal(send('mousedown', { target: {} }).defaultPrevented, false, 'un élément de la page hôte');
+        globalThis.document.activeElement = body;
+        assert.equal(send('mousedown', { target: canvas }).defaultPrevented, false, 'la zone de saisie n\'a pas le focus');
+    });
+});
+
+describe('runtime : le doigt', () => {
+    it('un toucher est un clic gauche ; le doigt levé ne survole plus rien', () => {
+        const calls = spy(box);
+        touch(180, 330); lift(180, 330);
+        assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'leave']);
+        assert.equal(Core.mousehover.control, null);
+        send('scroll');
+        assert.equal(Core.mousehover.control, null, 'un défilement ne le ramène pas');
+    });
+
+    it('un toucher sur un champ de texte donne le focus à la zone de saisie pendant le geste', () => {
+        Core.focus = null; frame();
+        touch(160, 160);
+        globalThis.document.activeElement = body;
+        lift(160, 160);
+        assert.equal(active(), area);
+    });
+
+    it('un glissement déplace un contrôle à glisser-déposer', () => {
+        box.canDrag = true;
+        touch(180, 330); slide(200, 340);
+        assert.equal(Core.dragdrop.dragging, true);
+        assert.deepEqual([box.Absolute.x, box.Absolute.y], [50, 190]);
+    });
+
+    it('le deuxième doigt et la souris sont ignorés pendant un toucher', () => {
+        const calls = spy(box), others = spy(plain);
+        const second = { pointerId: 11, isPrimary: false };
+        touch(180, 330);
+        touch(400, 200, second); slide(410, 200, second); move(400, 200); press(400, 200); release(400, 200);
+        lift(400, 200, second);
+        assert.deepEqual([calls, others], [['enter', 'leftDown'], []]);
+        lift(180, 330);
+        assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'leave']);
+    });
+
+    it('geste interrompu : le bouton est relâché, et un contrôle glissé revient à sa place sans être déposé', () => {
+        A.canDrop = true; box.canDrag = true;
+        let drops = 0;
+        A.Drop.drop = () => drops++;
+        touch(180, 330); slide(200, 340);
+        finger('pointercancel', 0, 0);
+        assert.deepEqual([box.Absolute.x, box.Absolute.y, drops], [30, 180, 0]);
+        assert.deepEqual([Core.mouse.left, Core.dragdrop.control, Core.mousehover.control], [false, null, null]);
+    });
+
+    it('après une perte du focus, le doigt encore posé ne fait plus rien', () => {
+        const calls = spy(box);
+        touch(180, 330); send('blur'); slide(185, 330); lift(185, 330);
+        assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'leave']);
+    });
+
+    it('un doigt dont le relâchement s\'est perdu ne bloque pas le toucher suivant', () => {
+        touch(180, 330);
+        const calls = spy(plain);
+        touch(400, 200, { pointerId: 12 }); lift(400, 200, { pointerId: 12 });
+        assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'leave']);
+    });
+
+    it('un contrôle qui lève une erreur au relâchement ne bloque pas la suite', () => {
+        box.Mouse.leftUp = () => { throw new Error('voulue'); };
+        touch(180, 330);
+        assert.throws(() => lift(180, 330), /voulue/);
+        const calls = spy(plain);
+        press(400, 200);
+        assert.deepEqual(calls, ['enter', 'leftDown']);
+    });
+
+    it('un contrôle qui fait perdre le focus au relâchement (une boîte de dialogue) ne lève rien', () => {
+        box.Mouse.leftUp = () => send('blur');
+        touch(180, 330); lift(180, 330);
+        assert.equal(Core.mousehover.control, null);
+    });
+});
+
+describe('runtime : l\'appui long', () => {
+    it('après une demi-seconde sans bouger, le doigt déplace le contrôle, jusqu\'à ce qu\'il se lève', () => {
+        box.canMove = true;
+        const calls = spy(box);
+        touch(180, 330);
+        assert.deepEqual(hold(), [500]);
+        assert.deepEqual([Core.mouse.left, Core.mouse.right], [false, true]);
+        slide(200, 340); slide(210, 320);
+        assert.deepEqual([box.Absolute.x, box.Absolute.y], [60, 170]);
+        lift(210, 320);
+        assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'rightDown', 'rightUp', 'leave']);
+        assert.deepEqual([Core.mouse.right, Core.transformation.control], [false, null]);
+        slide(300, 300);
+        assert.deepEqual([box.Absolute.x, box.Absolute.y], [60, 170]);
+    });
+
+    it('un doigt qui tremble peut faire un appui long ; un doigt qui glisse ou se lève, non', () => {
+        touch(180, 330); slide(188, 335);
+        assert.equal(hold().length, 1);
+        assert.equal(Core.mouse.right, true);
+        lift(188, 335);
+        touch(180, 330); slide(192, 330); slide(180, 330);
+        assert.equal(hold().length, 0, 'revenu à son point de départ, il a quand même glissé');
+        lift(180, 330);
+        touch(180, 330); lift(180, 330);
+        assert.equal(hold().length, 0);
+    });
+
+    it('un stylet aussi ; il survole encore une fois levé', () => {
+        const pen = { pointerType: 'pen' };
+        touch(180, 330, pen); hold();
+        assert.equal(Core.mouse.right, true);
+        lift(180, 330, pen);
+        assert.deepEqual([Core.mouse.right, Core.mousehover.control], [false, box]);
+        touch(180, 330, { ...pen, button: 2, buttons: 2 });
+        assert.equal(hold().length, 0, 'son propre bouton droit n\'attend rien');
+    });
+
+    it('interrompu ou perdant le focus, il lâche le contrôle', () => {
+        box.canMove = true;
+        for(const stop of [() => finger('pointercancel', 0, 0), () => send('blur')]){
+            touch(180, 330); hold();
+            assert.equal(Core.transformation.control, box);
+            stop();
+            assert.deepEqual([Core.mouse.right, Core.transformation.control], [false, null]);
+        }
     });
 });
 

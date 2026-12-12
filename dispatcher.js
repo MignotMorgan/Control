@@ -11,6 +11,7 @@ import { DragDropManager } from './dragdropmanager.js';
  *
  * Conventions de Control :
  *   - x, y : position en coordonnées de page (l'adaptateur ajoute le défilement) ;
+ *   - un doigt ou un stylet qui touche l'écran vaut le bouton gauche ; après un appui long, le droit (longPress) ;
  *   - button : 'left', 'middle', 'right', ou 'other' pour tout autre bouton, qui ne fait rien ;
  *   - buttons : les boutons tenus, 1 gauche + 2 droit + 4 milieu, ou null si le support ne le dit pas.
  *
@@ -22,7 +23,9 @@ import { DragDropManager } from './dragdropmanager.js';
 export class Dispatcher {
     #outside = true;    // la souris est hors de tout contrôle, et le curseur a été rendu au support
 
-    // === SOURIS ===
+    #touching = false;  // un appui long commence : les bords se saisissent de plus loin
+
+    // === SOURIS, DOIGT OU STYLET ===
 
     /**
      * La souris bouge. On rattrape d'abord un relâchement perdu, puis on met à
@@ -74,6 +77,48 @@ export class Dispatcher {
         if (button === 'middle'){ this.#upMiddle(); return; }
         if (button === 'right') this.#upRight();
         else this.#upLeft();
+    }
+
+    /**
+     * Le doigt est resté posé sans bouger : il lâche le bouton gauche et tient le droit, qui déplace et
+     * redimensionne. Les bords se saisissent alors de plus loin (Core.transformation.touchGrip).
+     * Renvoie false si rien n'a changé : aucun contrôle sous le doigt, ou un contrôle déjà glissé. Sinon true :
+     * jusqu'à la fin du geste, le support annonce le bouton droit au lieu du gauche.
+     */
+    longPress(){
+        const mouse = Core.mouse;
+        const transformation = Core.transformation;
+        if(!mouse.left || Core.mousehover.control === null || Core.dragdrop.dragging) return false;
+        this.#abandonLeft();
+        this.#touching = true;
+        try{ this.pointerDown('right', mouse.x, mouse.y); }
+        finally{ this.#touching = false; }
+        // Le bord saisi garde sa distance au doigt : il ne saute pas sous lui.
+        const control = transformation.control;
+        if(control !== null && transformation.resize){
+            const x = control.form.Inside.x + control.Absolute.x;
+            const y = control.form.Inside.y + control.Absolute.y;
+            if(transformation.left) transformation.grabX = mouse.x - x;
+            if(transformation.right) transformation.grabX = mouse.x - x - control.Size.width;
+            if(transformation.top) transformation.grabY = mouse.y - y;
+            if(transformation.bottom) transformation.grabY = mouse.y - y - control.Size.height;
+        }
+        return true;
+    }
+
+    /** Le support a interrompu le geste : tout est relâché, sans clic ni dépôt. Un contrôle glissé revient à sa place. */
+    pointerCancel(){
+        this.#abandonLeft();
+        this.#releaseLost(0);
+    }
+
+    /** Le pointeur n'est plus nulle part (un doigt levé) : le contrôle survolé ne l'est plus. */
+    pointerLeave(){
+        const mousehover = Core.mousehover;
+        const left = mousehover.control;
+        mousehover.control = null;
+        mousehover.candidate = null;
+        if(left !== null) left.Mouse.leave();
     }
 
     /**
@@ -265,10 +310,15 @@ export class Dispatcher {
             transformation.bottom = false;
 
             if( mousehover.control !== null && mousehover.control.canResize ){
-                if(mouse.x <= mousehover.control.form.Inside.x + mousehover.control.Absolute.x + transformation.grip)transformation.left = true;
-                if(mouse.y <= mousehover.control.form.Inside.y + mousehover.control.Absolute.y + transformation.grip)transformation.top = true;
-                if(mouse.x >= mousehover.control.form.Inside.x + mousehover.control.Absolute.x + mousehover.control.Size.width - transformation.grip)transformation.right = true;
-                if(mouse.y >= mousehover.control.form.Inside.y + mousehover.control.Absolute.y + mousehover.control.Size.height - transformation.grip)transformation.bottom = true;
+                const control = mousehover.control;
+                const x = control.form.Inside.x + control.Absolute.x;
+                const y = control.form.Inside.y + control.Absolute.y;
+                const gripX = this.#grip(control.Size.width);
+                const gripY = this.#grip(control.Size.height);
+                if(mouse.x <= x + gripX)transformation.left = true;
+                if(mouse.y <= y + gripY)transformation.top = true;
+                if(mouse.x >= x + control.Size.width - gripX)transformation.right = true;
+                if(mouse.y >= y + control.Size.height - gripY)transformation.bottom = true;
             }
         }
         else if( transformation.resize ){
@@ -304,6 +354,12 @@ export class Dispatcher {
         if(cursor === "default" && transformation.control === null && mousehover.control && typeof mousehover.control.mouseCursor === 'function')
             cursor = mousehover.control.mouseCursor();
         return cursor;
+    }
+
+    /** L'épaisseur du bord à saisir. Au doigt, au plus un quart du contrôle : il reste de quoi le déplacer. */
+    #grip(size){
+        const { grip, touchGrip } = Core.transformation;
+        return this.#touching ? Math.max(grip, Math.min(touchGrip, size / 4)) : grip;
     }
 
     /** Recopie dans Core.modifiers la touche et les modificateurs d'un événement du clavier. */
@@ -359,6 +415,19 @@ export class Dispatcher {
         if(mouse.left && (buttons & 1) === 0) this.pointerUp('left');
         if(mouse.right && (buttons & 2) === 0) this.pointerUp('right');
         if(mouse.middle && (buttons & 4) === 0) this.pointerUp('middle');
+    }
+
+    /**
+     * Le bouton gauche est lâché sans que ce soit un clic ni un dépôt. Un contrôle saisi pour un glisser-déposer
+     * n'a pas encore reçu leftDown : il ne reçoit rien. Les autres l'ont reçu : leftUp le termine.
+     */
+    #abandonLeft(){
+        const dnd = Core.dragdrop;
+        if(!Core.mouse.left) return;
+        if(dnd.control === null){ this.pointerUp('left'); return; }
+        Core.mouse.left = false;
+        if(dnd.dragging && dnd.control.form !== null) DragDropManager.restore();
+        else DragDropManager.reset();
     }
 
     #downLeft(){
@@ -435,5 +504,7 @@ export class Dispatcher {
         transformation.control = null;
         transformation.resize = false;
         transformation.lock = false;
+        transformation.grabX = 0;
+        transformation.grabY = 0;
     }
 }

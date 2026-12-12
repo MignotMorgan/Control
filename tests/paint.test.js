@@ -117,3 +117,10 @@ describe('PaintCanvas : la densité de l\'écran', () => {
         assert.deepEqual([paint.canvas.width, paint.canvas.height], [1, 1]);
     });
 });
+
+describe('PaintCanvas : le doigt', () => {
+    it('la page ne défile pas sous un doigt posé sur le canvas, que runtime.js sait reconnaître', () => {
+        const { canvas } = new PaintCanvas(0, 0, 100, 50);
+        assert.deepEqual([canvas.style.touchAction, canvas.className], ['none', 'control-canvas']);
+    });
+});

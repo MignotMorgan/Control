@@ -3,7 +3,7 @@ import { Dispatcher } from './dispatcher.js';
 /**
  * L'adaptateur du navigateur : tous les événements que Control reçoit passent par ce fichier.
  *
- * Il écoute la souris, le clavier, la molette, les dépôts et la perte du focus,
+ * Il écoute le pointeur (souris, doigt, stylet), le clavier, la molette, les dépôts et la perte du focus,
  * traduit chaque événement en un appel au répartiteur (dispatcher.js), et
  * applique sa réponse : annuler l'effet du navigateur, changer le curseur.
  * Il planifie aussi les images.
@@ -49,6 +49,9 @@ function buttonOf(e){
     if (e.button === 2) return 'right';
     return 'other';
 }
+
+// Le bit de chaque bouton du navigateur dans e.buttons.
+const BUTTON_BITS = { 0: 1, 1: 4, 2: 2 };
 
 /** Les touches et modificateurs de l'événement, dans le format de Control. */
 function keysOf(e){
@@ -163,25 +166,128 @@ function onPaste(e){
 // défilement ; null avant le premier mouvement.
 let lastClient = null;
 
-function onMouseMove(e){
-    lastClient = { clientX: e.clientX, clientY: e.clientY };
-    const buttons = typeof e.buttons === 'number' ? e.buttons : null;
-    showCursor(dispatcher.pointerMove(pageX(e), pageY(e), buttons));
+// L'appui long d'un doigt ou d'un stylet vaut le bouton droit : sa durée, en millisecondes, et de combien
+// de pixels le doigt peut trembler pendant ce temps.
+const LONG_PRESS_DELAY = 500;
+const LONG_PRESS_TOLERANCE = 10;
+
+// Le pointeur (souris, doigt ou stylet) qui a un bouton enfoncé ou touche l'écran ; null : aucun.
+// { id, type : 'mouse', 'touch' ou 'pen', x, y : où il a appuyé, timer : l'appui long attendu, long : il a eu lieu }
+let pressed = null;
+
+function press(e){
+    pressed = { id: e.pointerId, type: e.pointerType, x: e.clientX, y: e.clientY, timer: null, long: false };
+    if((e.pointerType === 'touch' || e.pointerType === 'pen') && e.button === 0)
+        pressed.timer = window.setTimeout(onLongPress, LONG_PRESS_DELAY);
 }
 
-function onMouseDown(e){
+/**
+ * L'appui est terminé. Un doigt levé ne survole plus rien ; une souris ou un stylet, si.
+ * Il l'est peut-être déjà : un contrôle qui ouvre une boîte de dialogue fait perdre le focus pendant l'appel.
+ */
+function release(){
+    if(pressed === null) return;
+    const touch = pressed.type === 'touch';
+    stopLongPress();
+    pressed = null;
+    if(!touch) return;
+    lastClient = null;
+    dispatcher.pointerLeave();
+}
+
+function stopLongPress(){
+    if(pressed.timer !== null) window.clearTimeout(pressed.timer);
+    pressed.timer = null;
+}
+
+/** Le doigt n'a pas bougé depuis l'appui : il tient maintenant le bouton droit, jusqu'à ce qu'il se lève. */
+function onLongPress(){
+    pressed.timer = null;
+    const current = pressed;
+    current.long = dispatcher.longPress();
+}
+
+/** Control suit un seul pointeur à la fois : le deuxième doigt, ou la souris pendant un toucher, est ignoré. */
+function ignored(e){
+    return e.isPrimary === false || (pressed !== null && e.pointerId !== pressed.id);
+}
+
+function remember(e){
     lastClient = { clientX: e.clientX, clientY: e.clientY };
-    if(dispatcher.pointerDown(buttonOf(e), pageX(e), pageY(e))) e.preventDefault();
+}
+
+function onPointerMove(e){
+    // Un doigt dont l'appui a été abandonné (perte du focus) glisse encore : il ne survole rien.
+    if(ignored(e) || (pressed === null && e.pointerType === 'touch')) return;
+    remember(e);
+    // Un bouton enfoncé ou relâché pendant qu'un autre est tenu n'arrive pas par pointerdown ni pointerup,
+    // mais par un pointermove dont button n'est pas -1.
+    if(e.button in BUTTON_BITS && (pressed !== null || e.buttons & BUTTON_BITS[e.button])){
+        if(e.buttons & BUTTON_BITS[e.button]){
+            if(pressed === null) press(e);
+            dispatcher.pointerDown(buttonOf(e), pageX(e), pageY(e));
+        }
+        else dispatcher.pointerUp(buttonOf(e), pageX(e), pageY(e));
+        return;
+    }
+    let buttons = typeof e.buttons === 'number' ? e.buttons : null;
+    if(pressed !== null){
+        if(pressed.timer !== null && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > LONG_PRESS_TOLERANCE) stopLongPress();
+        // Le navigateur dit toujours « bouton gauche » ; pour Control, c'est le droit.
+        if(pressed.long) buttons = BUTTON_BITS[2];
+    }
+    showCursor(dispatcher.pointerMove(pageX(e), pageY(e), buttons));
+    // Le relâchement a été perdu ; le répartiteur vient de le rattraper.
+    if(pressed !== null && buttons === 0) release();
+}
+
+function onPointerDown(e){
+    // Un autre pointeur principal du même type : le précédent est parti sans que son relâchement arrive.
+    if(pressed !== null && e.isPrimary === true && e.pointerType === pressed.type && e.pointerId !== pressed.id) cancel();
+    if(ignored(e)) return;
+    press(e);
+    remember(e);
+    dispatcher.pointerDown(buttonOf(e), pageX(e), pageY(e));
     syncInput();
 }
 
-function onMouseUp(e){
-    lastClient = { clientX: e.clientX, clientY: e.clientY };
-    dispatcher.pointerUp(buttonOf(e), pageX(e), pageY(e));
+function onPointerUp(e){
+    // Le relâchement d'un appui que Control n'a pas reçu, ou qu'il a déjà abandonné.
+    if(pressed === null || ignored(e)) return;
+    remember(e);
+    // Même si un contrôle lève une erreur, l'appui est terminé : sinon tous les autres pointeurs seraient ignorés.
+    try{
+        dispatcher.pointerUp(pressed.long ? 'right' : buttonOf(e), pageX(e), pageY(e));
+        // Le clavier virtuel ne s'ouvre que si la zone de saisie prend le focus pendant un geste : ici, pas à l'image suivante.
+        syncInput();
+    } finally {
+        release();
+    }
+}
+
+function cancel(){
+    try{ dispatcher.pointerCancel(); }
+    finally{ release(); }
+}
+
+/** Le système a repris le geste (appel, changement d'application…) : il n'y aura pas de relâchement. */
+function onPointerCancel(e){
+    if(pressed === null || ignored(e)) return;
+    cancel();
+}
+
+/**
+ * mousedown arrive après pointerdown (et, au doigt, après pointerup). Il ne sert qu'à annuler ce que le
+ * navigateur ferait d'un appui sur un canvas de Control : le défilement automatique du bouton du milieu, et
+ * le retrait du focus à la zone de saisie, qui fermerait le clavier virtuel.
+ */
+function onMouseDown(e){
+    const onControl = e.target && e.target.className === 'control-canvas';
+    if(e.button === 1 || (onControl && inputReady())) e.preventDefault();
 }
 
 // La page défile sous une souris immobile : sa position dans la page change
-// sans mousemove. On la renvoie comme un mouvement, sans rien dire des
+// sans pointermove. On la renvoie comme un mouvement, sans rien dire des
 // boutons (null), pour que le survol, le curseur et un glisser en cours suivent.
 function onScroll(){
     if(lastClient === null) return;
@@ -190,6 +296,7 @@ function onScroll(){
 
 function onBlur(){
     dispatcher.blur();
+    release();
 }
 
 function onKeyDown(e){
@@ -255,8 +362,10 @@ function onDrop(e){
 /** Branche Control sur la page : les écouteurs, la zone de saisie, puis la première image. */
 function start(){
     createInput();
-    window.document.addEventListener("mousemove", onMouseMove);
-    window.document.addEventListener("mouseup", onMouseUp);
+    window.document.addEventListener("pointermove", onPointerMove);
+    window.document.addEventListener("pointerdown", onPointerDown);
+    window.document.addEventListener("pointerup", onPointerUp);
+    window.document.addEventListener("pointercancel", onPointerCancel);
     window.document.addEventListener("mousedown", onMouseDown);
     window.document.addEventListener("copy", onCopy);
     window.document.addEventListener("cut", onCut);
