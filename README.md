@@ -93,6 +93,9 @@ La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
 - `core.js` contient les bureaux : ce que les fenêtres partagent.
 - `browser.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
 - `Controls/` contient les contrôles prêts à l'emploi, `examples/` les démos, `tests/` les tests.
+- Une fenêtre n'est repeinte que si son image change : le pinceau (`Paint`) note les ordres de dessin de chaque
+  image et les compare à ceux de la précédente. Il n'y a rien à appeler après un changement. Qui peint lui-même
+  sur `paint.context` est peint à chaque image, comme avant.
 - Le dessin est net sur les écrans à haute densité (Retina, Windows à 125 % ou plus) : le canvas reçoit
   autant de pixels que l'écran en a, jusqu'à `PaintCanvas.maxDensity` (2 par défaut, réglable).
 

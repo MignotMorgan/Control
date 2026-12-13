@@ -1101,8 +1101,8 @@ describe('Répartiteur : texte et presse-papiers venus du support', () => {
 
 describe('Texte enrichi : sélection, curseur, traits et cadres dessinés', () => {
     const SELECTION = '#2979ff';
-    /** Dessine une image et renvoie les formes tracées. */
-    function paint(){ shapes = []; dispatcher.frame(); return shapes; }
+    /** Peint une image, même pareille à la précédente, et renvoie les formes tracées. */
+    function paint(){ shapes = []; A.Paint.invalidate(); dispatcher.frame(); return shapes; }
     const selection = () => paint().filter(shape => shape.rect !== undefined && shape.color === SELECTION).map(shape => shape.rect);
     const lines = () => paint().filter(shape => shape.line !== undefined).map(shape => shape.line);
 

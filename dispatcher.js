@@ -269,9 +269,16 @@ export class Dispatcher {
         const controls = this.#desktop.controls.slice();
         for(let i = 0; i < controls.length; i++){
             if(!this.#desktop.controls.includes(controls[i])) continue;
-            controls[i].Paint.clear();
-            controls[i].update();
-            if(this.#desktop.controls.includes(controls[i])) controls[i].draw();
+            // Le pinceau note l'image et ne la peint, à end(), que si elle diffère de la précédente.
+            const paint = controls[i].Paint;
+            paint.begin();
+            try{
+                paint.clear();
+                controls[i].update();
+                if(this.#desktop.controls.includes(controls[i])) controls[i].draw();
+            } finally {
+                paint.end();
+            }
         }
     }
 

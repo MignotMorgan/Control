@@ -59,6 +59,49 @@ test.describe('partout', () => {
         expect(canvas.touch).toBe('none');
     });
 
+    test('au repos, rien n\'est peint ; un changement est peint, et l\'image est celle d\'un dessin complet', async ({ page, hasTouch }) => {
+        await openScene(page);
+        await page.evaluate(() => {
+            window.frames_ = count => new Promise(done => {
+                const next = () => --count === 0 ? done() : requestAnimationFrame(next);
+                requestAnimationFrame(next);
+            });
+            // Compte tout ce qui est peint sur un canvas.
+            window.painted = 0;
+            const prototype = CanvasRenderingContext2D.prototype;
+            for(const name of ['clearRect', 'fillRect', 'strokeRect', 'fillText', 'stroke', 'drawImage']){
+                const real = prototype[name];
+                prototype[name] = function(...values){ window.painted++; return real.apply(this, values); };
+            }
+        });
+        /** Ce qui est peint pendant vingt images. */
+        const paintedNow = () => page.evaluate(async () => { await window.frames_(3); window.painted = 0; await window.frames_(20); return window.painted; });
+        /** L'image montrée est-elle celle qu'un dessin complet donne ? */
+        const exact = () => page.evaluate(async () => {
+            await window.frames_(3);
+            const canvas = document.querySelector('canvas');
+            const shown = canvas.toDataURL();
+            window.scene.form.Paint.invalidate();
+            await window.frames_(2);
+            return shown === canvas.toDataURL();
+        });
+        expect(await paintedNow()).toBe(0);
+        expect(await exact()).toBe(true);
+
+        // Un changement fait par le programme, sans aucun événement, est peint.
+        expect(await page.evaluate(async () => { window.painted = 0; window.scene.text.setText('abc'); await window.frames_(3); return window.painted; })).toBeGreaterThan(0);
+        expect(await exact()).toBe(true);
+        expect(await paintedNow()).toBe(0);
+
+        // Un contrôle survolé ou touché, puis un champ qui a le focus : l'image reste exacte.
+        await tap(page, hasTouch, ...inBox);
+        expect(await exact()).toBe(true);
+        await tap(page, hasTouch, ...inText);
+        await page.keyboard.type('é');
+        // Le curseur clignote : il peut changer entre les deux lectures, d'où le deuxième essai.
+        expect(await exact() || await exact()).toBe(true);
+    });
+
     test('écrire : lettres, accents, émojis, et les touches que le navigateur ne doit pas prendre', async ({ page, hasTouch }) => {
         await openScene(page);
         await tap(page, hasTouch, ...inText);

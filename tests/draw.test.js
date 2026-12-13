@@ -128,10 +128,22 @@ describe('Draw : le pinceau', () => {
         form.add(a);
         assert.deepEqual([a.Paint === form.Paint, a1.Paint === form.Paint], [true, true]);
     });
-    it('Paint est un contrat : chaque méthode non remplacée lève une erreur qui la nomme', () => {
+    it('Paint est un contrat : chaque méthode qu\'un support doit fournir lève une erreur qui la nomme', () => {
         const paint = new Paint();
-        const names = Object.getOwnPropertyNames(Paint.prototype).filter(name => name !== 'constructor');
-        assert.ok(names.length >= 15);
+        // Ce que Paint fait lui-même : noter l'image, et les ordres de dessin, qui appellent une méthode render….
+        const own = ['constructor', 'begin', 'end', 'invalidate', 'direct', 'imageVersion', 'clear', 'strokeRectangle', 'fillRectangle',
+            'drawLine', 'drawText', 'strokeRectangleStyled', 'withAlpha', 'clipRectangle', 'drawImage', 'drawImagePart'];
+        const names = Object.getOwnPropertyNames(Paint.prototype).filter(name => !own.includes(name));
+        assert.ok(names.length >= 19);
         for(const name of names) assert.throws(() => paint[name](), new RegExp('Paint\\.' + name + '\\('));
+    });
+    it('hors d\'une image, un ordre de dessin appelle tout de suite la méthode render… du support', () => {
+        const paint = new Paint();
+        const orders = { clear: 'renderClear', strokeRectangle: 'renderStrokeRectangle', fillRectangle: 'renderFillRectangle', drawLine: 'renderLine',
+            strokeRectangleStyled: 'renderStrokeRectangleStyled', drawImage: 'renderImage', drawImagePart: 'renderImagePart' };
+        for(const [order, render] of Object.entries(orders)) assert.throws(() => paint[order](), new RegExp('Paint\\.' + render + '\\('));
+        assert.throws(() => paint.drawText(0, 0, 'a'), /Paint\.renderText\(/);
+        assert.throws(() => paint.withAlpha(0.5, () => {}), /Paint\.renderAlpha/);
+        assert.throws(() => paint.clipRectangle(0, 0, 1, 1, () => {}), /Paint\.renderClip/);
     });
 });
