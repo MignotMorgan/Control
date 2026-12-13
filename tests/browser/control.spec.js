@@ -27,6 +27,22 @@ function place(page, name){
     }, name);
 }
 const textOf = page => page.evaluate(() => window.scene.text.text);
+/**
+ * The demo of the standard windows is ready once a frame has laid its window out: the tree then has its five rows.
+ * Before that, the docked controls are not at their place yet, and a click would miss them.
+ */
+async function windowDemoReady(page){
+    await expect.poll(() => page.evaluate(async () => {
+        const { Core } = await import('/core.js');
+        const explorer = Core.controls.find(c => c.id === 'explorer');
+        return explorer === undefined ? 0 : explorer.find('folders').items.length;
+    })).toBe(5);
+}
+async function openWindowDemo(page){
+    await page.goto('/examples/window.html');
+    await windowDemoReady(page);
+}
+
 /** A click, or a touch on a phone. */
 const tap = (page, hasTouch, x, y) => hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
 
@@ -242,7 +258,7 @@ test.describe('with the mouse', () => {
     });
 
     test('a standard window: the left button moves it by its title bar, and maximise fills the page', async ({ page }) => {
-        await page.goto('/examples/window.html');
+        await openWindowDemo(page);
         const explorer = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const control = Core.controls.find(c => c.id === 'explorer');
@@ -265,7 +281,7 @@ test.describe('with the mouse', () => {
     });
 
     test('the explorer: a menu, a dialogue box, a tree, a splitter, a table and a drop-down list', async ({ page }) => {
-        await page.goto('/examples/window.html');
+        await openWindowDemo(page);
         const state = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const explorer = Core.controls.find(c => c.id === 'explorer');
@@ -345,7 +361,7 @@ test.describe('with the mouse', () => {
     });
 
     test('the right click: the menu of the table when the desktop is in use, the move when it is edited', async ({ page }) => {
-        await page.goto('/examples/window.html');
+        await openWindowDemo(page);
         const state = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const explorer = Core.controls.find(c => c.id === 'explorer');
@@ -391,7 +407,7 @@ test.describe('with the mouse', () => {
     });
 
     test('the menus: a sub-menu, and the shortcuts written in them', async ({ page }) => {
-        await page.goto('/examples/window.html');
+        await openWindowDemo(page);
         const state = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const explorer = Core.controls.find(c => c.id === 'explorer');
@@ -435,7 +451,7 @@ test.describe('with the mouse', () => {
     });
 
     test('the toolbar is saved in JSON by the browser, and comes back when the page is loaded again', async ({ page }) => {
-        await page.goto('/examples/window.html');
+        await openWindowDemo(page);
         const state = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const explorer = Core.controls.find(c => c.id === 'explorer');
@@ -443,10 +459,11 @@ test.describe('with the mouse', () => {
             const toolbar = explorer.find('toolbar');
             const add = toolbar.find('add');
             const saved = localStorage.getItem('control-demo-toolbar');
+            // rows: the tree has its rows once a frame has laid the window out; before that, a click would miss.
             return { editing: Core.editing, add: [add.inside.x, add.inside.y], ids: toolbar.children.map(c => c.id).sort(), checked: toolbar.find('edit').checked,
-                saved: saved === null ? null : JSON.parse(saved).control.children.length, modal: Core.modal !== null };
+                saved: saved === null ? null : JSON.parse(saved).control.children.length, modal: Core.modal !== null, rows: explorer.find('folders').items.length };
         });
-        const start = { editing: false, add: [8, 6], ids: ['add', 'edit', 'kinds', 'remove'], checked: false, saved: null, modal: false };
+        const start = { editing: false, add: [8, 6], ids: ['add', 'edit', 'kinds', 'remove'], checked: false, saved: null, modal: false, rows: 5 };
         await expect.poll(state).toEqual(start);
         // In edit mode, the right button moves 'New file' in the toolbar.
         await page.mouse.click(408, 122);
@@ -462,7 +479,8 @@ test.describe('with the mouse', () => {
 
         // The page is loaded again: the toolbar is created from what was saved, and its controls work.
         await page.reload();
-        await expect.poll(state).toEqual({ editing: true, add: [38, 10], ids: ['add', 'edit', 'kinds', 'remove'], checked: true, saved: 4, modal: false });
+        await windowDemoReady(page);
+        await expect.poll(state).toEqual({ editing: true, add: [38, 10], ids: ['add', 'edit', 'kinds', 'remove'], checked: true, saved: 4, modal: false, rows: 5 });
         await page.mouse.click(125, 126);
         expect((await state()).modal).toBe(true);
         await page.keyboard.press('Escape');
@@ -473,11 +491,12 @@ test.describe('with the mouse', () => {
         await page.mouse.click(140, 101 + 28 * 2 + 9 + 28 + 14);
         expect(await state()).toEqual(start);
         await page.reload();
+        await windowDemoReady(page);
         await expect.poll(state).toEqual(start);
     });
 
     test('drag and drop: a file of the table is carried to a folder of the tree', async ({ page }) => {
-        await page.goto('/examples/window.html');
+        await openWindowDemo(page);
         const state = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const explorer = Core.controls.find(c => c.id === 'explorer');
