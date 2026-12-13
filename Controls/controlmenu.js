@@ -1,7 +1,8 @@
 import { Control } from '../control.js';
 import { Draw } from '../draw.js';
 import { Factory } from '../factory.js';
-import { Form, DrawForm, FactoryForm } from '../form.js';
+import { DrawForm, FactoryForm } from '../form.js';
+import { ControlPopup } from './controlpopup.js';
 import { Mouse, Keyboard } from '../input.js';
 
 const PADDING = 14;    // on each side of the text of a menu item
@@ -22,8 +23,7 @@ const WIDTH_MIN = 120; // the smallest width of a menu
  * Create it with new FactoryMenu(desktop).create(): it is created closed. For the menu of a right click:
  * control.mouse.rightUp = () => menu.show(control.desktop.mouse.x, control.desktop.mouse.y).
  */
-export class ControlMenu extends Form {
-    #previous = null; // the control that had the focus before the menu opened
+export class ControlMenu extends ControlPopup {
     #mouseX = -1;
     #mouseY = -1;
     constructor(desktop){
@@ -31,11 +31,8 @@ export class ControlMenu extends Form {
         this.items = [];
         this.index = -1;
     }
-    /** To override. */
-    onHide(){}
     /** Called by Left (-1) and Right (1): a menu bar goes to the menu beside. */
     onSide(direction){}
-    get shown(){ return this.desktop.popup === this; }
 
     rowHeight(){ return Math.round(this.theme.text.font.size * 1.75); }
     itemHeight(item){ return item.separator === true ? SEPARATOR : this.rowHeight(); }
@@ -48,32 +45,11 @@ export class ControlMenu extends Form {
         const texts = this.items.filter(item => item.separator !== true).map(item => this.paint.measureText(String(item.text), font).width);
         const width = Math.max(WIDTH_MIN, Math.ceil(Math.max(0, ...texts)) + 2 * PADDING) + border.left + border.right;
         const height = this.items.reduce((sum, item) => sum + this.itemHeight(item), 0) + border.top + border.bottom;
-        // Kept in what the host shows, when it tells.
-        const area = desktop.area();
-        if(area !== null){
-            x = Math.max(area.x, Math.min(x, area.x + area.width - width));
-            y = Math.max(area.y, Math.min(y, area.y + area.height - height));
-        }
-        if(desktop.popup !== null && desktop.popup !== this) desktop.popup.close();
-        if(!this.shown) this.#previous = desktop.focus;
-        this.move.to(x, y);
-        this.resize.to(width, height);
-        this.open();
-        this.toFront();
-        desktop.popup = this;
+        super.show(x, y, width, height);
         desktop.focus = this;
         this.index = -1;
         this.#mouseX = desktop.mouse.x;
         this.#mouseY = desktop.mouse.y;
-    }
-    onClosed(){
-        const desktop = this.desktop;
-        const previous = this.#previous;
-        this.#previous = null;
-        if(desktop.popup === this) desktop.popup = null;
-        // The focus goes back where it was, if that control is still shown.
-        if(desktop.focus === null && previous !== null && previous.form !== null && desktop.controls.includes(previous.form)) desktop.focus = previous;
-        this.notify('hide');
     }
     /** The item under the mouse, or -1. */
     itemAtMouse(){
