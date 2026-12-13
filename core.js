@@ -1,24 +1,24 @@
 import { DragDropManager } from './dragdropmanager.js';
 
-// L'état de départ d'un bureau : à sa création, et après reset().
-// middleControl : le contrôle qui a reçu l'appui du bouton du milieu ; le glisser et le relâchement vont à lui.
-// leftControl : le contrôle qui a reçu l'appui du bouton gauche, null si l'appui est abandonné ; relâché sur lui, c'est un clic.
+// The initial state of a desktop: when it is created, and after reset().
+// middleControl: the control that received the press of the middle button; the drag and the release go to it.
+// leftControl: the control that received the press of the left button, null if the press is abandoned; released on it, it is a click.
 const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null, leftControl:null });
 const initialMousehover = () => ({ control:null, candidate:null });
 const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"", repeat:false });
 const initialDragdrop = () => ({ armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0, data:{ text:"", files: null } });
-// grip : l'épaisseur du bord qui se saisit pour redimensionner ; touchGrip : la même pour un appui long.
-// grabX, grabY : la distance entre le doigt et le bord saisi, gardée pendant le geste ; 0 à la souris.
+// grip: the thickness of the edge that is grabbed to resize; touchGrip: the same for a long press.
+// grabX, grabY: the distance between the finger and the grabbed edge, kept during the gesture; 0 with the mouse.
 const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX:0, grabY:0, resize:false, grip:5, touchGrip:20, left:false, top:false, right:false, bottom:false, lock:false });
 
 /**
- * Un bureau : des fenêtres, et ce qu'elles partagent (la souris, le focus, le clavier, le glisser-déposer,
- * la transformation en cours). Deux bureaux ne partagent rien : chacun a ses fenêtres et son focus.
- * Une fenêtre reçoit son bureau à sa création, new FactoryForm(desktop), et ses contrôles le lisent
- * par control.desktop.
+ * A desktop: windows, and what they share (the mouse, the focus, the keyboard, the drag and drop,
+ * the transformation in progress). Two desktops share nothing: each has its own windows and focus.
+ * A window is given its desktop when it is created, new FactoryForm(desktop), and its controls read it
+ * through control.desktop.
  */
 export class Desktop {
-    /** L'élément de la page où s'affichent les fenêtres, choisi par start() (browser.js) ; null : la page entière. */
+    /** The element of the page where the windows are shown, chosen by start() (browser.js); null: the whole page. */
     container = null;
     dragDropManager = new DragDropManager(this);
     #version = "1.0.0";
@@ -45,9 +45,9 @@ export class Desktop {
     set focus(value){ this.#focus = value; }
 
     /**
-     * Remet tout l'état à son départ, comme si rien n'avait été créé ni touché. Surtout pour les tests.
-     * Les fenêtres sont oubliées, pas détruites : aucune de leurs méthodes n'est appelée et leur
-     * surface reste en place. Pour les détruire, appeler d'abord leur dispose().
+     * Puts the whole state back to its start, as if nothing had been created or touched. Mostly for tests.
+     * The windows are forgotten, not destroyed: none of their methods is called and their
+     * surface stays in place. To destroy them, call their dispose() first.
      */
     reset(){
         this.#controls.length = 0;
@@ -64,5 +64,5 @@ export class Desktop {
     get AUTOSCROLL_SPEED(){ return this.#AUTOSCROLL_SPEED; }
 }
 
-/** Le bureau par défaut : celui des fenêtres créées sans en nommer un, new FactoryForm(). */
+/** The default desktop: the one of the windows created without naming any, new FactoryForm(). */
 export const Core = new Desktop();

@@ -4,21 +4,21 @@ import { Factory } from '../factory.js';
 import { Mouse, Keyboard } from '../input.js';
 import { FactoryScrollBar } from './controlscrollbar.js';
 
-const BAR = 14;    // la largeur de la barre de défilement, en pixels
-const MARGIN = 6;  // entre le bord d'une ligne et son texte
+const BAR = 14;    // the width of the scroll bar, in pixels
+const MARGIN = 6;  // between the edge of a row and its text
 
 /**
- * ControlList : des lignes, dont une peut être choisie.
- *   - items ([])           : les éléments, dans un tableau ordinaire : le modifier suffit, rien n'est à appeler.
- *   - itemText(item)       : le texte d'un élément ; à remplacer s'ils ne sont pas des textes : list.itemText = user => user.name.
- *   - selectedIndex (-1)   : la ligne choisie, -1 si aucune. L'écrire l'amène dans la partie visible, sans appeler onChange().
- *   - selectedItem (lecture) : son élément, ou null.
- *   - onChange()           : à remplacer ; appelée quand l'utilisateur choisit une autre ligne.
- *   - select(index)        : la choisit comme le ferait l'utilisateur.
- *   - rowHeight (0)        : la hauteur d'une ligne ; 0 : selon la police.
- *   - scrollBar (lecture)  : sa barre de défilement, cachée quand tout tient ; l'unité est la ligne.
- * À la souris : clic, molette, barre. Au clavier : flèches, Page préc./suiv., Début et Fin.
- * Seules les lignes visibles sont dessinées.
+ * ControlList: rows, one of which can be chosen.
+ *   - items ([])           : the items, in an ordinary array: changing it is enough, nothing has to be called.
+ *   - itemText(item)       : the text of an item; to override if they are not texts: list.itemText = user => user.name.
+ *   - selectedIndex (-1)   : the chosen row, -1 if none. Writing it brings it into view, without calling onChange().
+ *   - selectedItem (read-only): its item, or null.
+ *   - onChange()           : to override; called when the user chooses another row.
+ *   - select(index)        : chooses it as the user would.
+ *   - rowHeight (0)        : the height of a row; 0: from the font.
+ *   - scrollBar (read-only): its scroll bar, hidden when everything fits; its unit is the row.
+ * With the mouse: click, wheel, bar. With the keyboard: arrows, Page Up/Down, Home and End.
+ * Only the visible rows are drawn.
  */
 export class ControlList extends Control {
     #selected = -1;
@@ -32,13 +32,13 @@ export class ControlList extends Control {
     initialize(){
         super.initialize();
         const bar = new FactoryScrollBar().create(0, 0, BAR);
-        // La barre fait partie de la liste : le focus reste à la liste.
+        // The bar is part of the list: the focus stays on the list.
         bar.canFocus = false;
         this.add(bar);
         this.#scrollBar = bar;
     }
     get scrollBar(){ return this.#scrollBar; }
-    /** À remplacer. */
+    /** To override. */
     onChange(){}
     itemText(item){ return String(item); }
 
@@ -51,7 +51,7 @@ export class ControlList extends Control {
         const index = this.selectedIndex;
         return index === -1 ? null : this.items[index];
     }
-    /** Choisit cette ligne et l'amène dans la partie visible ; onChange() est appelée si elle n'était pas déjà choisie. */
+    /** Chooses this row and brings it into view; onChange() is called if it was not already chosen. */
     select(index){
         if(!this.#valid(index)) return;
         const changed = index !== this.selectedIndex;
@@ -60,17 +60,17 @@ export class ControlList extends Control {
     }
     #valid(index){ return Number.isInteger(index) && index >= 0 && index < this.items.length; }
 
-    /** La hauteur d'une ligne, en pixels. */
+    /** The height of a row, in pixels. */
     lineHeight(){ return this.rowHeight > 0 ? this.rowHeight : Math.round(this.Theme.text.font.size * 1.5); }
-    /** Le nombre de lignes visibles, avec la fraction de la dernière. */
+    /** The number of visible rows, with the fraction of the last one. */
     visibleRows(){ return Math.max(0, this.Rectangle.rectangleBackground().height / this.lineHeight()); }
-    /** Le rectangle des lignes, dans la fenêtre : la liste sans sa barre. */
+    /** The rectangle of the rows, in the window: the list without its bar. */
     rowsRectangle(){
         const rect = this.Rectangle.rectangleBackground();
         if(this.#scrollBar.visible) rect.width -= BAR;
         return rect;
     }
-    /** La ligne sous la souris, ou -1. */
+    /** The row under the mouse, or -1. */
     rowAtMouse(){
         const rect = this.rowsRectangle();
         const position = this.Mouse.position();
@@ -80,7 +80,7 @@ export class ControlList extends Control {
         const index = Math.floor(y / this.lineHeight() + this.#scrollBar.value);
         return this.#valid(index) ? index : -1;
     }
-    /** Fait défiler juste assez pour que cette ligne soit entière. */
+    /** Scrolls just enough for this row to be whole. */
     reveal(index){
         this.layout();
         const bar = this.#scrollBar;
@@ -88,7 +88,7 @@ export class ControlList extends Control {
         if(bar.value > index) bar.value = index;
         else if(bar.value < last) bar.value = Math.min(last, index);
     }
-    /** Règle la barre sur le nombre de lignes, la taille et le thème de la liste, qui ont pu changer. */
+    /** Sets the bar to the number of rows, the size and the theme of the list, which may have changed. */
     layout(){
         const bar = this.#scrollBar;
         const rect = this.Rectangle.rectangleBackground();
@@ -109,12 +109,12 @@ export class ControlList extends Control {
 
 export class MouseList extends Mouse {
     click(){ this.control.select(this.control.rowAtMouse()); }
-    /** Au bout, la molette n'est pas prise : la page défile. */
+    /** At the end, the wheel is not taken: the page scrolls. */
     wheel(deltaX, deltaY){ return this.control.scrollBar.Mouse.wheel(0, deltaY); }
 }
 
 export class KeyboardList extends Keyboard {
-    /** La ligne où mène cette touche, ou null si la liste ne s'en sert pas. */
+    /** The row this key leads to, or null if the list does not use it. */
     #target(keys){
         if(keys.ctrl || keys.alt || keys.meta) return null;
         const control = this.control;
@@ -146,7 +146,7 @@ export class DrawList extends DrawFlat {
     }
     drawContent(){
         const control = this.control;
-        // Les éléments ont pu changer depuis tick().
+        // The items may have changed since tick().
         control.layout();
         const paint = this.Paint;
         const theme = this.Theme.control;

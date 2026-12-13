@@ -23,12 +23,12 @@ export class Themes {
         }
         return this.#default;
     }
-    /** Le thème partagé de ce nom, ou null s'il n'y en a pas. */
+    /** The shared theme of this name, or null if there is none. */
     static get(name){
         return this.#themes.has(name) ? this.#themes.get(name) : null;
     }
     static has(name){ return this.#themes.has(name); }
-    /** Partage un thème sous son nom. Un nom déjà pris lève une erreur : pour le remplacer, remove() d'abord. */
+    /** Shares a theme under its name. A name already taken throws an error: to replace it, remove() first. */
     static add(theme){
         if(theme.base !== null) throw new Error('Themes.add(theme): a theme laid on another one cannot be shared, use clone()');
         if(this.#themes.has(theme.name)) throw new Error('Themes.add(theme): a theme named "' + theme.name + '" already exists');
@@ -36,21 +36,21 @@ export class Themes {
         return theme;
     }
     /**
-     * Retire un thème partagé. Renvoie true s'il existait. Les contrôles qui s'en servent le gardent.
-     * Le thème par défaut ne se retire pas.
+     * Removes a shared theme. Returns true if it existed. The controls that use it keep it.
+     * The default theme cannot be removed.
      */
     static remove(name){
         if(name === this.default.name) throw new Error('Themes.remove(name): the default theme cannot be removed');
         return this.#themes.delete(name);
     }
-    /** Tous les thèmes partagés, celui par défaut en premier (créé ici s'il n'a pas encore servi). */
+    /** Every shared theme, the default one first (created here if it has not been used yet). */
     static toJSON(){
         const themes = new Set([this.default, ...this.#themes.values()]);
         return { version: 1, themes: [...themes].map(theme => theme.toJSON()) };
     }
     /**
-     * Relit des thèmes partagés. Un thème déjà là est modifié sur place : les contrôles qui s'en servent
-     * changent aussitôt. Tout ou rien : une erreur ne change aucun thème.
+     * Reads shared themes back. A theme already there is changed in place: the controls that use it
+     * change at once. All or nothing: an error changes no theme.
      */
     static fromJSON(json){
         if(json === null || typeof json !== 'object' || json.version !== 1) throw new TypeError('Themes.fromJSON(json): unknown version');
@@ -71,7 +71,7 @@ export class Themes {
 export class Theme {
     #name;
     #customized = false;
-    #base = null; // le thème sur lequel celui-ci est posé (derive), ou null
+    #base = null; // the theme this one is laid on (derive), or null
     #background = {
         color: "#ffffff", 
         image:{url: "", mode: 'stretch'}, 
@@ -79,13 +79,13 @@ export class Theme {
         border: { color: "#cf2929ff", rectangle:{ color: "#000", lineWidth: 2} }
     };
     #drag = { color: "#2979ff", alpha: 0.5 };
-    // Les contrôles de base (bouton, case à cocher…), dessinés à plat : ils n'utilisent ni background ni la bordure.
+    // The basic controls (button, check box…), drawn flat: they use neither background nor the border.
     #control = {
-        color: "#f0f0f0", // le fond d'un bouton
-        field: "#ffffff", // le fond de ce qui se remplit : la case, la liste
+        color: "#f0f0f0", // the background of a button
+        field: "#ffffff", // the background of what can be filled in: the check box, the list
         rectangle: { color: "#8a8a8a", lineWidth: 1 },
-        accent: "#1a66d6", // ce qui est choisi : la coche, la ligne sélectionnée
-        accentText: "#ffffff", // le texte posé sur accent
+        accent: "#1a66d6", // what is chosen: the check mark, the selected row
+        accentText: "#ffffff", // the text placed over accent
         hover: { color: "#000000", alpha: 0.08 },
         pressed: { color: "#000000", alpha: 0.2 },
         focus: { color: "#1a66d6", lineWidth: 2 },
@@ -115,9 +115,9 @@ export class Theme {
     get customized(){ return this.#customized; }
     set customized(value){ this.#customized = value; }
     /**
-     * Un thème vierge posé sur celui-ci : il ne garde que ce qu'on y écrit, et répond
-     * pour le reste avec les valeurs de celui-ci, même si elles changent plus tard.
-     * Effacer une valeur (delete) fait revenir celle de la base.
+     * A blank theme laid on this one: it only keeps what is written in it, and answers
+     * for the rest with the values of this one, even if they change later.
+     * Deleting a value (delete) brings back the one of the base.
      */
     derive(name = this.name){
         const theme = new Theme(name);
@@ -128,7 +128,7 @@ export class Theme {
         theme.#text = this.#layer(this.#text);
         return theme;
     }
-    /** Pose ce thème sur une autre base, en gardant ses modifications. Seulement pour un thème créé par derive(). */
+    /** Lays this theme on another base, keeping its changes. Only for a theme created by derive(). */
     setBase(base){
         if(this.#base === null) throw new Error('Theme.setBase(base): this theme has no base');
         this.#attach(this.#background, base.#background);
@@ -137,13 +137,13 @@ export class Theme {
         this.#attach(this.#text, base.#text);
         this.#base = base;
     }
-    /** Relie un groupe et ses sous-groupes à ceux de la nouvelle base. Ses propres valeurs ne bougent pas. */
+    /** Links a group and its subgroups to those of the new base. Its own values do not move. */
     #attach(layer, base){
         Object.setPrototypeOf(layer, base);
         for(const key in base)
             if(typeof base[key] === 'object') this.#attach(layer[key], base[key]);
     }
-    /** Un groupe vierge posé sur base, avec ses sous-groupes, vierges eux aussi. */
+    /** A blank group laid on base, with its subgroups, blank as well. */
     #layer(base){
         const layer = Object.create(base);
         for(const key in base)
@@ -151,7 +151,7 @@ export class Theme {
                 Object.defineProperty(layer, key, { value: this.#layer(base[key]), enumerable: true });
         return layer;
     }
-    /** Interdit de remplacer un sous-groupe entier (text.font = {…}) : les thèmes posés dessus perdraient leur lien. */
+    /** Forbids replacing a whole subgroup (text.font = {…}): the themes laid on it would lose their link. */
     #lock(group){
         for(const key in group)
             if(typeof group[key] === 'object'){
@@ -159,7 +159,7 @@ export class Theme {
                 this.#lock(group[key]);
             }
     }
-    /** Un thème indépendant, avec les mêmes valeurs, y compris celles qui viennent de la base. */
+    /** An independent theme, with the same values, including those that come from the base. */
     clone(name = this.name){
         const theme = new Theme(name);
         this.#copy(theme.#background, this.#background);
@@ -168,7 +168,7 @@ export class Theme {
         this.#copy(theme.#text, this.#text);
         return theme;
     }
-    /** Un thème partagé : son nom et toutes ses valeurs. Un thème posé sur un autre : le nom de sa base et ses modifications. */
+    /** A shared theme: its name and all its values. A theme laid on another: the name of its base and its changes. */
     toJSON(){
         const json = { version: 1 };
         if(this.#base === null) json.name = this.name;
@@ -180,8 +180,8 @@ export class Theme {
         return json;
     }
     /**
-     * Relit ce qu'a donné toJSON ; une erreur ne change rien. Le nom ne change pas. Thème partagé : une valeur
-     * absente reste comme elle est. Thème posé sur un autre : il reprend sa base et seulement les modifications relues.
+     * Reads back what toJSON gave; an error changes nothing. The name does not change. Shared theme: a missing
+     * value stays as it is. Theme laid on another: it takes its base back and only the changes read.
      */
     fromJSON(json){
         this.#check(json);
@@ -208,7 +208,7 @@ export class Theme {
         this.#checkGroup(this.#control, json.control, 'control');
         this.#checkGroup(this.#text, json.text, 'text');
     }
-    /** Chaque valeur présente doit être du même type que celle du thème : un texte, un nombre ou un groupe. */
+    /** Each value present must be of the same type as the one of the theme: a text, a number or a group. */
     #checkGroup(group, source, label){
         if(source == null) return;
         if(typeof source !== 'object') throw new TypeError('Theme.fromJSON(json): ' + label + ' must be an object');
@@ -220,7 +220,7 @@ export class Theme {
                 throw new TypeError('Theme.fromJSON(json): ' + path + ' must be a ' + typeof group[key]);
         }
     }
-    /** Recopie dans group les valeurs présentes dans source ; les autres restent comme elles sont. */
+    /** Copies into group the values present in source; the others stay as they are. */
     #copy(group, source){
         if(source == null) return;
         for(const key in group){
@@ -229,7 +229,7 @@ export class Theme {
             else group[key] = source[key];
         }
     }
-    /** Efface les modifications d'un groupe vierge : il ne répond plus qu'avec les valeurs de sa base. */
+    /** Deletes the changes of a blank group: it only answers with the values of its base. */
     #clear(layer){
         for(const key of Object.keys(layer)){
             if(typeof layer[key] === 'object') this.#clear(layer[key]);

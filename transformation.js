@@ -18,7 +18,7 @@ export class Move {
         if( parent && parent.clip){ this.to(x, y); }
         else{ this.toIn(x, y); }
     }
-    /** Place le contrôle en (x, y) dans sa fenêtre. Sans parent, c'est la position qu'il prendra dans le prochain. */
+    /** Places the control at (x, y) in its window. Without a parent, it is the position it will take in the next one. */
     to(x, y){
         const control = this.control;
         const parent = control.parent;
@@ -30,7 +30,7 @@ export class Move {
         for(let i = 0; i < control.children.length; i++)
             control.children[i].Move.parentMove();
     }
-    /** Comme to, mais sans sortir du parent. Sans parent, rien ne le retient : comme to. */
+    /** Like to, but without leaving the parent. Without a parent, nothing holds it back: like to. */
     toIn(x, y){
         const control = this.control;
         const parent = control.parent;
@@ -108,7 +108,7 @@ export class Resize {
         let right = control.Absolute.x + control.Size.width;
         let bottom = control.Absolute.y + control.Size.height;
 
-        // Au moins un pixel d'intérieur, deux s'il coupe ses enfants (clip), et de quoi saisir les deux bords.
+        // At least one pixel inside, two if it clips its children (clip), and enough to grab both edges.
         const minInside = control.clip ? 2 : 1;
         const minWidth = Math.max(border.left + border.right + minInside, transformation.grip * 2);
         const minHeight = Math.max(border.top + border.bottom + minInside, transformation.grip * 2);
@@ -221,8 +221,8 @@ export class Scale {
         this.to(ratioWidth, ratioHeight);
     }
     /**
-     * Le rapport { width, height } à appliquer : celui reçu, ou 1 dans le sens où ce contrôle
-     * ou un de ses descendants deviendrait trop petit. L'objet reçu n'est pas modifié.
+     * The ratio { width, height } to apply: the one given, or 1 in the direction where this control
+     * or one of its descendants would become too small. The given object is not changed.
      */
     minimumScale(ratioSize){
         const control = this.control;

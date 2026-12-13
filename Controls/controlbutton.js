@@ -2,12 +2,12 @@ import { Mouse, Keyboard } from '../input.js';
 import { ControlLabel, DrawLabel, FactoryLabel } from './controllabel.js';
 
 /**
- * ControlButton : un bouton.
- *   - text (""), align ("center") : comme l'étiquette.
- *   - onClick() : à remplacer ; appelée au clic, ou par Espace ou Entrée quand il a le focus.
- *   - click()   : le même clic, fait par le programme.
- *   - hovered, pressed (lecture) : la souris est dessus ; il est tenu enfoncé.
- * enabled = false le pâlit, et plus rien ne l'actionne. Ses couleurs viennent de Theme.control.
+ * ControlButton: a button.
+ *   - text (""), align ("center"): as for the label.
+ *   - onClick(): to override; called on a click, or by Space or Enter when it has the focus.
+ *   - click()  : the same click, made by the program.
+ *   - hovered, pressed (read-only): the mouse is over it; it is held down.
+ * enabled = false fades it, and nothing triggers it any more. Its colours come from Theme.control.
  */
 export class ControlButton extends ControlLabel {
     constructor(){
@@ -16,7 +16,7 @@ export class ControlButton extends ControlLabel {
         this.canFocus = true;
         this.tabStop = true;
     }
-    /** À remplacer. */
+    /** To override. */
     onClick(){}
     click(){
         if(this.usable) this.onClick();
@@ -30,13 +30,13 @@ export class MouseButton extends Mouse {
 }
 
 export class KeyboardButton extends Keyboard {
-    /** Espace et Entrée, sans Ctrl, Alt ni Meta : avec eux, c'est un raccourci. */
+    /** Space and Enter, without Ctrl, Alt or Meta: with them, it is a shortcut. */
     accepts(keys){
         return (keys.key === ' ' || keys.key === 'Enter') && !keys.ctrl && !keys.alt && !keys.meta;
     }
     keyDown(){
         const modifiers = this.control.desktop.modifiers;
-        // Une touche tenue ne clique qu'une fois.
+        // A held key only clicks once.
         if(this.accepts(modifiers) && !modifiers.repeat) this.control.click();
     }
 }

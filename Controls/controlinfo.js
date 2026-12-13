@@ -19,7 +19,7 @@ export class ControlInfo extends ControlText {
         const transformation = this.desktop.transformation;
         const focus = this.desktop.focus;
 
-        this.text = "mouse : " + mouse.x + " : " + mouse.y + " temps : " + mouse.duration + "\n";
+        this.text = "mouse : " + mouse.x + " : " + mouse.y + " time : " + mouse.duration + "\n";
         this.text += "focus : " + (focus === null ? "null" : focus.id) + "\n"; 
         this.text += "transformation : " + (transformation.control === null ? "null" : transformation.control.id) + "\n";
         this.text += "dnd : " 

@@ -25,7 +25,7 @@ export class Draw {
     set Paint(value){ this.#Paint = value; }    
     execute(){
         const dnd = this.control.desktop.dragdrop;
-        // Teinté seulement pendant le glisser : un appui sans mouvement ne change rien.
+        // Tinted only while being dragged: a press without a move changes nothing.
         if(dnd.dragging && dnd.control === this.control){
             this.drawDrag();
         }else{
@@ -37,7 +37,7 @@ export class Draw {
         const children = control.children;
         const dnd = this.control.desktop.dragdrop;
 
-        // Le contrôle glissé n'est pas dessiné ici : sa fenêtre le dessine en dernier, par-dessus tout (DrawForm).
+        // The dragged control is not drawn here: its window draws it last, over everything (DrawForm).
         for(let i = 0; i < children.length; i++)
             if ( children[i].visible && !(dnd.dragging && dnd.control === children[i]) )
                 children[i].Draw.execute();
@@ -47,7 +47,7 @@ export class Draw {
         this.drawBorder();
         this.drawInside();
     }
-    /** Les poignées de redimensionnement, puis les enfants, coupés au cadre si clip. */
+    /** The resize handles, then the children, clipped to the frame if clip is set. */
     drawInside(){
         const control = this.control;
         const paint = this.Paint;
@@ -95,7 +95,7 @@ export class Draw {
             paint.drawImage(image, x, y, w, h);
             return;
         }
-        // none et cover peuvent dépasser du cadre : l'image y est coupée, sinon elle couvrirait les voisins.
+        // none and cover may go past the frame: the image is clipped to it, otherwise it would cover the neighbours.
         if(mode === 'none'){
             paint.clipRectangle(x, y, w, h, () => { paint.drawImage(image, x, y, imgW, imgH); });
             return;
@@ -165,15 +165,15 @@ export class Draw {
             }
         });
     }
-    /** Donne un thème partagé à ce contrôle. S'il a un thème propre, ses modifications restent, posées sur ce thème. */
+    /** Gives this control a shared theme. If it has its own theme, its changes stay, laid on top of this one. */
     setTheme(theme){
         if(theme.customized) throw new Error('Draw.setTheme(theme): this theme belongs to another control');
         if(this.Theme.customized) this.Theme.setBase(theme);
         else this.Theme = theme;
     }
     /**
-     * Le thème propre à ce contrôle : au premier appel, un thème vierge posé sur le thème partagé.
-     * Le modifier ne change que ce contrôle.
+     * The theme of this control alone: on the first call, a blank theme laid on the shared one.
+     * Changing it only changes this control.
      */
     customTheme(){
         if(this.Theme.customized){ return this.Theme; }
@@ -185,8 +185,8 @@ export class Draw {
 }
 
 /**
- * Le dessin à plat des contrôles de base, avec les couleurs de Theme.control : pâli quand le contrôle est désactivé,
- * entouré quand il a le focus. Pour un nouveau contrôle, hériter et remplacer drawFace() et drawContent().
+ * The flat drawing of the basic controls, with the colours of Theme.control: faded when the control is disabled,
+ * outlined when it has the focus. For a new control, extend it and override drawFace() and drawContent().
  */
 export class DrawFlat extends Draw {
     draw(){
@@ -198,19 +198,19 @@ export class DrawFlat extends Draw {
         if(control.usable && control.desktop.focus === control) this.drawFocus();
         this.drawInside();
     }
-    /** Le fond et son cadre. */
+    /** The background and its outline. */
     drawFace(){}
-    /** Ce que le contrôle montre : son texte, sa coche… */
+    /** What the control shows: its text, its check mark… */
     drawContent(){}
-    /** Un rectangle plein, entouré du trait de Theme.control.rectangle. */
+    /** A filled rectangle, outlined with Theme.control.rectangle. */
     drawPanel(x, y, width, height, color){
         const line = this.Theme.control.rectangle;
         this.Paint.fillRectangle(x, y, width, height, color);
-        // Le trait est dessiné à l'intérieur, pour ne pas déborder sur les voisins.
+        // The line is drawn inside, so as not to spill over the neighbours.
         if(line.lineWidth > 0)
             this.Paint.strokeRectangle(x + line.lineWidth / 2, y + line.lineWidth / 2, width - line.lineWidth, height - line.lineWidth, line.color, line.lineWidth);
     }
-    /** Le voile de Theme.control.hover ou pressed, sur ce rectangle. */
+    /** The tint of Theme.control.hover or pressed, over this rectangle. */
     drawTint(x, y, width, height, pressed = false){
         const tint = pressed ? this.Theme.control.pressed : this.Theme.control.hover;
         this.Paint.withAlpha(tint.alpha, () => { this.Paint.fillRectangle(x, y, width, height, tint.color); });
@@ -222,8 +222,8 @@ export class DrawFlat extends Draw {
         if(lineWidth > 0) this.Paint.strokeRectangle(x + lineWidth / 2, y + lineWidth / 2, width - lineWidth, height - lineWidth, color, lineWidth);
     }
     /**
-     * Écrit text dans le rectangle, qui le coupe, dans la police du thème. align : 'left', 'center' ou 'right' ;
-     * il est centré en hauteur. Un texte sur plusieurs lignes garde ses retours ; il n'est jamais replié.
+     * Writes text in the rectangle, which clips it, in the font of the theme. align: 'left', 'center' or 'right';
+     * it is centred vertically. A text on several lines keeps its line breaks; it is never wrapped.
      */
     drawLabel(text, x, y, width, height, align = 'left', color = this.Theme.text.font.color){
         const lines = String(text).split('\n');

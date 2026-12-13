@@ -3,27 +3,27 @@ import { DrawFlat } from '../draw.js';
 import { Factory } from '../factory.js';
 import { Mouse, Keyboard } from '../input.js';
 
-const THUMB_MIN = 16;      // la longueur minimale de la poignée, en pixels
-const WHEEL_STEPS = 3 / 100; // un cran de molette (100) avance de 3 pas
+const THUMB_MIN = 16;      // the minimum length of the thumb, in pixels
+const WHEEL_STEPS = 3 / 100; // one wheel notch (100) moves by 3 steps
 
-/** value ramenée entre 0 et max ; 0 si ce n'est pas un nombre. */
+/** value brought between 0 and max; 0 if it is not a number. */
 const within = (value, max) => Number.isFinite(value) ? Math.min(Math.max(value, 0), max) : 0;
 
 /**
- * ControlScrollBar : une barre de défilement, ou un curseur à glisser (volume, zoom…).
- *   - value (0)  : la position, de 0 à max. L'écrire n'appelle pas onChange().
- *   - max (100)  : la plus grande valeur. Pour faire défiler un contenu : sa taille moins la partie visible.
- *   - page (10)  : la partie visible, dans la même unité ; elle donne la longueur de la poignée, et le pas de Page préc./suiv.
- *   - step (1)   : le pas des flèches ; un cran de molette en fait trois.
+ * ControlScrollBar: a scroll bar, or a slider (volume, zoom…).
+ *   - value (0)  : the position, from 0 to max. Writing it does not call onChange().
+ *   - max (100)  : the largest value. To scroll some content: its size minus the visible part.
+ *   - page (10)  : the visible part, in the same unit; it gives the length of the thumb, and the step of Page Up/Down.
+ *   - step (1)   : the step of the arrows; one wheel notch makes three.
  *   - horizontal (false).
- *   - onChange() : à remplacer ; appelée quand l'utilisateur change value.
- * value n'est pas arrondie : en glissant, elle prend toutes les valeurs, comme 12,4. L'arrondir si besoin.
- * À la souris : glisser la poignée, ou appuyer ailleurs sur la barre pour l'y amener ; molette.
- * Au clavier, quand elle a le focus : flèches, Page préc./suiv., Début et Fin.
+ *   - onChange() : to override; called when the user changes value.
+ * value is not rounded: while dragging, it takes any value, such as 12.4. Round it if needed.
+ * With the mouse: drag the thumb, or press elsewhere on the bar to bring it there; wheel.
+ * With the keyboard, when it has the focus: arrows, Page Up/Down, Home and End.
  */
 export class ControlScrollBar extends Control {
     #value = 0;
-    #grab = 0; // où la poignée a été saisie, depuis son début
+    #grab = 0; // where the thumb was grabbed, from its start
     #dragging = false;
     constructor(){
         super();
@@ -33,13 +33,13 @@ export class ControlScrollBar extends Control {
         this.step = 1;
         this.horizontal = false;
     }
-    // La valeur écrite est gardée telle quelle et bornée à la lecture : l'ordre où l'on écrit value et max ne compte pas.
+    // The written value is kept as is and bounded when read: the order in which value and max are written does not matter.
     get value(){ return within(this.#value, Math.max(0, this.max)); }
     set value(value){ this.#value = value; }
-    /** À remplacer. */
+    /** To override. */
     onChange(){}
 
-    /** Va à value, comme le ferait l'utilisateur : onChange() est appelée si la position change. Renvoie true si elle a changé. */
+    /** Goes to value, as the user would: onChange() is called if the position changes. Returns true if it changed. */
     scrollTo(value){
         const before = this.value;
         this.#value = within(value, Math.max(0, this.max));
@@ -49,7 +49,7 @@ export class ControlScrollBar extends Control {
     }
     scrollBy(delta){ return this.scrollTo(this.value + delta); }
 
-    /** La poignée : { start, length } le long de la barre, en pixels depuis son bord ; null s'il n'y a rien à faire défiler. */
+    /** The thumb: { start, length } along the bar, in pixels from its edge; null if there is nothing to scroll. */
     thumb(){
         if(!(this.max > 0)) return null;
         const track = this.#track();
@@ -60,7 +60,7 @@ export class ControlScrollBar extends Control {
     #track(){ return this.horizontal ? this.Size.width : this.Size.height; }
 
     get dragging(){ return this.#dragging; }
-    /** L'appui : saisit la poignée, ou l'amène sous la souris. */
+    /** The press: grabs the thumb, or brings it under the mouse. */
     mouseDown(){
         const thumb = this.thumb();
         if(thumb === null) return;
@@ -70,11 +70,11 @@ export class ControlScrollBar extends Control {
         this.#dragging = true;
         this.mouseDrag();
     }
-    /** Suit la souris tant que l'appui dure, même si elle sort de la barre. Appelée à chaque mouvement et à chaque image. */
+    /** Follows the mouse for as long as the press lasts, even if it leaves the bar. Called on every move and on every frame. */
     mouseDrag(){
         if(!this.#dragging) return;
         const thumb = this.thumb();
-        // L'appui est fini, abandonné (appui long…), ou le contrôle a été retiré ou désactivé.
+        // The press is over, abandoned (long press…), or the control was removed or disabled.
         if(thumb === null || !this.usable || this.desktop === null || this.desktop.mouse.leftControl !== this){ this.#dragging = false; return; }
         const free = this.#track() - thumb.length;
         if(free > 0) this.scrollTo((this.#mouse() - this.#grab) / free * this.max);
@@ -96,7 +96,7 @@ export class MouseScrollBar extends Mouse {
         super.hover();
         this.control.mouseDrag();
     }
-    /** Au bout, la molette n'est pas prise : la page défile. */
+    /** At the end, the wheel is not taken: the page scrolls. */
     wheel(deltaX, deltaY){
         const control = this.control;
         const delta = control.horizontal && deltaX !== 0 ? deltaX : deltaY;
@@ -105,7 +105,7 @@ export class MouseScrollBar extends Mouse {
 }
 
 export class KeyboardScrollBar extends Keyboard {
-    /** Le déplacement que demande cette touche, ou null. */
+    /** The move this key asks for, or null. */
     #move(keys){
         if(keys.ctrl || keys.alt || keys.meta) return null;
         const control = this.control;
@@ -142,7 +142,7 @@ export class DrawScrollBar extends DrawFlat {
         if(thumb === null) return;
         const { x, y } = control.Absolute;
         const { width, height } = control.Size;
-        // La poignée laisse voir deux pixels de barre de chaque côté.
+        // The thumb leaves two pixels of the bar visible on each side.
         const box = control.horizontal ? [x + thumb.start, y + 2, thumb.length, height - 4] : [x + 2, y + thumb.start, width - 4, thumb.length];
         this.Paint.fillRectangle(...box, this.Theme.control.rectangle.color);
         const hovered = control.usable && control.desktop.mousehover.control === control;

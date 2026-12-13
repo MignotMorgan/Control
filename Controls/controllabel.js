@@ -3,10 +3,10 @@ import { DrawFlat } from '../draw.js';
 import { Factory } from '../factory.js';
 
 /**
- * ControlLabel : un texte, sans fond.
- *   - text ("")      : le texte. Ses retours à la ligne sont gardés ; trop long, il est coupé.
- *   - align ("left") : 'left', 'center' ou 'right'.
- * La police vient du thème (Theme.text.font). Il ne prend pas le focus : un clic le donne à son parent.
+ * ControlLabel: a text, without a background.
+ *   - text ("")      : the text. Its line breaks are kept; too long, it is cut.
+ *   - align ("left") : 'left', 'center' or 'right'.
+ * The font comes from the theme (Theme.text.font). It does not take the focus: a click gives it to its parent.
  */
 export class ControlLabel extends Control {
     constructor(){
@@ -26,7 +26,7 @@ export class DrawLabel extends DrawFlat {
 }
 
 export class FactoryLabel extends Factory {
-    /** Sans bordure, à moins d'en demander une : elle sert de marge autour du texte. */
+    /** Without a border, unless one is asked for: it serves as a margin around the text. */
     create(x, y, width, height = width, top = 0, right = top, bottom = top, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);
     }

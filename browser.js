@@ -2,40 +2,40 @@ import { Core, Desktop } from './core.js';
 import { Dispatcher } from './dispatcher.js';
 
 /**
- * L'adaptateur du navigateur : tous les événements que Control reçoit passent par ce fichier.
+ * The browser adapter: every event Control receives goes through this file.
  *
- * Il écoute le pointeur (souris, doigt, stylet), le clavier, la molette, les dépôts et la perte du focus,
- * traduit chaque événement en un appel au répartiteur (dispatcher.js), et
- * applique sa réponse : annuler l'effet du navigateur, changer le curseur.
- * Il planifie aussi les images.
+ * It listens to the pointer (mouse, finger, pen), the keyboard, the wheel, drops and the loss of focus,
+ * translates each event into a call to the dispatcher (dispatcher.js), and
+ * applies its answer: cancel what the browser would do, change the cursor.
+ * It also schedules the frames.
  *
- * Deux autres fichiers de Control parlent au navigateur : paint.js, qui crée le canvas et
- * y dessine, et theme.js, qui charge les images de fond. Pour un autre support, on remplace
- * ce fichier et on adapte ces deux-là.
+ * Two other files of Control talk to the browser: paint.js, which creates the canvas and
+ * draws on it, and theme.js, which loads the background images. For another host, replace
+ * this file and adapt those two.
  *
- * Pour les champs de texte, il apporte en plus ce que seul le navigateur sait faire :
- *   - le presse-papiers du système (copier, couper, coller) ;
- *   - les caractères composés : accents à touche morte (^ puis e), claviers à méthode de saisie, émojis ;
- *   - l'annulation des raccourcis du navigateur dont le champ se sert (Tab, Espace, Ctrl+U…).
- * Il ne connaît pas les contrôles : c'est le répartiteur qui dit si un champ de texte a le focus
- * (acceptsText), qui lui remet le texte (text, copy, cut, paste) et qui dit si une touche a servi (keyDown).
+ * For text fields, it also brings what only the browser can do:
+ *   - the system clipboard (copy, cut, paste);
+ *   - composed characters: accents typed with a dead key (^ then e), input methods, emoji;
+ *   - cancelling the browser shortcuts the field uses (Tab, Space, Ctrl+U…).
+ * It knows nothing about controls: the dispatcher says whether a text field has the focus
+ * (acceptsText), hands it the text (text, copy, cut, paste) and says whether a key was used (keyDown).
  */
 
-// Les conteneurs où un Control est démarré.
+// The containers where a Control is started.
 const containers = new Set();
 
 /**
- * Démarre Control dans un élément de la page ; sans rien préciser, sur toute la page.
+ * Starts Control in an element of the page; with no argument, on the whole page.
  *
  *     const app = start({ container: document.getElementById('editor') });
  *     const form = new FactoryForm(app.desktop).create(10, 10, 300, 200);
  *
- * Renvoie { desktop, stop } :
- *   - desktop : le bureau où créer les fenêtres. Un conteneur a le sien ; la page entière a Core ;
- *   - stop()  : retire les écouteurs, arrête le dessin et détruit les fenêtres, sans demander onClosing.
+ * Returns { desktop, stop }:
+ *   - desktop: the desktop to create the windows in. A container has its own; the whole page has Core;
+ *   - stop(): removes the listeners, stops the drawing and destroys the windows, without asking onClosing.
  *
- * La taille, le bord et ce qui dépasse (overflow) du conteneur se règlent dans la page. Un conteneur agrandi
- * ou tourné par CSS (transform), ou placé dans un « shadow DOM », n'est pas géré.
+ * The size, the border and the overflow of the container are set in the page. A container scaled
+ * or rotated with CSS (transform), or placed in a shadow DOM, is not supported.
  */
 export function start({ container = document.body } = {}){
     if(!container) throw new Error('start({ container }): the container is missing');
@@ -44,12 +44,12 @@ export function start({ container = document.body } = {}){
 
     const dispatcher = new Dispatcher(desktop);
     const whole = container === document.body;
-    // Tous les écouteurs sont posés avec ce signal : stop() les retire d'un coup.
+    // Every listener is added with this signal: stop() removes them all at once.
     const listening = new AbortController();
     const { signal } = listening;
     let frameRequest = 0;
 
-    /** Une image : Control la dessine, puis on demande la suivante, même si celle-ci a levé une erreur. */
+    /** One frame: Control draws it, then the next one is requested, even if this one threw an error. */
     function onFrame(){
         try{
             dispatcher.frame();
@@ -59,14 +59,14 @@ export function start({ container = document.body } = {}){
         }
     }
 
-    /** Demande la prochaine image au navigateur. */
+    /** Asks the browser for the next frame. */
     function queueNewFrame(){
         if(!signal.aborted) frameRequest = window.requestAnimationFrame(onFrame);
     }
 
-    // === TRADUCTION ===
+    // === TRANSLATION ===
 
-    /** La position de l'événement depuis le coin du conteneur, défilement compris. Pour la page entière, ce sont les coordonnées de page. */
+    /** The position of the event from the corner of the container, scrolling included. For the whole page, these are page coordinates. */
     function localX(e){
         if(whole) return e.clientX + (document.documentElement.scrollLeft || window.pageXOffset || 0);
         return e.clientX - container.getBoundingClientRect().left - container.clientLeft + container.scrollLeft;
@@ -76,7 +76,7 @@ export function start({ container = document.body } = {}){
         return e.clientY - container.getBoundingClientRect().top - container.clientTop + container.scrollTop;
     }
 
-    /** Cet élément de la page est-il à ce Control ? Il est dans son conteneur, et pas dans celui d'un autre, plus petit. */
+    /** Does this element of the page belong to this Control? It is in its container, and not in the smaller one of another. */
     function owns(element){
         if(!whole && !container.contains(element)) return false;
         for(const other of containers)
@@ -84,7 +84,7 @@ export function start({ container = document.body } = {}){
         return true;
     }
 
-    /** Le bouton du navigateur (0, 1, 2) en nom de Control. */
+    /** The browser button (0, 1, 2) as a Control name. */
     function buttonOf(e){
         if (e.button === 0) return 'left';
         if (e.button === 1) return 'middle';
@@ -92,10 +92,10 @@ export function start({ container = document.body } = {}){
         return 'other';
     }
 
-    // Le bit de chaque bouton du navigateur dans e.buttons.
+    // The bit of each browser button in e.buttons.
     const BUTTON_BITS = { 0: 1, 1: 4, 2: 2 };
 
-    /** Les touches et modificateurs de l'événement, dans le format de Control. */
+    /** The keys and modifiers of the event, in Control's format. */
     function keysOf(e){
         return { key: e.key, keyCode: e.keyCode ? e.keyCode : e.which,
             shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey,
@@ -103,22 +103,22 @@ export function start({ container = document.body } = {}){
             capslock: typeof e.getModifierState === 'function' ? e.getModifierState('CapsLock') : null };
     }
 
-    /** Le curseur choisi par Control ; "" : celui de la page revient ; null : on n'y touche pas. */
+    /** The cursor chosen by Control; "": the one of the page comes back; null: leave it alone. */
     function showCursor(cursor){
         if(cursor !== null) container.style.cursor = cursor;
     }
 
-    // === SAISIE DE TEXTE ===
+    // === TEXT INPUT ===
 
-    // Une zone de saisie invisible. Tant qu'un champ de texte de Control a le focus, c'est elle qui a le focus
-    // du navigateur : le navigateur y envoie alors les caractères composés et les événements du presse-papiers.
+    // An invisible input area. While a text field of Control has the focus, this area has the browser
+    // focus: the browser then sends it the composed characters and the clipboard events.
     let input = null;
-    // Une touche morte (^, ¨…) vient d'être frappée : le caractère suivant arrivera composé, par la zone de saisie.
+    // A dead key (^, ¨…) was just pressed: the next character will come composed, through the input area.
     let dead = false;
 
     function createInput(){
         const element = document.createElement('textarea');
-        // Un support sans vraie zone de saisie : les champs de texte marchent sans elle, par les touches seules.
+        // A host without a real input area: text fields work without it, with the keys alone.
         if(typeof element.addEventListener !== 'function' || typeof element.focus !== 'function') return;
         input = element;
         input.tabIndex = -1;
@@ -133,20 +133,20 @@ export function start({ container = document.body } = {}){
         container.appendChild(input);
     }
 
-    /** La zone de saisie a-t-elle le focus du navigateur ? */
+    /** Does the input area have the browser focus? */
     function inputReady(){
         return input !== null && document.activeElement === input;
     }
 
-    /** Aucun élément de la page (un <input> de l'hôte…) n'a le focus du navigateur : les touches sont pour Control. */
+    /** No element of the page (an <input> of the host page…) has the browser focus: the keys are for Control. */
     function pageIsFree(){
         const active = document.activeElement;
         return active === null || active === document.body || active === container || active === input;
     }
 
     /**
-     * Donne le focus du navigateur à la zone de saisie quand un champ de texte a le focus dans Control,
-     * et le lui retire sinon. Elle ne le prend jamais à un autre élément de la page (un <input> de l'hôte).
+     * Gives the browser focus to the input area when a text field has the focus in Control,
+     * and takes it back otherwise. It never takes it from another element of the page (an <input> of the host page).
      */
     function syncInput(){
         if(input === null) return;
@@ -158,7 +158,7 @@ export function start({ container = document.body } = {}){
         }
     }
 
-    /** Envoie au champ de texte ce que le navigateur a écrit dans la zone de saisie, puis la vide. */
+    /** Sends the text field what the browser wrote in the input area, then empties it. */
     function flushInput(){
         const text = input.value;
         input.value = '';
@@ -167,18 +167,18 @@ export function start({ container = document.body } = {}){
     }
 
     function onInput(e){
-        // Pendant une composition, le texte n'est pas définitif : compositionend l'enverra.
+        // During a composition the text is not final: compositionend will send it.
         if(e.isComposing) return;
         flushInput();
     }
 
-    /** La touche écrit-elle un caractère ? (AltGr est vu comme Ctrl+Alt.) */
+    /** Does the key write a character? (AltGr is seen as Ctrl+Alt.) */
     function producesText(e){
         if(typeof e.key !== 'string' || [...e.key].length !== 1) return false;
         return !(e.ctrlKey || e.metaKey) || (e.ctrlKey && e.altKey);
     }
 
-    /** Copier, couper ou coller : le navigateur enverra l'événement copy, cut ou paste. */
+    /** Copy, cut or paste: the browser will send the copy, cut or paste event. */
     function isClipboardKey(e){
         if(typeof e.key !== 'string' || e.altKey) return false;
         const key = e.key.toLowerCase();
@@ -189,7 +189,7 @@ export function start({ container = document.body } = {}){
     function onCopy(e){
         if(!inputReady() || !e.clipboardData) return;
         const text = dispatcher.copy();
-        // Rien à copier : le navigateur garde la main, et le presse-papiers n'est pas vidé.
+        // Nothing to copy: the browser keeps control, and the clipboard is not emptied.
         if(text === '') return;
         e.clipboardData.setData('text/plain', text);
         e.preventDefault();
@@ -205,23 +205,23 @@ export function start({ container = document.body } = {}){
 
     function onPaste(e){
         if(!inputReady() || !e.clipboardData) return;
-        // Un champ de texte l'a reçu : le navigateur ne doit pas l'écrire en plus dans la zone de saisie.
+        // A text field received it: the browser must not write it in the input area as well.
         if(dispatcher.paste(e.clipboardData.getData('text/plain'))) e.preventDefault();
     }
 
-    // === ÉVÉNEMENTS ===
+    // === EVENTS ===
 
-    // La dernière position de la souris dans la fenêtre du navigateur, sans le
-    // défilement ; null avant le premier mouvement.
+    // The last mouse position in the browser window, without the
+    // scrolling; null before the first move.
     let lastClient = null;
 
-    // L'appui long d'un doigt ou d'un stylet vaut le bouton droit : sa durée, en millisecondes, et de combien
-    // de pixels le doigt peut trembler pendant ce temps.
+    // A long press with a finger or a pen acts as the right button: its duration, in milliseconds, and how many
+    // pixels the finger may tremble meanwhile.
     const LONG_PRESS_DELAY = 500;
     const LONG_PRESS_TOLERANCE = 10;
 
-    // Le pointeur (souris, doigt ou stylet) qui a un bouton enfoncé ou touche l'écran ; null : aucun.
-    // { id, type : 'mouse', 'touch' ou 'pen', x, y : où il a appuyé, timer : l'appui long attendu, long : il a eu lieu }
+    // The pointer (mouse, finger or pen) that holds a button down or touches the screen; null: none.
+    // { id, type: 'mouse', 'touch' or 'pen', x, y: where it pressed, timer: the long press being waited for, long: it happened }
     let pressed = null;
 
     function press(e){
@@ -231,8 +231,8 @@ export function start({ container = document.body } = {}){
     }
 
     /**
-     * L'appui est terminé. Un doigt levé ne survole plus rien ; une souris ou un stylet, si.
-     * Il l'est peut-être déjà : un contrôle qui ouvre une boîte de dialogue fait perdre le focus pendant l'appel.
+     * The press is over. A lifted finger no longer hovers over anything; a mouse or a pen does.
+     * It may already be over: a control that opens a dialog box loses the focus during the call.
      */
     function release(){
         if(pressed === null) return;
@@ -250,14 +250,14 @@ export function start({ container = document.body } = {}){
         pressed.timer = null;
     }
 
-    /** Le doigt n'a pas bougé depuis l'appui : il tient maintenant le bouton droit, jusqu'à ce qu'il se lève. */
+    /** The finger has not moved since the press: it now holds the right button, until it is lifted. */
     function onLongPress(){
         pressed.timer = null;
         const current = pressed;
         current.long = dispatcher.longPress();
     }
 
-    /** Control suit un seul pointeur à la fois : le deuxième doigt, ou la souris pendant un toucher, est ignoré. */
+    /** Control follows one pointer at a time: the second finger, or the mouse during a touch, is ignored. */
     function ignored(e){
         return e.isPrimary === false || (pressed !== null && e.pointerId !== pressed.id);
     }
@@ -267,16 +267,16 @@ export function start({ container = document.body } = {}){
     }
 
     function onPointerMove(e){
-        // Un doigt dont l'appui a été abandonné (perte du focus) glisse encore : il ne survole rien.
+        // A finger whose press was abandoned (focus lost) is still sliding: it hovers over nothing.
         if(ignored(e) || (pressed === null && e.pointerType === 'touch')) return;
         if(pressed === null && !owns(e.target)){
-            // La souris passe ailleurs dans la page. Un geste commencé ici, lui, est suivi partout.
+            // The mouse goes elsewhere in the page. A gesture started here, however, is followed everywhere.
             if(lastClient !== null){ lastClient = null; dispatcher.pointerLeave(); }
             return;
         }
         remember(e);
-        // Un bouton enfoncé ou relâché pendant qu'un autre est tenu n'arrive pas par pointerdown ni pointerup,
-        // mais par un pointermove dont button n'est pas -1.
+        // A button pressed or released while another is held does not come as pointerdown or pointerup,
+        // but as a pointermove whose button is not -1.
         if(e.button in BUTTON_BITS && (pressed !== null || e.buttons & BUTTON_BITS[e.button])){
             if(e.buttons & BUTTON_BITS[e.button]){
                 if(pressed === null) press(e);
@@ -288,20 +288,20 @@ export function start({ container = document.body } = {}){
         let buttons = typeof e.buttons === 'number' ? e.buttons : null;
         if(pressed !== null){
             if(pressed.timer !== null && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > LONG_PRESS_TOLERANCE) stopLongPress();
-            // Le navigateur dit toujours « bouton gauche » ; pour Control, c'est le droit.
+            // The browser still says "left button"; for Control, it is the right one.
             if(pressed.long) buttons = BUTTON_BITS[2];
         }
         showCursor(dispatcher.pointerMove(localX(e), localY(e), buttons));
-        // Le relâchement a été perdu ; le répartiteur vient de le rattraper.
+        // The release was lost; the dispatcher has just made up for it.
         if(pressed !== null && buttons === 0) release();
     }
 
     function onPointerDown(e){
-        // Un autre pointeur principal du même type : le précédent est parti sans que son relâchement arrive.
+        // Another primary pointer of the same type: the previous one left without its release ever coming.
         if(pressed !== null && e.isPrimary === true && e.pointerType === pressed.type && e.pointerId !== pressed.id) cancel();
         if(ignored(e)) return;
         if(!owns(e.target)){
-            // Un appui ailleurs dans la page : les touches ne vont plus à ce Control.
+            // A press elsewhere in the page: the keys no longer go to this Control.
             desktop.focus = null;
             syncInput();
             return;
@@ -313,13 +313,13 @@ export function start({ container = document.body } = {}){
     }
 
     function onPointerUp(e){
-        // Le relâchement d'un appui que Control n'a pas reçu, ou qu'il a déjà abandonné.
+        // The release of a press that Control did not receive, or has already abandoned.
         if(pressed === null || ignored(e)) return;
         remember(e);
-        // Même si un contrôle lève une erreur, l'appui est terminé : sinon tous les autres pointeurs seraient ignorés.
+        // Even if a control throws an error, the press is over: otherwise every other pointer would be ignored.
         try{
             dispatcher.pointerUp(pressed.long ? 'right' : buttonOf(e), localX(e), localY(e));
-            // Le clavier virtuel ne s'ouvre que si la zone de saisie prend le focus pendant un geste : ici, pas à l'image suivante.
+            // The virtual keyboard only opens if the input area takes the focus during a gesture: here, not at the next frame.
             syncInput();
         } finally {
             release();
@@ -331,25 +331,25 @@ export function start({ container = document.body } = {}){
         finally{ release(); }
     }
 
-    /** Le système a repris le geste (appel, changement d'application…) : il n'y aura pas de relâchement. */
+    /** The system took over the gesture (call, application switch…): there will be no release. */
     function onPointerCancel(e){
         if(pressed === null || ignored(e)) return;
         cancel();
     }
 
     /**
-     * mousedown arrive après pointerdown (et, au doigt, après pointerup). Il ne sert qu'à annuler ce que le
-     * navigateur ferait d'un appui sur un canvas de Control : le défilement automatique du bouton du milieu, et
-     * le retrait du focus à la zone de saisie, qui fermerait le clavier virtuel.
+     * mousedown comes after pointerdown (and, with a finger, after pointerup). It is only used to cancel what the
+     * browser would do with a press on a Control canvas: the automatic scrolling of the middle button, and
+     * taking the focus away from the input area, which would close the virtual keyboard.
      */
     function onMouseDown(e){
         const onControl = e.target && e.target.className === 'control-canvas';
         if(e.button === 1 || (onControl && inputReady())) e.preventDefault();
     }
 
-    // La page défile sous une souris immobile : sa position dans la page change
-    // sans pointermove. On la renvoie comme un mouvement, sans rien dire des
-    // boutons (null), pour que le survol, le curseur et un glisser en cours suivent.
+    // The page scrolls under a still mouse: its position in the page changes
+    // without a pointermove. It is sent again as a move, saying nothing about the
+    // buttons (null), so that the hover, the cursor and a drag in progress follow.
     function onScroll(){
         if(lastClient === null) return;
         showCursor(dispatcher.pointerMove(localX(lastClient), localY(lastClient), null));
@@ -361,25 +361,25 @@ export function start({ container = document.body } = {}){
     }
 
     function onKeyDown(e){
-        // Un champ de texte a le focus, et la zone de saisie aussi : le navigateur peut écrire pour nous.
+        // A text field has the focus, and so does the input area: the browser can write for us.
         const ready = inputReady() && dispatcher.acceptsText();
         if(ready){
-            // Une composition est en cours (méthode de saisie) : ses touches ne sont pas pour le champ.
+            // A composition is in progress (input method): its keys are not for the field.
             if(e.isComposing || e.key === 'Process' || e.keyCode === 229) return;
             if(e.key === 'Dead'){ dead = true; return; }
-            // Le navigateur enverra copy, cut ou paste : c'est là que le champ est servi.
+            // The browser will send copy, cut or paste: that is when the field is served.
             if(isClipboardKey(e)) return;
             if(dead && !['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'].includes(e.key)){
                 dead = false;
-                // Après une touche morte, le caractère composé (ê) arrive par la zone de saisie, pas par cette touche (e).
+                // After a dead key, the composed character (ê) comes through the input area, not through this key (e).
                 if(producesText(e)) return;
             }
         }
-        // Un contrôle sans texte (un bouton) : ses touches sont annulées, sauf si un élément de la page a le focus du navigateur.
+        // A control without text (a button): its keys are cancelled, unless an element of the page has the browser focus.
         const free = !dispatcher.acceptsText() && pageIsFree();
-        // Un champ de la page a le focus : Espace ou Entrée y écrivent, sans actionner en plus le bouton de Control.
+        // A field of the page has the focus: Space or Enter write in it, without also triggering the Control button.
         if(!free && !dispatcher.acceptsText() && dispatcher.acceptsKey(keysOf(e))) return;
-        // Le contrôle s'est servi de la touche : le navigateur ne doit pas s'en servir aussi.
+        // The control used the key: the browser must not use it as well.
         if(dispatcher.keyDown(keysOf(e)) && (ready || free)) e.preventDefault();
     }
 
@@ -389,7 +389,7 @@ export function start({ container = document.body } = {}){
 
     function onWheel(e){
         if(!owns(e.target)) return;
-        // Le contrôle s'est servi de la molette : la page ne doit pas défiler en plus.
+        // The control used the wheel: the page must not scroll as well.
         if(dispatcher.wheel(e.deltaX, e.deltaY)) e.preventDefault();
     }
 
@@ -408,8 +408,8 @@ export function start({ container = document.body } = {}){
     function onDragLeave(e){
         if(!owns(e.target)) return;
         e.preventDefault();
-        // dragleave arrive aussi en passant d'un élément de la page à un autre : relatedTarget est alors cet élément.
-        // Seule la sortie du conteneur compte.
+        // dragleave also comes when passing from one element of the page to another: relatedTarget is then that element.
+        // Only leaving the container counts.
         if(e.relatedTarget && owns(e.relatedTarget)) return;
         showCursor(dispatcher.dropLeave());
     }
@@ -429,9 +429,9 @@ export function start({ container = document.body } = {}){
         showCursor(dispatcher.drop(localX(e), localY(e), data));
     }
 
-    // === DÉMARRER ET ARRÊTER ===
+    // === START AND STOP ===
 
-    // Les fenêtres sont placées depuis le coin du conteneur : il doit être leur repère.
+    // The windows are placed from the corner of the container: it must be their reference.
     const placed = !whole && getComputedStyle(container).position === 'static';
     if(placed) container.style.position = 'relative';
     desktop.container = whole ? null : container;
@@ -447,14 +447,14 @@ export function start({ container = document.body } = {}){
     window.document.addEventListener("paste", onPaste, { signal });
     window.addEventListener("keydown", onKeyDown, { signal });
     window.addEventListener("keyup", onKeyUp, { signal });
-    // passive: false, sinon le navigateur ignore preventDefault sur la molette.
+    // passive: false, otherwise the browser ignores preventDefault on the wheel.
     window.addEventListener("wheel", onWheel, { passive: false, signal });
     window.addEventListener("dragenter", onDragEnter, { signal });
     window.addEventListener("dragover", onDragOver, { signal });
     window.addEventListener("dragleave", onDragLeave, { signal });
     window.addEventListener("drop", onDrop, { signal });
     window.addEventListener("blur", onBlur, { signal });
-    // capture : le défilement d'un élément qui contient le conteneur ne remonte pas jusqu'à window.
+    // capture: the scrolling of an element that contains the container does not bubble up to window.
     window.addEventListener("scroll", onScroll, { signal, capture: !whole });
     queueNewFrame();
 

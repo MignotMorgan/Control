@@ -5,64 +5,64 @@ import { Resize, Scale } from '../transformation.js';
 import { Factory } from '../factory.js';
 
 /**
- * ControlText : un champ de texte éditable, sur une ou plusieurs lignes.
+ * ControlText: an editable text field, on one or several lines.
  *
- * RÉGLAGES (champs publics) :
- *   - multiline (true)      : plusieurs lignes ; à false, Entrée ne fait rien et un texte collé perd ses retours à la ligne.
- *   - wrap (true)           : en multiligne, les lignes trop longues passent à la ligne ; à false, le texte défile à l'horizontale.
- *   - readonly (false)      : l'utilisateur ne peut pas modifier le texte ; il peut le sélectionner et le copier.
- *   - maxLength (-1)        : longueur maximale du texte ; -1 : pas de limite. Ce qui dépasse est coupé.
- *   - placeholder ("")      : texte gris affiché quand le champ est vide.
- *   - tabText ("    ")      : ce que la touche Tab insère.
- *   - acceptsTab (true)     : Tab insère tabText ; à false, Tab passe au contrôle suivant (un formulaire).
- *   - lineSpacing (1.1)     : hauteur d'une ligne, en multiple de la taille de la police (1.2 est plus aéré).
- *   - selectionColor, selectionAlpha, placeholderColor, scrollbarColor : couleurs propres au champ.
- *   La police, les marges et le curseur viennent du thème (Theme.text).
+ * SETTINGS (public fields):
+ *   - multiline (true)      : several lines; when false, Enter does nothing and pasted text loses its line breaks.
+ *   - wrap (true)           : with several lines, lines that are too long are wrapped; when false, the text scrolls sideways.
+ *   - readonly (false)      : the user cannot change the text; they can select and copy it.
+ *   - maxLength (-1)        : maximum length of the text; -1: no limit. What goes past it is cut.
+ *   - placeholder ("")      : grey text shown when the field is empty.
+ *   - tabText ("    ")      : what the Tab key inserts.
+ *   - acceptsTab (true)     : Tab inserts tabText; when false, Tab goes to the next control (a form to fill in).
+ *   - lineSpacing (1.1)     : height of a line, as a multiple of the font size (1.2 is airier).
+ *   - selectionColor, selectionAlpha, placeholderColor, scrollbarColor: colours of this field.
+ *   The font, the margins and the cursor come from the theme (Theme.text).
  *
- * POSITIONS : un nombre de 0 à text.length, entre deux caractères.
- *   - cursor.position      : le curseur ;
- *   - selection.anchor     : l'autre bout de la sélection ; égal au curseur quand rien n'est sélectionné ;
- *   - selection.start, end : les deux bouts dans l'ordre.
+ * POSITIONS: a number from 0 to text.length, between two characters.
+ *   - cursor.position      : the cursor;
+ *   - selection.anchor     : the other end of the selection; equal to the cursor when nothing is selected;
+ *   - selection.start, end : both ends in order.
  *
- * LE TEXTE :
- *   - text (get/set) : lire ou remplacer tout le texte. Le remplacer ainsi vide l'historique d'annulation.
+ * THE TEXT:
+ *   - text (get/set): read or replace the whole text. Replacing it this way empties the undo history.
  *   - setText(text), clear()
  *   - insertText(text, position), deleteText(start, end), replaceText(start, end, text)
- *     Ces méthodes sont pour le programme : elles ignorent readonly, et peuvent être annulées par undo().
+ *     These methods are for the program: they ignore readonly, and can be undone with undo().
  *
- * LES GESTES DE L'UTILISATEUR (ils respectent readonly) :
+ * WHAT THE USER DOES (these respect readonly):
  *   - insertAtCursor(text), deleteAtCursor(forward, word)
- *   - copy(), cut(), paste(text) : par le presse-papiers ControlText.clipboard
+ *   - copy(), cut(), paste(text): through the clipboard ControlText.clipboard
  *   - undo(), redo(), canUndo(), canRedo()
  *   - select(anchor, focus), selectAll(), getSelectedText()
  *   - moveColumn(n, extend, word), moveLine(n, extend), moveHome(extend, whole), moveEnd(extend, whole)
  *   - scrollBy(rows)
- *   - onChange() : à remplacer ; appelée après chaque modification faite par ces méthodes (pas par text = ...).
+ *   - onChange(): to override; called after each change made by these methods (not by text = ...).
  *
- * POUR LE RÉPARTITEUR (dispatcher.js), qui les lit s'ils existent :
- *   - mouseCursor()    : le curseur de souris à afficher, 'text' au-dessus du texte, même en lecture seule.
- *   - acceptsKey(keys) : true si le champ se sert de la touche ; le support ne doit alors pas s'en servir aussi.
+ * FOR THE DISPATCHER (dispatcher.js), which reads them if they exist:
+ *   - mouseCursor()    : the mouse cursor to show, 'text' over the text, even when read-only.
+ *   - acceptsKey(keys) : true if the field uses the key; the host must then not use it as well.
  *
- * CLAVIER : flèches, Début, Fin, Page préc./suiv. ; avec Maj pour sélectionner, avec Ctrl pour aller de mot en mot
- * ou au bout du texte ; Retour arrière et Suppr (avec Ctrl : un mot) ; Entrée, Tab, Échap ;
- * Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z.
- * SOURIS : clic, Maj+clic, glisser pour sélectionner, double clic (mot), triple clic (paragraphe), molette,
- * barre de défilement.
+ * KEYBOARD: arrows, Home, End, Page Up/Down; with Shift to select, with Ctrl to go from word to word
+ * or to the end of the text; Backspace and Delete (with Ctrl: a word); Enter, Tab, Escape;
+ * Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z.
+ * MOUSE: click, Shift+click, drag to select, double click (word), triple click (paragraph), wheel,
+ * scroll bar.
  *
- * LE PRESSE-PAPIERS est interne à Control (ClipboardText) : ce fichier ne parle pas au navigateur. Un adaptateur
- * peut le remplacer (ControlText.clipboard = ...) par un objet qui a les mêmes méthodes read() et write(text).
+ * THE CLIPBOARD is internal to Control (ClipboardText): this file does not talk to the browser. An adapter
+ * can replace it (ControlText.clipboard = ...) with an object that has the same methods read() and write(text).
  */
 
-const UNDO_LIMIT = 200;          // nombre d'états gardés pour annuler
-const MERGE_DELAY = 1000;        // ms : des frappes plus rapprochées s'annulent ensemble
-const MULTI_CLICK_DELAY = 400;   // ms entre deux clics d'un double ou triple clic
+const UNDO_LIMIT = 200;          // number of states kept for undo
+const MERGE_DELAY = 1000;        // ms: keystrokes closer than this are undone together
+const MULTI_CLICK_DELAY = 400;   // ms between two clicks of a double or triple click
 const MULTI_CLICK_DISTANCE = 4;  // px
-const BLINK = 530;               // ms : demi-période du clignotement du curseur
-const WHEEL_ROW = 100 / 3;       // un cran de molette (100) fait défiler 3 lignes
-const AUTOSCROLL_DELAY = 50;     // ms entre deux lignes quand on glisse hors du champ
+const BLINK = 530;               // ms: half of the cursor's blinking period
+const WHEEL_ROW = 100 / 3;       // one wheel notch (100) scrolls 3 lines
+const AUTOSCROLL_DELAY = 50;     // ms between two lines when dragging outside the field
 const SCROLLBAR_WIDTH = 4;
-const SCROLLBAR_ZONE = 10;       // px, depuis le bord droit du fond : la zone où l'on saisit la barre
-const SCROLLBAR_MIN = 16;        // hauteur minimale de la poignée
+const SCROLLBAR_ZONE = 10;       // px, from the right edge of the background: the area where the bar is grabbed
+const SCROLLBAR_MIN = 16;        // minimum height of the thumb
 
 export class CursorText {
     #position = 0;
@@ -93,7 +93,7 @@ export class CursorText {
     get lineWidth(){ return this.control.Theme.text.cursor.lineWidth; }
 }
 
-/** La sélection : de anchor au curseur. Vide quand les deux sont égaux. */
+/** The selection: from anchor to the cursor. Empty when both are equal. */
 export class SelectionText {
     #anchor = 0;
     #control;
@@ -108,7 +108,7 @@ export class SelectionText {
     get empty(){ return this.#anchor === this.control.cursor.position; }
 }
 
-/** Le presse-papiers interne à Control, partagé par tous les champs de texte. */
+/** The clipboard internal to Control, shared by all text fields. */
 export class ClipboardText {
     #text = "";
     read(){ return this.#text; }
@@ -121,23 +121,23 @@ export class ControlText extends Control {
     static set clipboard(value){ ControlText.#clipboard = value; }
 
     #text = "";
-    #known = "";            // le texte tel que l'éditeur l'a laissé ; s'il diffère de #text, le programme l'a remplacé
-    #rows = [{ start: 0, end: 0 }];   // les lignes affichées : [start, end[ dans #text, sans le retour à la ligne
-    #lines = [""];          // le texte de chaque ligne affichée
+    #known = "";            // the text as the editor left it; if it differs from #text, the program replaced it
+    #rows = [{ start: 0, end: 0 }];   // the displayed lines: [start, end[ in #text, without the line break
+    #lines = [""];          // the text of each displayed line
     #cursor = null;
     #selection = null;
     #modified = false;
-    #scroll = 0;            // première ligne affichée
-    #scrollX = 0;           // défilement horizontal en pixels, quand les lignes ne sont pas repliées
-    #layoutKey = null;      // ce dont la mise en lignes dépend, en dehors du texte
-    #layoutText = null;     // le texte de la dernière mise en lignes
-    #contentWidth = 0;      // largeur de la plus longue ligne, quand les lignes ne sont pas repliées
-    #rowEnd = false;        // le curseur est en fin de ligne repliée, et non au début de la suivante
-    #reveal = false;        // amener le curseur dans la partie visible à la prochaine mise en lignes
+    #scroll = 0;            // first displayed line
+    #scrollX = 0;           // horizontal scrolling in pixels, when the lines are not wrapped
+    #layoutKey = null;      // what the line layout depends on, besides the text
+    #layoutText = null;     // the text of the last line layout
+    #contentWidth = 0;      // width of the longest line, when the lines are not wrapped
+    #rowEnd = false;        // the cursor is at the end of a wrapped line, and not at the start of the next one
+    #reveal = false;        // bring the cursor into view at the next line layout
     #undo = [];
     #redo = [];
-    #lastEdit = null;       // { kind, time, caret } de la dernière modification, pour regrouper les frappes
-    #drag = null;           // un glisser en cours : { mode: 'char' | 'word' | 'line' | 'scrollbar', ... }
+    #lastEdit = null;       // { kind, time, caret } of the last change, to group keystrokes
+    #drag = null;           // a drag in progress: { mode: 'char' | 'word' | 'line' | 'scrollbar', ... }
     #click = { time: 0, x: 0, y: 0, count: 0 };
     #blink = 0;
     #autoScroll = 0;
@@ -169,7 +169,7 @@ export class ControlText extends Control {
     set cursor(value){ this.#cursor = value; }
     get selection(){ return this.#selection; }
     set selection(value){ this.#selection = value; }
-    /** Demande de refaire la mise en lignes au prochain dessin, même si rien n'a changé. */
+    /** Asks for a new line layout at the next drawing, even if nothing changed. */
     invalidate(){ this.#modified = true; }
 
     get font(){ return this.Theme.text.font; }
@@ -183,10 +183,10 @@ export class ControlText extends Control {
         super.tick();
         this.mouseDrag();
     }
-    /** À remplacer : appelée après chaque modification du texte par l'éditeur. */
+    /** To override: called after each change of the text made by the editor. */
     onChange(){}
 
-    // === MESURES ===
+    // === MEASURES ===
 
     rectangleText(){
         const size = this.Size;
@@ -199,21 +199,21 @@ export class ControlText extends Control {
         };
     }
     lineHeight(){ return Math.max(1, Math.round(this.font.size * this.lineSpacing)); }
-    /** Nombre de lignes entières visibles. */
+    /** Number of whole lines visible. */
     maxLine(){ return Math.max(1, Math.floor(this.rectangleText().height / this.lineHeight())); }
     maxScroll(){ return Math.max(0, this.#rows.length - this.maxLine()); }
-    /** Largeur d'un texte dans la police du champ ; 0 tant que le champ n'a pas de surface. */
+    /** Width of a text in the font of the field; 0 while the field has no surface. */
     textWidth(text){
         const paint = this.Paint;
         if(paint === null || text.length === 0) return 0;
         const metrics = paint.measureText(text, this.font);
         return metrics ? metrics.width : 0;
     }
-    /** Le curseur est-il dans sa phase visible du clignotement ? */
+    /** Is the cursor in the visible phase of its blinking? */
     caretVisible(){ return (Date.now() - this.#blink) % (2 * BLINK) < BLINK; }
     /**
-     * La barre de défilement, en coordonnées du contrôle, ou null si tout le texte est visible :
-     * { x, y, width, height } pour la piste, thumbY et thumbHeight pour la poignée.
+     * The scroll bar, in control coordinates, or null if the whole text is visible:
+     * { x, y, width, height } for the track, thumbY and thumbHeight for the thumb.
      */
     scrollbarRectangle(){
         const rows = this.#rows.length;
@@ -231,11 +231,11 @@ export class ControlText extends Control {
         };
     }
 
-    // === MISE EN LIGNES ===
+    // === LINE LAYOUT ===
 
     /**
-     * Met à jour les lignes affichées, le défilement et la position du curseur.
-     * Les lignes ne sont recalculées que si le texte, la largeur, la police ou un réglage a changé.
+     * Updates the displayed lines, the scrolling and the cursor position.
+     * The lines are only computed again if the text, the width, the font or a setting changed.
      */
     layout(){
         this.#sync();
@@ -257,7 +257,7 @@ export class ControlText extends Control {
             this.#locate();
         }
     }
-    /** Le programme a remplacé le texte (text = ...) : l'historique ne vaut plus, le curseur reste dans le texte. */
+    /** The program replaced the text (text = ...): the history no longer holds, the cursor stays in the text. */
     #sync(){
         if(this.#text === this.#known) return;
         this.#known = this.#text;
@@ -294,8 +294,8 @@ export class ControlText extends Control {
                 this.#contentWidth = Math.max(this.#contentWidth, this.textWidth(line));
     }
     /**
-     * Replie un paragraphe [start, end[ en lignes. Chaque caractère reste dans une ligne : on coupe après
-     * les espaces (qui restent en fin de ligne), et au milieu d'un mot seulement s'il est plus large que le champ.
+     * Wraps a paragraph [start, end[ into lines. Every character stays in a line: it is cut after
+     * the spaces (which stay at the end of the line), and within a word only if it is wider than the field.
      */
     #wrapParagraph(start, end, maxWidth, rows){
         const text = this.#text;
@@ -315,7 +315,7 @@ export class ControlText extends Control {
             rowStart += cut;
         }
     }
-    /** Le plus grand nombre de caractères du début de text qui tient dans maxWidth ; au moins un. */
+    /** The largest number of characters from the start of text that fits in maxWidth; at least one. */
     #fit(text, maxWidth){
         let low = 1;
         let high = text.length;
@@ -324,7 +324,7 @@ export class ControlText extends Control {
             if(this.textWidth(text.slice(0, middle)) <= maxWidth) low = middle;
             else high = middle - 1;
         }
-        // Ne pas couper un caractère codé sur deux unités (émoji).
+        // Do not cut a character encoded on two units (emoji).
         if(low < text.length && this.#isHigh(text.charCodeAt(low - 1))) low = low > 1 ? low - 1 : low + 1;
         return low;
     }
@@ -337,7 +337,7 @@ export class ControlText extends Control {
         if(!(this.#scrollX >= 0)) this.#scrollX = 0;
         this.#scrollX = Math.min(this.#scrollX, maxX);
     }
-    /** La ligne affichée qui contient une position. */
+    /** The displayed line that contains a position. */
     #rowOf(position){
         const rows = this.#rows;
         let low = 0;
@@ -347,11 +347,11 @@ export class ControlText extends Control {
             if(rows[middle].start <= position) low = middle;
             else high = middle - 1;
         }
-        // Entre deux lignes repliées, la même position est la fin de l'une et le début de l'autre.
+        // Between two wrapped lines, the same position is the end of one and the start of the other.
         if(this.#rowEnd && low > 0 && rows[low].start === position && rows[low - 1].end === position) low--;
         return low;
     }
-    /** Calcule la ligne, la colonne et la position à l'écran du curseur. */
+    /** Computes the line, the column and the screen position of the cursor. */
     #locate(){
         const cursor = this.#cursor;
         const line = this.#rowOf(cursor.position);
@@ -374,7 +374,7 @@ export class ControlText extends Control {
         }
         this.#clampScroll();
     }
-    /** La position la plus proche de x (en pixels depuis le début de la ligne) dans une ligne affichée. */
+    /** The position closest to x (in pixels from the start of the line) in a displayed line. */
     #positionInRow(line, x){
         const rows = this.#rows;
         const row = rows[line];
@@ -398,9 +398,9 @@ export class ControlText extends Control {
         return { position, rowEnd };
     }
     /**
-     * La position sous un point donné par rapport au coin du rectangle de texte.
-     * partial : la ligne du bas, visible en partie, peut être visée (un clic) ; sinon on s'arrête
-     * à la dernière ligne entière (un glisser, qui ferait sinon défiler le champ tout seul).
+     * The position under a point given from the corner of the text rectangle.
+     * partial: the bottom line, partly visible, can be reached (a click); otherwise stop
+     * at the last whole line (a drag, which would otherwise scroll the field on its own).
      */
     #hit(x, y, partial = true){
         let line = Math.floor(y / this.lineHeight());
@@ -408,17 +408,17 @@ export class ControlText extends Control {
         line = Math.min(line, this.#rows.length - 1);
         return this.#positionInRow(line, x + this.#scrollX);
     }
-    /** La position dans le texte sous un point donné par rapport au coin du rectangle de texte. */
+    /** The position in the text under a point given from the corner of the text rectangle. */
     positionInside(insideX, insideY){
         this.layout();
         return this.#hit(insideX, insideY).position;
     }
 
-    // === CARACTÈRES ET MOTS ===
+    // === CHARACTERS AND WORDS ===
 
     #isHigh(code){ return code >= 0xD800 && code <= 0xDBFF; }
     #isLow(code){ return code >= 0xDC00 && code <= 0xDFFF; }
-    /** La position précédente, sans s'arrêter au milieu d'un caractère codé sur deux unités. */
+    /** The previous position, without stopping in the middle of a character encoded on two units. */
     #prev(position){
         const text = this.#text;
         if(position <= 0) return 0;
@@ -433,14 +433,14 @@ export class ControlText extends Control {
         if(position < text.length && this.#isHigh(text.charCodeAt(position - 1)) && this.#isLow(text.charCodeAt(position))) position++;
         return position;
     }
-    /** 0 : espace ; 1 : lettre, chiffre ou _ ; 2 : ponctuation ; 3 : retour à la ligne. */
+    /** 0: space; 1: letter, digit or _; 2: punctuation; 3: line break. */
     #kind(character){
         if(character === '\n') return 3;
         if(/\s/.test(character)) return 0;
         if(/[\p{L}\p{N}_]/u.test(character)) return 1;
         return 2;
     }
-    /** Le début du mot à gauche (Ctrl+Gauche). */
+    /** The start of the word on the left (Ctrl+Left). */
     #wordLeft(position){
         const text = this.#text;
         const from = position;
@@ -451,7 +451,7 @@ export class ControlText extends Control {
         while(position > 0 && this.#kind(text[position - 1]) === kind) position--;
         return position;
     }
-    /** Le début du mot suivant (Ctrl+Droite). */
+    /** The start of the next word (Ctrl+Right). */
     #wordRight(position){
         const text = this.#text;
         const length = text.length;
@@ -462,7 +462,7 @@ export class ControlText extends Control {
         while(position < length && this.#kind(text[position]) === 0) position++;
         return position;
     }
-    /** Le mot (ou la suite d'espaces, ou de ponctuation) qui touche une position : [début, fin]. */
+    /** The word (or the run of spaces, or of punctuation) touching a position: [start, end]. */
     #wordAt(position){
         const text = this.#text;
         let index = -1;
@@ -476,7 +476,7 @@ export class ControlText extends Control {
         while(end < text.length && this.#kind(text[end]) === kind) end++;
         return [start, end];
     }
-    /** Le paragraphe qui contient une position, sans son retour à la ligne : [début, fin]. */
+    /** The paragraph that contains a position, without its line break: [start, end]. */
     #paragraphAt(position){
         const text = this.#text;
         const start = position > 0 ? text.lastIndexOf('\n', position - 1) + 1 : 0;
@@ -489,11 +489,11 @@ export class ControlText extends Control {
         return Math.max(0, Math.min(Math.trunc(position), this.#text.length));
     }
 
-    // === CURSEUR ET SÉLECTION ===
+    // === CURSOR AND SELECTION ===
 
     /**
-     * Place le curseur. extend : garder l'autre bout de la sélection ; rowEnd : en fin de ligne repliée ;
-     * keepX : garder la colonne visée par les déplacements verticaux ; reveal : faire défiler jusqu'au curseur.
+     * Places the cursor. extend: keep the other end of the selection; rowEnd: at the end of a wrapped line;
+     * keepX: keep the column aimed at by vertical moves; reveal: scroll to the cursor.
      */
     #moveTo(position, extend, rowEnd = false, keepX = false, reveal = true){
         this.#cursor.position = position;
@@ -505,13 +505,13 @@ export class ControlText extends Control {
         this.layout();
         if(!keepX) this.#cursor.lastX = this.#cursor.x + this.#scrollX;
     }
-    /** Sélectionne de anchor à focus ; le curseur est en focus. */
+    /** Selects from anchor to focus; the cursor is at focus. */
     select(anchor, focus = anchor){
         this.#sync();
         this.#selection.anchor = this.#clamp(anchor);
         this.#moveTo(this.#clamp(focus), true);
     }
-    /** Sélectionne tout, sans faire défiler. */
+    /** Selects everything, without scrolling. */
     selectAll(){
         this.#sync();
         this.#selection.anchor = 0;
@@ -521,11 +521,11 @@ export class ControlText extends Control {
         this.#sync();
         return this.#text.slice(this.#selection.start, this.#selection.end);
     }
-    /** Déplace le curseur de n caractères (ou de n mots) ; extend : en étendant la sélection. */
+    /** Moves the cursor by n characters (or n words); extend: extending the selection. */
     moveColumn(n, extend = false, word = false){
         this.#sync();
         const selection = this.#selection;
-        // Sans Maj, une flèche ramène d'abord le curseur au bout de la sélection.
+        // Without Shift, an arrow first brings the cursor to the end of the selection.
         if(!extend && !word && !selection.empty){
             this.#moveTo(n < 0 ? selection.start : selection.end, false);
             return;
@@ -537,7 +537,7 @@ export class ControlText extends Control {
         }
         this.#moveTo(position, extend);
     }
-    /** Déplace le curseur de n lignes affichées, en gardant sa colonne à l'écran. */
+    /** Moves the cursor by n displayed lines, keeping its column on the screen. */
     moveLine(n, extend = false){
         this.layout();
         const target = this.#cursor.line + n;
@@ -546,12 +546,12 @@ export class ControlText extends Control {
         const hit = this.#positionInRow(target, this.#cursor.lastX);
         this.#moveTo(hit.position, extend, hit.rowEnd, true);
     }
-    /** Au début de la ligne affichée ; whole : au début du texte. */
+    /** To the start of the displayed line; whole: to the start of the text. */
     moveHome(extend = false, whole = false){
         this.layout();
         this.#moveTo(whole ? 0 : this.#rows[this.#cursor.line].start, extend);
     }
-    /** À la fin de la ligne affichée ; whole : à la fin du texte. */
+    /** To the end of the displayed line; whole: to the end of the text. */
     moveEnd(extend = false, whole = false){
         this.layout();
         if(whole){ this.#moveTo(this.#text.length, extend); return; }
@@ -561,7 +561,7 @@ export class ControlText extends Control {
         const folded = end > rows[line].start && line + 1 < rows.length && rows[line + 1].start === end;
         this.#moveTo(end, extend, folded);
     }
-    /** Fait défiler de n lignes. Renvoie true si le défilement a changé. */
+    /** Scrolls by n lines. Returns true if the scrolling changed. */
     scrollBy(rows){
         this.layout();
         const before = this.#scroll;
@@ -571,11 +571,11 @@ export class ControlText extends Control {
         return this.#scroll !== before;
     }
 
-    // === MODIFICATIONS ===
+    // === CHANGES ===
 
     /**
-     * La seule porte d'entrée des modifications : remplace [start, end[ par insert.
-     * kind nomme le geste, pour regrouper les frappes dans l'historique. Renvoie true si le texte a changé.
+     * The only way in for changes: replaces [start, end[ with insert.
+     * kind names the gesture, to group keystrokes in the history. Returns true if the text changed.
      */
     #edit(start, end, insert, kind){
         this.#sync();
@@ -607,7 +607,7 @@ export class ControlText extends Control {
         return true;
     }
     #snapshot(){ return { text: this.#text, anchor: this.#selection.anchor, focus: this.#cursor.position }; }
-    /** Garde l'état d'avant une modification, sauf si elle prolonge la frappe précédente. */
+    /** Keeps the state before a change, unless it continues the previous typing. */
     #record(kind){
         const last = this.#lastEdit;
         const merge = last !== null && last.kind === kind
@@ -629,14 +629,14 @@ export class ControlText extends Control {
     }
     canUndo(){ this.#sync(); return this.#undo.length > 0; }
     canRedo(){ this.#sync(); return this.#redo.length > 0; }
-    /** Annule la dernière modification. Renvoie true si quelque chose a été annulé. */
+    /** Undoes the last change. Returns true if something was undone. */
     undo(){
         if(this.readonly || !this.canUndo()) return false;
         this.#redo.push(this.#snapshot());
         this.#restore(this.#undo.pop());
         return true;
     }
-    /** Refait la dernière modification annulée. */
+    /** Redoes the last undone change. */
     redo(){
         if(this.readonly || !this.canRedo()) return false;
         this.#undo.push(this.#snapshot());
@@ -644,16 +644,16 @@ export class ControlText extends Control {
         return true;
     }
 
-    // Pour le programme : readonly est ignoré.
+    // For the program: readonly is ignored.
     setText(text){ return this.#edit(0, this.#text.length, text, 'set'); }
     clear(){ return this.#edit(0, this.#text.length, "", 'set'); }
-    /** Insère text à position ; sans position : au curseur, sans toucher à la sélection. */
+    /** Inserts text at position; without a position: at the cursor, without touching the selection. */
     insertText(text, position = this.#cursor.position){ return this.#edit(position, position, text, 'insert'); }
     deleteText(start, end){ return this.#edit(start, end, "", 'remove'); }
     replaceText(start, end, text){ return this.#edit(start, end, text, 'replace'); }
 
-    // Les gestes de l'utilisateur : rien en lecture seule.
-    /** Insère text au curseur, à la place de la sélection s'il y en a une. */
+    // What the user does: nothing when read-only.
+    /** Inserts text at the cursor, in place of the selection if there is one. */
     insertAtCursor(text){
         if(this.readonly) return false;
         this.#sync();
@@ -661,7 +661,7 @@ export class ControlText extends Control {
         const kind = text !== '\n' && [...text].length === 1 ? 'type' : 'insert';
         return this.#edit(this.#selection.start, this.#selection.end, text, kind);
     }
-    /** Supprime la sélection, ou sinon un caractère (word : un mot) avant le curseur, ou après si forward. */
+    /** Deletes the selection, or otherwise a character (word: a word) before the cursor, or after it if forward. */
     deleteAtCursor(forward = false, word = false){
         if(this.readonly) return false;
         this.#sync();
@@ -675,35 +675,35 @@ export class ControlText extends Control {
         const start = word ? this.#wordLeft(position) : this.#prev(position);
         return this.#edit(start, position, "", word ? 'remove' : 'backspace');
     }
-    /** Copie la sélection dans le presse-papiers. Renvoie le texte copié ("" : rien à copier). */
+    /** Copies the selection to the clipboard. Returns the copied text ("": nothing to copy). */
     copy(){
         const text = this.getSelectedText();
         if(text !== "") ControlText.clipboard.write(text);
         return text;
     }
-    /** Coupe la sélection. Renvoie le texte coupé. */
+    /** Cuts the selection. Returns the cut text. */
     cut(){
         if(this.readonly) return "";
         const text = this.copy();
         if(text !== "") this.#edit(this.#selection.start, this.#selection.end, "", 'cut');
         return text;
     }
-    /** Colle text (par défaut : le presse-papiers) à la place de la sélection. */
+    /** Pastes text (by default: the clipboard) in place of the selection. */
     paste(text = ControlText.clipboard.read()){
         if(this.readonly) return false;
         this.#sync();
         return this.#edit(this.#selection.start, this.#selection.end, text, 'paste');
     }
 
-    // === CLAVIER ===
+    // === KEYBOARD ===
 
     /**
-     * Le champ se sert-il de cette touche ? keys : { key, shift, ctrl, alt, meta }. Le répartiteur le demande
-     * pour que le support n'en fasse pas autre chose en plus (Tab qui quitte la page, Espace qui la fait défiler).
-     * C'est le reflet de KeyboardText.keyDown : un raccourci ajouté là-bas doit l'être ici.
-     *   - Copier, couper et coller répondent false : le support les envoie par son presse-papiers.
-     *   - Alt seul répond false : le support garde ses raccourcis, et le champ ne fait rien de la touche.
-     *   - En lecture seule, seuls les déplacements, Échap et Ctrl+A servent.
+     * Does the field use this key? keys: { key, shift, ctrl, alt, meta }. The dispatcher asks it
+     * so that the host does not do something else with it (Tab leaving the page, Space scrolling it).
+     * It mirrors KeyboardText.keyDown: a shortcut added there must be added here.
+     *   - Copy, cut and paste answer false: the host sends them through its clipboard.
+     *   - Alt alone answers false: the host keeps its shortcuts, and the field does nothing with the key.
+     *   - When read-only, only moves, Escape and Ctrl+A are used.
      */
     acceptsKey(keys){
         const key = keys.key;
@@ -718,7 +718,7 @@ export class ControlText extends Control {
         }
         if(keys.alt && !keys.ctrl) return false;
         if(moves.includes(key) || key === 'Escape') return true;
-        // Maj+Suppr coupe : c'est le presse-papiers.
+        // Shift+Delete cuts: it is the clipboard.
         if(key === 'Delete') return edits && !keys.shift;
         if(key === 'Tab') return edits && this.acceptsTab;
         if(key === 'Backspace') return edits;
@@ -726,9 +726,9 @@ export class ControlText extends Control {
         return edits && [...key].length === 1;
     }
 
-    // === SOURIS ===
+    // === MOUSE ===
 
-    /** La souris par rapport au coin du rectangle de texte. */
+    /** The mouse from the corner of the text rectangle. */
     #mouseText(){
         const inside = this.Mouse.position();
         return {
@@ -736,15 +736,15 @@ export class ControlText extends Control {
             y: inside.y - this.Border.top - this.margin.top
         };
     }
-    /** La souris est-elle dans la zone où l'on saisit la barre de défilement ? inside : la souris dans le contrôle. */
+    /** Is the mouse in the area where the scroll bar is grabbed? inside: the mouse in the control. */
     #overScrollbar(inside){
         const bar = this.scrollbarRectangle();
         return bar !== null && inside.x >= this.Size.width - this.Border.right - SCROLLBAR_ZONE && inside.x <= this.Size.width - this.Border.right
             && inside.y >= bar.y && inside.y <= bar.y + bar.height;
     }
     /**
-     * Le curseur de souris à afficher : la barre de texte au-dessus du texte, la flèche sur la bordure, la marge
-     * et la barre de défilement. En lecture seule aussi : le texte se sélectionne et se copie.
+     * The mouse cursor to show: the text bar over the text, the arrow over the border, the margin
+     * and the scroll bar. When read-only too: the text can be selected and copied.
      */
     mouseCursor(){
         if(this.form === null) return "default";
@@ -755,7 +755,7 @@ export class ControlText extends Control {
         const rect = this.rectangleText();
         return point.x >= 0 && point.y >= 0 && point.x <= rect.width && point.y <= rect.height ? "text" : "default";
     }
-    /** Appui du bouton gauche : place le curseur, ou saisit la barre de défilement. */
+    /** Press of the left button: places the cursor, or grabs the scroll bar. */
     mouseDown(){
         this.layout();
         const mouse = this.desktop.mouse;
@@ -793,9 +793,9 @@ export class ControlText extends Control {
         this.#drag = null;
     }
     /**
-     * Suit un glisser en cours : étend la sélection, par caractère, par mot ou par paragraphe selon le clic
-     * de départ, ou déplace la barre de défilement. Appelée à chaque mouvement et à chaque image, pour
-     * continuer hors du champ ; le glisser s'arrête dès que le bouton gauche n'est plus tenu.
+     * Follows a drag in progress: extends the selection, by character, word or paragraph depending on the
+     * initial click, or moves the scroll bar. Called on every move and on every frame, to
+     * go on outside the field; the drag stops as soon as the left button is no longer held.
      */
     mouseDrag(){
         const drag = this.#drag;
@@ -814,7 +814,7 @@ export class ControlText extends Control {
         }
 
         const point = this.#mouseText();
-        // Au-dessus ou au-dessous du texte : le champ défile, une ligne à la fois.
+        // Above or below the text: the field scrolls, one line at a time.
         if(point.y < 0 || point.y > this.rectangleText().height){
             const now = Date.now();
             if(now - this.#autoScroll >= AUTOSCROLL_DELAY){
@@ -837,12 +837,12 @@ export class ControlText extends Control {
         this.#selection.anchor = anchor;
         this.#moveTo(focus, true, rowEnd);
     }
-    /** La molette : fait défiler. Renvoie true si le champ s'en est servi (sinon la page défile). */
+    /** The wheel: scrolls. Returns true if the field used it (otherwise the page scrolls). */
     wheelScroll(deltaY){
         this.layout();
         const max = this.maxScroll();
         if(deltaY === 0) return false;
-        // Au bout (ou sans rien à faire défiler) : la molette n'est pas prise.
+        // At the end (or with nothing to scroll): the wheel is not taken.
         if((deltaY < 0 && this.#scroll <= 0) || (deltaY > 0 && this.#scroll >= max)){ this.#wheel = 0; return false; }
         this.#wheel += deltaY;
         const rows = Math.trunc(this.#wheel / WHEEL_ROW);
@@ -855,11 +855,11 @@ export class ControlText extends Control {
 }
 
 // ================================================
-// CLASSE DRAWTEXT - Rendu visuel
+// CLASS DRAWTEXT - Drawing
 // ================================================
 
 export class DrawText extends Draw {
-    /** Dessine le fond et les enfants, puis le texte : sélection, lignes visibles, curseur, barre de défilement. */
+    /** Draws the background and the children, then the text: selection, visible lines, cursor, scroll bar. */
     draw() {
         super.draw();
         const control = this.control;
@@ -872,10 +872,10 @@ export class DrawText extends Draw {
         const lines = control.lines;
         const scroll = control.scroll;
         const baseline = Math.round(lineHeight / 2 + font.size * 0.35);
-        // Une ligne de plus que les lignes entières : celle du bas peut être visible en partie.
+        // One line more than the whole lines: the bottom one may be partly visible.
         const count = Math.min(lines.length - scroll, control.maxLine() + 1);
 
-        // Le texte ne sort jamais de son rectangle (un peu élargi, pour le curseur en bord de champ et les accents).
+        // The text never leaves its rectangle (slightly enlarged, for the cursor at the edge of the field and the accents).
         paint.clipRectangle(rect.x - 1, rect.y - 2, rect.width + 2, rect.height + 4, () => {
             if(control.text.length === 0 && control.placeholder !== "")
                 paint.drawText(rect.x, rect.y + baseline, control.placeholder, { family: font.family, size: font.size, style: font.style, color: control.placeholderColor });
@@ -886,7 +886,7 @@ export class DrawText extends Draw {
         });
         this.drawScrollbar();
     }
-    /** Le fond des caractères sélectionnés, ligne par ligne ; plus pâle quand le champ n'a pas le focus. */
+    /** The background of the selected characters, line by line; paler when the field does not have the focus. */
     drawSelection(rect, lineHeight, count){
         const control = this.control;
         const selection = control.selection;
@@ -904,14 +904,14 @@ export class DrawText extends Draw {
                 const to = Math.min(selection.end, row.end);
                 const left = control.textWidth(text.slice(row.start, from));
                 let right = control.textWidth(text.slice(row.start, to));
-                // Le retour à la ligne sélectionné se voit comme un petit bloc en fin de ligne.
+                // The selected line break shows as a small block at the end of the line.
                 if(selection.end > row.end && text[row.end] === '\n') right += Math.round(control.font.size * 0.4);
                 if(right > left)
                     paint.fillRectangle(rect.x + left - control.scrollX, rect.y + i * lineHeight, right - left, lineHeight, control.selectionColor);
             }
         });
     }
-    /** Le curseur clignotant : seulement si le champ a le focus et peut être modifié. */
+    /** The blinking cursor: only if the field has the focus and can be changed. */
     drawCursor(rect, lineHeight){
         const control = this.control;
         if (control.readonly) return;
@@ -928,7 +928,7 @@ export class DrawText extends Draw {
             cursor.lineWidth
         );
     }
-    /** La poignée de la barre de défilement, quand tout le texte ne tient pas. */
+    /** The thumb of the scroll bar, when the whole text does not fit. */
     drawScrollbar(){
         const control = this.control;
         const bar = control.scrollbarRectangle();
@@ -941,11 +941,11 @@ export class DrawText extends Draw {
 }
 
 // ================================================
-// CLASSE MOUSETEXT - Gestion de la souris
+// CLASS MOUSETEXT - Mouse handling
 // ================================================
 
 export class MouseText extends Mouse {
-    /** Place le curseur (Maj : étend la sélection) ; double clic : le mot ; triple clic : le paragraphe. */
+    /** Places the cursor (Shift: extends the selection); double click: the word; triple click: the paragraph. */
     leftDown() {
         super.leftDown();
         this.control.mouseDown();
@@ -954,7 +954,7 @@ export class MouseText extends Mouse {
         super.leftUp();
         this.control.mouseUp();
     }
-    /** Pendant un glisser, étend la sélection jusqu'à la souris. */
+    /** During a drag, extends the selection up to the mouse. */
     hover() {
         super.hover();
         this.control.mouseDrag();
@@ -965,11 +965,11 @@ export class MouseText extends Mouse {
 }
 
 // ================================================
-// CLASSE KEYBOARDTEXT - Gestion du clavier
+// CLASS KEYBOARDTEXT - Keyboard handling
 // ================================================
 
 export class KeyboardText extends Keyboard {
-    /** Raccourcis, déplacements, suppressions, puis saisie. En lecture seule, seuls les déplacements et la copie agissent. */
+    /** Shortcuts, moves, deletions, then typing. When read-only, only moves and copying work. */
     keyDown() {
         super.keyDown();
         const control = this.control;
@@ -978,9 +978,9 @@ export class KeyboardText extends Keyboard {
         if(typeof key !== 'string' || key.length === 0) return;
 
         const shift = modifiers.shift;
-        // Ctrl+Alt est AltGr sur un clavier Windows : il tape des caractères (@, €), ce n'est pas un raccourci.
+        // Ctrl+Alt is AltGr on a Windows keyboard: it types characters (@, €), it is not a shortcut.
         const command = (modifiers.ctrl || modifiers.meta) && !modifiers.alt;
-        // Alt seul : la touche est un raccourci du support (Alt+flèche gauche : la page précédente), pas pour le champ.
+        // Alt alone: the key is a shortcut of the host (Alt+Left: the previous page), not for the field.
         if(modifiers.alt && !modifiers.ctrl) return;
 
         if (command) {
@@ -1015,7 +1015,7 @@ export class KeyboardText extends Keyboard {
             case 'Tab': if(!command && !modifiers.alt && control.acceptsTab) control.insertAtCursor(control.tabText); return;
         }
 
-        // Un caractère : la touche elle-même. Alt seul et les raccourcis ne tapent rien.
+        // A character: the key itself. Alt alone and shortcuts type nothing.
         const altGr = modifiers.ctrl && modifiers.alt;
         if(!command && (!modifiers.alt || altGr) && [...key].length === 1) control.insertAtCursor(key);
     }

@@ -5,16 +5,16 @@ export class Control {
         this.Lineage = null;
         this.Input = null;
         this.id = "";
-        // Deux réglages indépendants, pour les contrôles posés dans une fenêtre :
-        //   enabled  : peut-on l'utiliser ? À false, la souris le traverse (input.js), mais il reste dessiné.
-        //   visible : le voit-on ? À false, il n'est pas dessiné (draw.js), mais il reste utilisable :
-        //             une zone cliquable invisible, par exemple. Pour le cacher et le couper, mettre les deux à false.
-        // Une fenêtre (Form) ignore aujourd'hui les deux : elle est toujours dessinée et reçoit toujours la souris.
-        //   Ses descendants le sont avec lui : usable dit si un contrôle et tous ceux qui le contiennent sont utilisables.
+        // Two independent settings, for the controls placed in a window:
+        //   enabled: can it be used? When false, the mouse goes through it (input.js), but it is still drawn.
+        //   visible: can it be seen? When false, it is not drawn (draw.js), but it can still be used:
+        //             an invisible clickable area, for instance. To hide it and turn it off, set both to false.
+        // A window (Form) currently ignores both: it is always drawn and always receives the mouse.
+        //   Its descendants are disabled with it: usable says whether a control and everything that contains it can be used.
         this.enabled = true;
         this.visible = true;
         this.canFocus = true;
-        // La touche Tab s'arrête-t-elle sur ce contrôle ? Vrai pour les boutons, les listes, les champs de texte…
+        // Does the Tab key stop on this control? True for buttons, lists, text fields…
         this.tabStop = false;
     }
     initialize(){}
@@ -39,7 +39,7 @@ export class Control {
     get Mouse(){ return this.Input.Mouse; }
     get Keyboard(){ return this.Input.Keyboard; }
     get Theme(){ return this.Draw.Theme; }
-    /** Le thème propre à ce contrôle, créé au premier appel : control.customTheme().background.color = "red". */
+    /** The theme of this control alone, created on the first call: control.customTheme().background.color = "red". */
     customTheme(){ return this.Draw.customTheme(); }
     setTheme(theme){ this.Draw.setTheme(theme); }
 
@@ -55,7 +55,7 @@ export class Control {
     get canDrop(){ return this.Lineage.Drop.active; }
     set canDrop(value){ this.Lineage.Drop.active = value; }
 
-    /** Le bureau (Desktop, core.js) où est la fenêtre de ce contrôle : la souris, le focus… ; null hors de toute fenêtre. */
+    /** The desktop (Desktop, core.js) of this control's window: the mouse, the focus…; null outside any window. */
     get desktop(){ return this.form === null ? null : this.form.desktop; }
     get form(){ return this.Lineage.form; }
     get parent(){ return this.Lineage.parent; }
@@ -66,7 +66,7 @@ export class Control {
     get clip(){ return this.Draw.clip; }
     set clip(value){ this.Draw.clip = value; }
 
-    /** Peut-on s'en servir ? Faux s'il est désactivé (enabled), ou dans un contrôle qui l'est. Une fenêtre l'est toujours. */
+    /** Can it be used? False if it is disabled (enabled), or inside a control that is. A window always can. */
     get usable(){ return this.isForm() || (this.enabled && (this.parent === null || this.parent.usable)); }
 
     isForm(){ return this.Lineage.form === this; }
@@ -74,12 +74,12 @@ export class Control {
     containsMouse(){ return this.Geometric.Rectangle.containsMouse(); }
     contains(x, y){ return this.Geometric.Rectangle.contains(x, y); }
     add(control){ return this.Lineage.add(control); }
-    /** Retire un enfant de la liste : un simple déplacement dans l'arbre, qui ne libère rien. Pour supprimer, dispose(). */
+    /** Removes a child from the list: a mere move in the tree, which releases nothing. To delete it, dispose(). */
     remove(control){ return this.Lineage.remove(control); }
     /**
-     * Supprime le contrôle : tout ce qui pointe vers lui ou ses descendants est
-     * libéré (focus, survol, bouton du milieu, transformation, glisser-déposer),
-     * puis il quitte son parent.
+     * Deletes the control: everything that points to it or to its descendants is
+     * released (focus, hover, middle button, transformation, drag and drop),
+     * then it leaves its parent.
      */
     dispose(){
         this.Lineage.release();

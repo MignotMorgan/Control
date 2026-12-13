@@ -8,18 +8,18 @@ export class Drag {
     get active(){ return this.#active; }
     set active(value){ this.#active = value; }
 
-    // À remplacer pour réagir (desktop : this.control.desktop). Ils concernent le contrôle glissé ; la cible est desktop.dragdrop.target.
-    /** Le glisser est armé : le bouton est enfoncé sur ce contrôle. */
+    // Override to react (desktop: this.control.desktop). These are about the dragged control; the target is desktop.dragdrop.target.
+    /** The drag is armed: the button is down on this control. */
     start(){}
-    /** Ce contrôle accepte-t-il d'être déposé dans target ? */
+    /** Does this control accept being dropped in target? */
     validate(target){ return true; }
-    /** Ce contrôle arrive au-dessus d'une cible. */
+    /** This control arrives over a target. */
     enter(){}
-    /** À chaque mouvement au-dessus d'une cible. */
+    /** On every move over a target. */
     over(){}
-    /** Ce contrôle quitte la cible, ou le glisser est abandonné au-dessus d'elle. */
+    /** This control leaves the target, or the drag is abandoned over it. */
     leave(){}
-    /** Ce contrôle vient d'être déposé dans la cible : il est déjà son enfant. */
+    /** This control was just dropped in the target: it is already its child. */
     drop(){}
 }
 
@@ -38,16 +38,16 @@ export class Drop {
         else if(this.control.parent){ return this.control.parent.Drop.target(); }
         else{ return null; }
     }
-    // À remplacer pour réagir (desktop : this.control.desktop). Ils concernent la cible. Ce qui est glissé est desktop.dragdrop.control (un contrôle),
-    // ou null pour un dépôt venu du support : son contenu est alors dans desktop.dragdrop.data, au moment de drop().
-    /** Cette cible accepte-t-elle ce contrôle ? */
+    // Override to react (desktop: this.control.desktop). These are about the target. What is dragged is desktop.dragdrop.control (a control),
+    // or null for a drop coming from the host: its content is then in desktop.dragdrop.data, when drop() is called.
+    /** Does this target accept this control? */
     validate(source){ return true; }
-    /** Quelque chose de glissé arrive au-dessus de cette cible. */
+    /** Something dragged arrives over this target. */
     enter(){}
-    /** À chaque mouvement au-dessus de cette cible. */
+    /** On every move over this target. */
     over(){}
-    /** Ce qui était glissé quitte cette cible, ou le glisser est abandonné. */
+    /** What was dragged leaves this target, or the drag is abandoned. */
     leave(){}
-    /** Dépôt dans cette cible : le contrôle déposé est déjà son enfant ; un texte ou des fichiers sont dans desktop.dragdrop.data. */
+    /** Drop in this target: the dropped control is already its child; text or files are in desktop.dragdrop.data. */
     drop(){}
 }

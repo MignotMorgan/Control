@@ -40,9 +40,9 @@ export class Rectangle {
     contains(x, y){
         const control = this.control;
         const form = control.form;
-        // Hors de toute fenêtre (jamais ajouté, ou retiré depuis) : pas affiché, donc sous aucun point.
+        // Outside any window (never added, or removed since): not shown, so under no point.
         if(form === null || !control.Lineage.isWithin(form)) return false;
-        // Le premier pixel (gauche, haut) compris, le dernier exclu : deux contrôles collés ne laissent aucun trou.
+        // The first pixel (left, top) included, the last one excluded: two adjacent controls leave no gap.
         return ( x >= form.Inside.x +  this.Absolute.x && x < form.Inside.x + this.Absolute.x + this.Size.width 
             && y >= form.Inside.y + this.Absolute.y && y < form.Inside.y + this.Absolute.y + this.Size.height );
     }

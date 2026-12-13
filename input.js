@@ -43,20 +43,20 @@ export class Mouse {
     }
     enter(){}
     leave(){}
-    // Appuis et relâchements. L'appui va au contrôle sous la souris.
-    // Le relâchement gauche ou droit va, comme un dépôt, au contrôle sous la
-    // souris au moment du relâchement, comme le mouseup d'un navigateur : il
-    // n'a pas forcément reçu l'appui, et le contrôle de l'appui n'est pas
-    // prévenu d'un relâchement ailleurs. Exception : un glisser-déposer
-    // (canDrag) passe par DragDropManager ; lâché sans avoir bougé, son
-    // contrôle reçoit leftDown puis leftUp.
-    // Le bouton du milieu, lui, sert à faire glisser : dragMiddle et
-    // middleUp vont au contrôle de l'appui, même si la souris en sort.
+    // Presses and releases. The press goes to the control under the mouse.
+    // The left or right release goes, like a drop, to the control under the
+    // mouse at that moment, like the mouseup of a browser: it
+    // did not necessarily receive the press, and the control of the press is not
+    // told about a release elsewhere. Exception: a drag and drop
+    // (canDrag) goes through DragDropManager; released without having moved, its
+    // control receives leftDown then leftUp.
+    // The middle button, however, is used to drag: dragMiddle and
+    // middleUp go to the control of the press, even if the mouse leaves it.
     leftDown(){}
     leftUp(){}
     /**
-     * Un clic : le bouton gauche appuyé puis relâché sur ce contrôle. Appelée après leftUp. Un appui relâché
-     * ailleurs, un appui long, un geste interrompu ou un glisser-déposer n'en sont pas.
+     * A click: the left button pressed then released on this control. Called after leftUp. A press released
+     * elsewhere, a long press, an interrupted gesture or a drag and drop are not clicks.
      */
     click(){}
     rightDown(){}
@@ -65,8 +65,8 @@ export class Mouse {
     middleUp(){}
     dragMiddle(){}
     /**
-     * La molette sur ce contrôle. Renvoie true si le contrôle s'en est servi :
-     * la page ne défile pas alors. Par défaut, rien n'est fait et la page défile.
+     * The wheel over this control. Returns true if the control used it:
+     * the page then does not scroll. By default, nothing is done and the page scrolls.
      */
     wheel(deltaX, deltaY){ return false; }
 }
@@ -80,8 +80,8 @@ export class Keyboard {
     keyDown(){}
     keyUp(){}
     /**
-     * Ce contrôle se sert-il de cette touche ? keys : { key, shift, ctrl, alt, meta }. Le support ne doit alors
-     * pas s'en servir aussi (Espace qui fait défiler la page). Un champ de texte répond par sa propre méthode acceptsKey.
+     * Does this control use this key? keys: { key, shift, ctrl, alt, meta }. The host must then not
+     * use it as well (Space scrolling the page). A text field answers through its own acceptsKey method.
      */
     accepts(keys){ return false; }
 }

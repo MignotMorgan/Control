@@ -1,14 +1,14 @@
 import { ControlButton, DrawButton, FactoryButton } from './controlbutton.js';
 
-const BOX = 16; // le côté de la case, en pixels
-const GAP = 8;  // entre la case et le texte
+const BOX = 16; // the side of the box, in pixels
+const GAP = 8;  // between the box and the text
 
 /**
- * ControlCheckBox : une case à cocher et son texte.
- *   - text ("")       : le texte, à droite de la case.
- *   - checked (false) : cochée ? L'écrire n'appelle pas onChange().
- *   - onChange()      : à remplacer ; appelée quand l'utilisateur (ou click()) la coche ou la décoche.
- * Elle s'actionne comme un bouton : clic, Espace ou Entrée.
+ * ControlCheckBox: a check box and its text.
+ *   - text ("")       : the text, on the right of the box.
+ *   - checked (false) : is it checked? Writing it does not call onChange().
+ *   - onChange()      : to override; called when the user (or click()) checks or unchecks it.
+ * It is triggered like a button: click, Space or Enter.
  */
 export class ControlCheckBox extends ControlButton {
     constructor(){
@@ -16,7 +16,7 @@ export class ControlCheckBox extends ControlButton {
         this.align = "left";
         this.checked = false;
     }
-    /** À remplacer. */
+    /** To override. */
     onChange(){}
     onClick(){
         this.checked = !this.checked;

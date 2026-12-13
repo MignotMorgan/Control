@@ -7,20 +7,20 @@ import { PaintCanvas } from './paint.js';
 import { Factory } from './factory.js';
 
 /**
- * Une fenêtre. Elle est ouverte dès sa création.
- *   close()   : la cache ; elle garde tout son état et peut être rouverte.
- *   open()    : la rouvre, au premier plan.
- *   dispose() : la détruit ; elle ne peut plus être rouverte.
- * Pour être prévenu, remplacer :
- *   onClosing() : demandée par close() avant de fermer ; renvoyer false refuse.
- *                 dispose() ne la demande pas : détruire ne se refuse pas.
- *   onClosed()  : appelée une fois la fenêtre fermée, par close() ou dispose().
+ * A window. It is open as soon as it is created.
+ *   close()   : hides it; it keeps all its state and can be opened again.
+ *   open()    : opens it again, in the foreground.
+ *   dispose() : destroys it; it can no longer be opened again.
+ * To be told, override:
+ *   onClosing() : asked by close() before closing; returning false refuses.
+ *                 dispose() does not ask: being destroyed cannot be refused.
+ *   onClosed()  : called once the window is closed, by close() or dispose().
  */
 export class Form extends Control {
     #desktop;
     #disposed = false;
     #closing = false;
-    /** desktop : le bureau où s'ouvre la fenêtre ; elle y reste toute sa vie. */
+    /** desktop: the desktop where the window opens; it stays there all its life. */
     constructor(desktop = Core){
         super();
         this.#desktop = desktop;
@@ -29,21 +29,21 @@ export class Form extends Control {
     initialize(){
         super.initialize();
         this.Lineage.becomeForm();
-        // En dernier : la fenêtre a toutes ses pièces, elle peut être dessinée.
+        // Last: the window has all its parts, it can be drawn.
         this.desktop.controls.push(this);
     }    
 
-    /** Demandée avant la fermeture par close(). Seul un false explicite refuse : la fenêtre reste ouverte, intacte. */
+    /** Asked before close() closes. Only an explicit false refuses: the window stays open, untouched. */
     onClosing(){ return true; }
-    /** Appelée après la fermeture : la fenêtre n'est plus dans desktop.controls ni affichée. */
+    /** Called after closing: the window is no longer in desktop.controls nor shown. */
     onClosed(){}
 
     /**
-     * Cache la fenêtre : plus dessinée ni atteinte, son état est gardé.
-     * Renvoie true si elle a été fermée, false si onClosing a refusé ou si elle était déjà fermée.
+     * Hides the window: no longer drawn or reached, its state is kept.
+     * Returns true if it was closed, false if onClosing refused or if it was already closed.
      */
     close(){ return this.#close(true); }
-    /** Rouvre la fenêtre, au premier plan. Déjà ouverte : rien. */
+    /** Opens the window again, in the foreground. Already open: nothing. */
     open(){
         if(this.#disposed) throw new Error('Form.open(): the form has been disposed');
         if(this.desktop.controls.includes(this)) return;
@@ -51,8 +51,8 @@ export class Form extends Control {
         this.Paint.open();
     }
     /**
-     * Détruit la fenêtre : elle est fermée, sa surface est libérée, elle ne peut plus être rouverte.
-     * Marquée détruite d'abord : un open() appelé depuis onClosed lève une erreur.
+     * Destroys the window: it is closed, its surface is released, it can no longer be opened again.
+     * Marked as destroyed first: an open() called from onClosed throws an error.
      */
     dispose(){
         if(this.#disposed) return;
@@ -62,9 +62,9 @@ export class Form extends Control {
     }
 
     /**
-     * Ferme la fenêtre ; ask : demander d'abord à onClosing.
-     * Un close() appelé depuis onClosing est ignoré (pas de boucle) ; un dispose()
-     * appelé depuis onClosing ferme la fenêtre, et le close() en cours n'a plus rien à faire.
+     * Closes the window; ask: ask onClosing first.
+     * A close() called from onClosing is ignored (no loop); a dispose()
+     * called from onClosing closes the window, and the close() in progress has nothing left to do.
      */
     #close(ask){
         if(!this.desktop.controls.includes(this)) return false;
@@ -125,7 +125,7 @@ export class ResizeForm extends Resize {
         let right = control.Inside.x + control.Size.width;
         let bottom = control.Inside.y + control.Size.height;
 
-        // Même minimum que Resize.toMouse : une fenêtre trop petite ne pourrait plus être saisie.
+        // Same minimum as Resize.toMouse: a window that is too small could no longer be grabbed.
         const minWidth = Math.max(border.left + border.right + 1, transformation.grip * 2);
         const minHeight = Math.max(border.top + border.bottom + 1, transformation.grip * 2);
 
@@ -195,7 +195,7 @@ export class ScaleForm extends Scale {
 
 export class FactoryForm extends Factory {  
     #desktop;
-    /** desktop : le bureau des fenêtres créées par cette fabrique. */
+    /** desktop: the desktop of the windows created by this factory. */
     constructor(desktop = Core){
         super();
         this.#desktop = desktop;
