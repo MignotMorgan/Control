@@ -65,6 +65,8 @@ export class ControlSplitter extends Control {
         const before = { width: target.size.width, height: target.size.height };
         if(sideways) target.resize.to(size, target.size.height);
         else target.resize.to(target.size.width, size);
+        // The docked controls beside it are placed at once: a click may come before the next frame.
+        if(this.parent !== null) this.parent.arrange();
         target.notify('resize', before);
         this.notify('change');
     }

@@ -49,6 +49,13 @@ describe('ControlSplitter', () => {
         dispatcher.frame();
         assert.equal(panel.size.width, 150, 'released: nothing follows any more');
     });
+    it('the rest is laid out at once, without waiting for the next frame', () => {
+        scene();
+        dispatcher.pointerDown('left', 212, 200);
+        dispatcher.pointerMove(262, 300, 1);
+        dispatcher.pointerUp('left', 262, 300);
+        assert.deepEqual([box(panel), box(splitter), box(rest)], [[10, 10, 150, 380], [160, 10, 5, 380], [165, 10, 425, 380]]);
+    });
     it('it follows the mouse outside the bar, between min and max, and never leaves its parent', () => {
         scene('left', { min: 60, max: 300 });
         dispatcher.pointerDown('left', 212, 200);
