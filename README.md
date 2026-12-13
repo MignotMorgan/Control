@@ -23,7 +23,7 @@ Then open:
 
 - <http://localhost:5501/examples/>: the list of demos;
 - <http://localhost:5501/examples/basic-controls.html>: the basic controls;
-- <http://localhost:5501/examples/window.html>: a standard window, laid out like a file explorer;
+- <http://localhost:5501/examples/window.html>: a file explorer: standard window, menu, tree, splitter, table;
 - <http://localhost:5501/examples/controls.html>: windows, moving, drag and drop;
 - <http://localhost:5501/examples/rich-text.html>: the rich text;
 - <http://localhost:5501/examples/embedded.html>: two Controls in an ordinary page.
@@ -118,6 +118,48 @@ for(const control of [status, folders, files]) explorer.add(control);
 - `title`, `closable`, `maximizable`, `minWidth`, `minHeight`, `maximize()`, `restore()`; `onClosing()` can refuse the close button.
 - A container that is not docked to its final size should have `clip = true`: otherwise its children are pushed back inside it.
 - With a finger, the title bar moves the window; its edges are resized by a long press.
+
+## A tree, a table, a splitter and a menu
+
+Four controls, each in its file in `Controls/`, to build the usual window of an application:
+
+| Control | Factory | File | Properties | Events |
+|---|---|---|---|---|
+| Tree | `FactoryTree` | `controltree.js` | `roots`, `selectedNode`, `indent` | `onChange()`, `onExpand(node)`, `onCollapse(node)` |
+| Table | `FactoryTable` | `controltable.js` | `columns`, `items`, `sortColumn`, `sortDescending` | `onChange()`, `onSort(column)` |
+| Splitter | `FactorySplitter` | `controlsplitter.js` | `min`, `max`, `target` | `onChange()` |
+| Menu | `FactoryMenu` | `controlmenu.js` | `items`, `show(x, y)`, `close()` | `onClick(item)` of each item, `onHide()` |
+| Menu bar | `FactoryMenuBar` | `controlmenu.js` | `menus`, `open(index)`, `close()` | |
+
+```js
+const tree = new FactoryTree().create(0, 0, 190, 100);
+tree.dock = 'left';
+tree.roots = [{ text: "Documents", expanded: true, children: [{ text: "Invoices" }] }, { text: "Pictures" }];
+
+const splitter = new FactorySplitter().create();
+splitter.dock = 'left';            // placed after the tree: it resizes it
+
+const table = new FactoryTable().create(0, 0, 100, 100);
+table.dock = 'fill';
+table.columns = [{ title: "Name", key: 'name', width: 220 }, { title: "Size", key: 'size', width: 90, align: 'right' }];
+table.items = [{ name: "Letter.txt", size: 2 }, { name: "Report.txt", size: 48 }];
+table.onSort = column => table.items.sort((a, b) => (table.sortDescending ? -1 : 1) * (a[column.key] < b[column.key] ? -1 : 1));
+
+const bar = new FactoryMenuBar().create();
+bar.dock = 'top';
+bar.menus = [{ text: "File", items: [{ text: "New", onClick: () => {} }, { separator: true }, { text: "Close", enabled: false }] }];
+```
+
+- The tree and the table are lists: same keys, same scroll bar, only the visible rows are drawn.
+- A node of the tree is an ordinary object: `{ text, children, expanded }`. Left and Right, a double click or a click
+  on its sign open and close it. `canExpand(node)` and `onExpand(node)` let the children be loaded only when needed.
+- The table does not sort by itself: a click on a header sets `sortColumn` and `sortDescending`, draws the
+  arrow, and calls `onSort(column)`, where the application sorts `items`. `sortable: false` leaves a column out.
+  The right edge of a header resizes its column. A cell shows `item[column.key]`, or `column.text(item)`.
+- The splitter resizes the docked control placed just before it, on the same side.
+- A menu opens over everything and can go past its window. A press elsewhere or Escape closes it, and that
+  press does nothing else. For the menu of a right click: `menu.show(desktop.mouse.x, desktop.mouse.y)`.
+- Not there yet: sub-menus, icons, shortcut keys shown in the menus.
 
 ## In a part of the page
 

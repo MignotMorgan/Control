@@ -24,7 +24,7 @@ Puis ouvrir :
 
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
-- <http://localhost:5501/examples/window.html> : une fenêtre standard, mise en page comme un explorateur de fichiers ;
+- <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau ;
 - <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
@@ -120,6 +120,48 @@ for(const control of [status, folders, files]) explorer.add(control);
 - `title`, `closable`, `maximizable`, `minWidth`, `minHeight`, `maximize()`, `restore()` ; `onClosing()` peut refuser le bouton fermer.
 - Un conteneur qui n'a pas sa taille finale à la création devrait avoir `clip = true` : sinon ses enfants sont repoussés à l'intérieur.
 - Au doigt, la barre de titre déplace la fenêtre ; ses bords se redimensionnent par un appui long.
+
+## Un arbre, un tableau, une séparation et un menu
+
+Quatre contrôles, chacun dans son fichier de `Controls/`, pour construire la fenêtre habituelle d'une application :
+
+| Contrôle | Fabrique | Fichier | Propriétés | Événements |
+|---|---|---|---|---|
+| Arbre | `FactoryTree` | `controltree.js` | `roots`, `selectedNode`, `indent` | `onChange()`, `onExpand(node)`, `onCollapse(node)` |
+| Tableau | `FactoryTable` | `controltable.js` | `columns`, `items`, `sortColumn`, `sortDescending` | `onChange()`, `onSort(column)` |
+| Séparation | `FactorySplitter` | `controlsplitter.js` | `min`, `max`, `target` | `onChange()` |
+| Menu | `FactoryMenu` | `controlmenu.js` | `items`, `show(x, y)`, `close()` | `onClick(item)` de chaque ligne, `onHide()` |
+| Barre de menus | `FactoryMenuBar` | `controlmenu.js` | `menus`, `open(index)`, `close()` | |
+
+```js
+const tree = new FactoryTree().create(0, 0, 190, 100);
+tree.dock = 'left';
+tree.roots = [{ text: "Documents", expanded: true, children: [{ text: "Factures" }] }, { text: "Images" }];
+
+const splitter = new FactorySplitter().create();
+splitter.dock = 'left';            // placée après l'arbre : elle le redimensionne
+
+const table = new FactoryTable().create(0, 0, 100, 100);
+table.dock = 'fill';
+table.columns = [{ title: "Nom", key: 'name', width: 220 }, { title: "Taille", key: 'size', width: 90, align: 'right' }];
+table.items = [{ name: "Lettre.txt", size: 2 }, { name: "Rapport.txt", size: 48 }];
+table.onSort = column => table.items.sort((a, b) => (table.sortDescending ? -1 : 1) * (a[column.key] < b[column.key] ? -1 : 1));
+
+const bar = new FactoryMenuBar().create();
+bar.dock = 'top';
+bar.menus = [{ text: "Fichier", items: [{ text: "Nouveau", onClick: () => {} }, { separator: true }, { text: "Fermer", enabled: false }] }];
+```
+
+- L'arbre et le tableau sont des listes : mêmes touches, même barre de défilement, seules les lignes visibles sont dessinées.
+- Un nœud de l'arbre est un objet ordinaire : `{ text, children, expanded }`. Gauche et Droite, un double clic ou un clic
+  sur son signe l'ouvrent et le ferment. `canExpand(node)` et `onExpand(node)` permettent de ne charger les enfants qu'au besoin.
+- Le tableau ne trie pas lui-même : un clic sur un en-tête règle `sortColumn` et `sortDescending`, dessine la
+  flèche, et appelle `onSort(column)`, où l'application trie `items`. `sortable: false` exclut une colonne.
+  Le bord droit d'un en-tête redimensionne sa colonne. Une cellule affiche `item[column.key]`, ou `column.text(item)`.
+- La séparation redimensionne le contrôle ancré placé juste avant elle, du même côté.
+- Un menu s'ouvre par-dessus tout et peut dépasser de sa fenêtre. Un appui ailleurs ou Échap le ferme, et cet
+  appui ne fait rien d'autre. Pour le menu d'un clic droit : `menu.show(desktop.mouse.x, desktop.mouse.y)`.
+- Pas encore là : les sous-menus, les icônes, les raccourcis affichés dans les menus.
 
 ## Dans une partie de la page
 

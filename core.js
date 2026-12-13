@@ -27,6 +27,8 @@ export class Desktop {
      * The host replaces this method (browser.js). A maximised window fills this area.
      */
     area(){ return null; }
+    /** The menu open over everything (ControlMenu), or null: a press outside it closes it, and goes no further. */
+    popup = null;
     #version = "1.0.0";
     #controls = [];
     #mouse = initialMouse();
@@ -63,6 +65,7 @@ export class Desktop {
         Object.assign(this.#dragdrop, initialDragdrop());
         Object.assign(this.#transformation, initialTransformation());
         this.#focus = null;
+        this.popup = null;
     }
 
     get DRAG_ACTIVATION(){ return this.#DRAG_ACTIVATION; }

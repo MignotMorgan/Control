@@ -248,20 +248,59 @@ test.describe('with the mouse', () => {
             const control = Core.controls.find(c => c.id === 'explorer');
             return [control.inside.x, control.inside.y, control.size.width, control.size.height, Core.controls.at(-1) === control];
         });
-        await expect.poll(explorer).toEqual([40, 40, 640, 420, false]);
+        await expect.poll(explorer).toEqual([40, 40, 680, 440, false]);
         await page.mouse.move(200, 56);
         await page.mouse.down();
         await page.mouse.move(230, 76, { steps: 4 });
         await page.mouse.up();
-        expect(await explorer()).toEqual([70, 60, 640, 420, true]);
+        expect(await explorer()).toEqual([70, 60, 680, 440, true]);
 
-        await page.mouse.move(709, 300);
+        await page.mouse.move(749, 300);
         await expect(page.locator('body')).toHaveCSS('cursor', 'ew-resize');
-        await page.mouse.click(640, 76);
+        await page.mouse.click(680, 76);
         const { width, height } = page.viewportSize();
         await expect.poll(explorer).toEqual([0, 0, width, height, true]);
         await page.setViewportSize({ width: width - 100, height });
         await expect.poll(explorer).toEqual([0, 0, width - 100, height, true]);
+    });
+
+    test('the explorer: a menu, a tree, a splitter and a table with columns', async ({ page }) => {
+        await page.goto('/examples/window.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const explorer = Core.controls.find(c => c.id === 'explorer');
+            if(explorer === undefined) return null;
+            const [folders, files] = ['folders', 'files'].map(id => explorer.children.find(c => c.id === id));
+            return { menu: Core.popup !== null, folders: folders.items.length, width: folders.size.width,
+                files: files.items.map(item => item.name), sort: files.sortColumn === null ? null : files.sortColumn.key };
+        });
+        await expect.poll(state).toEqual({ menu: false, folders: 5, width: 190, files: ['Letter.txt', 'Report.txt', 'Budget.txt'], sort: null });
+
+        // The menu: a press on 'File' opens it, a click on its first item adds a file and closes it.
+        await page.mouse.click(60, 86);
+        expect((await state()).menu).toBe(true);
+        await page.mouse.click(70, 115);
+        expect(await state()).toMatchObject({ menu: false, files: ['Letter.txt', 'Report.txt', 'Budget.txt', 'New file 1.txt'] });
+        // A press outside an open menu only closes it.
+        await page.mouse.click(60, 86);
+        await page.mouse.click(120, 215);
+        expect(await state()).toMatchObject({ menu: false, folders: 5 });
+
+        // The tree: a double click on 'Documents', open at the start, hides its two folders.
+        await page.mouse.dblclick(140, 156);
+        expect((await state()).folders).toBe(3);
+
+        // The splitter widens the tree, even with the mouse beyond it.
+        await page.mouse.move(233, 300);
+        await expect(page.locator('body')).toHaveCSS('cursor', 'ew-resize');
+        await page.mouse.down();
+        await page.mouse.move(283, 320, { steps: 4 });
+        await page.mouse.up();
+        await expect.poll(async () => (await state()).width).toBe(240);
+
+        // The table: a click on the header 'Size' asks for the sort, which the demo does.
+        await page.mouse.click(286 + 220 + 80 + 45, 155);
+        expect(await state()).toMatchObject({ sort: 'size', files: ['New file 1.txt', 'Letter.txt', 'Budget.txt', 'Report.txt'] });
     });
 
     test('two buttons held together are followed separately', async ({ page }) => {

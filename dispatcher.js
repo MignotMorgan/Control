@@ -58,6 +58,8 @@ export class Dispatcher {
         if (button === 'middle') mouse.middle = true;
         if (button === 'right') mouse.right = true;
 
+        // A press outside the open menu closes it, and does nothing else.
+        if(this.#dismissPopup()) return button === 'middle';
         if (button === 'middle'){
             this.#downMiddle();
             return true;
@@ -140,6 +142,7 @@ export class Dispatcher {
     /** The host loses the focus: no release will come any more, every button and modifier is released. */
     blur(){
         const modifiers = this.#desktop.modifiers;
+        if(this.#desktop.popup !== null) this.#desktop.popup.close();
         this.#releaseLost(0);
         modifiers.shift = false;
         modifiers.ctrl = false;
@@ -483,6 +486,17 @@ export class Dispatcher {
         this.#desktop.mouse.left = false;
         if(dnd.dragging && dnd.control.form !== null) this.#desktop.dragDropManager.restore();
         else this.#desktop.dragDropManager.reset();
+    }
+
+    /** Closes the open menu if the mouse is not on it. Returns true if it closed one. */
+    #dismissPopup(){
+        const popup = this.#desktop.popup;
+        const hovered = this.#desktop.mousehover.control;
+        if(popup === null || (hovered !== null && hovered.form === popup)) return false;
+        popup.close();
+        this.#desktop.popup = null;
+        this.#desktop.mouse.leftControl = null;
+        return true;
     }
 
     #downLeft(){
