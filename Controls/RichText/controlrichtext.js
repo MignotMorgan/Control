@@ -5,71 +5,71 @@ import { RichDocument, OBJECT } from './richdocument.js';
 import { RichLayout } from './richlayout.js';
 
 /**
- * ControlRichText : un champ de texte enrichi (gras, couleurs, tailles, titres, listes, images).
+ * ControlRichText: a rich text field (bold, colours, sizes, headings, lists, images).
  *
- * Il n'hérite pas de ControlText : son texte n'est pas une simple chaîne (voir RichDocument), ses lignes
- * n'ont pas toutes la même hauteur (voir RichLayout). Il en reprend les gestes et les noms de méthodes.
+ * It does not extend ControlText: its text is not a plain string (see RichDocument), its lines
+ * do not all have the same height (see RichLayout). It has the same gestures and method names.
  *
- * RÉGLAGES (champs publics) :
- *   - readonly (false)   : l'utilisateur ne peut rien modifier ; il peut sélectionner et copier.
- *   - placeholder ("")   : texte gris affiché quand le document est vide.
- *   - tabText ("    ")   : ce que Tab insère hors d'une liste.
- *   - acceptsTab (true)  : à false, Tab passe au contrôle suivant, dans une liste aussi (un formulaire).
- *   - lineSpacing (1.2)  : hauteur d'une ligne, en multiple de la taille de sa plus grande police.
+ * SETTINGS (public fields):
+ *   - readonly (false)   : the user cannot change anything; they can select and copy.
+ *   - placeholder ("")   : grey text shown when the document is empty.
+ *   - tabText ("    ")   : what Tab inserts outside a list.
+ *   - acceptsTab (true)  : when false, Tab goes to the next control, in a list too (a form to fill in).
+ *   - lineSpacing (1.2)  : height of a line, as a multiple of the size of its largest font.
  *   - selectionColor, selectionAlpha, placeholderColor, scrollbarColor.
- *   La police par défaut (famille, taille, couleur) et les marges viennent du thème (Theme.text). Le gras
- *   du thème est ignoré : dans un texte enrichi, le gras appartient au document.
+ *   The default font (family, size, colour) and the margins come from the theme (Theme.text). The bold
+ *   of the theme is ignored: in a rich text, bold belongs to the document.
  *
- * POSITIONS : un nombre de 0 à text.length ; une image compte pour un caractère.
- *   position : le curseur ; anchor : l'autre bout de la sélection ; selectionStart, selectionEnd : dans l'ordre.
+ * POSITIONS: a number from 0 to text.length; an image counts as one character.
+ *   position: the cursor; anchor: the other end of the selection; selectionStart, selectionEnd: in order.
  *
- * POUR LE PROGRAMME (readonly est ignoré) :
- *   - text (lecture), setText(text), clear(), toJSON(), fromJSON(json), document (à lire seulement)
+ * FOR THE PROGRAM (readonly is ignored):
+ *   - text (read), setText(text), clear(), toJSON(), fromJSON(json), document (to be read only)
  *
- * LES GESTES DE L'UTILISATEUR (ils respectent readonly, et peuvent tous être annulés) :
+ * WHAT THE USER DOES (these respect readonly, and can all be undone):
  *   - insertAtCursor(text), insertParagraph(), insertImage(url, width, height), deleteAtCursor(forward, word)
  *   - toggleBold(), toggleItalic(), toggleUnderline(), toggleStrike(), setColor(c), setSize(n), setFamily(f)
- *     Sans sélection, ils règlent le style du prochain caractère tapé.
- *   - setAlign('left' | 'center' | 'right'), setList('none' | 'bullet' | 'number'), setHeading(0 à 3), indent(), outdent()
+ *     Without a selection, they set the style of the next character typed.
+ *   - setAlign('left' | 'center' | 'right'), setList('none' | 'bullet' | 'number'), setHeading(0 to 3), indent(), outdent()
  *   - copy(), cut(), paste(text), undo(), redo(), canUndo(), canRedo()
  *   - select(anchor, focus), selectAll(), getSelectedText(), currentStyle(), currentParagraphStyle()
  *   - moveColumn(n, extend, word), moveLine(n, extend), movePage(n, extend), moveHome(extend, whole), moveEnd(extend, whole)
- *   - onChange() : à remplacer ; appelée après chaque modification.
+ *   - onChange(): to override; called after each change.
  *
- * CLAVIER : comme ControlText, plus Ctrl+B (gras), Ctrl+I (italique), Ctrl+U (souligné) ; dans une liste,
- * Tab et Maj+Tab changent le retrait, Entrée sur un élément vide sort de la liste.
+ * KEYBOARD: as for ControlText, plus Ctrl+B (bold), Ctrl+I (italic), Ctrl+U (underline); in a list,
+ * Tab and Shift+Tab change the indent, Enter on an empty item leaves the list.
  *
- * PRESSE-PAPIERS : le texte simple passe par ControlText.clipboard, partagé avec les champs de texte. La mise
- * en forme et les images sont gardées à part, dans Control : recoller le même texte les retrouve.
+ * CLIPBOARD: plain text goes through ControlText.clipboard, shared with the text fields. The
+ * formatting and the images are kept aside, in Control: pasting the same text again brings them back.
  */
 
 const UNDO_LIMIT = 200;
-const MERGE_DELAY = 1000;        // ms : des frappes plus rapprochées s'annulent ensemble
+const MERGE_DELAY = 1000;        // ms: keystrokes closer than this are undone together
 const MULTI_CLICK_DELAY = 400;
 const MULTI_CLICK_DISTANCE = 4;
 const BLINK = 530;
 const AUTOSCROLL_DELAY = 50;
-const AUTOSCROLL_STEP = 20;      // px par pas quand on glisse hors du champ
+const AUTOSCROLL_STEP = 20;      // px per step when dragging outside the field
 const SCROLLBAR_WIDTH = 4;
 const SCROLLBAR_ZONE = 10;
 const SCROLLBAR_MIN = 16;
 
 export class ControlRichText extends Control {
-    // Le dernier morceau copié avec sa mise en forme : { plain, fragment }, partagé par tous les champs enrichis.
+    // The last piece copied with its formatting: { plain, fragment }, shared by all rich text fields.
     static #copied = null;
 
     #document = new RichDocument();
     #layout = null;
-    #version = 0;           // augmente à chaque modification du document
-    #laidOut = -1;          // la version de la dernière mise en page
+    #version = 0;           // grows with each change of the document
+    #laidOut = -1;          // the version of the last layout
     #layoutKey = null;
-    #surface = false;       // une surface mesurait le texte à la dernière mise en page
+    #surface = false;       // a surface was measuring the text at the last layout
     #position = 0;
     #anchor = 0;
-    #rowEnd = false;        // le curseur est en fin de ligne repliée, et non au début de la suivante
-    #lastX = 0;             // la colonne visée par les déplacements verticaux
-    #typing = null;         // le style réglé pour le prochain caractère, ou null
-    #scroll = 0;            // défilement vertical, en pixels
+    #rowEnd = false;        // the cursor is at the end of a wrapped line, and not at the start of the next one
+    #lastX = 0;             // the column aimed at by vertical moves
+    #typing = null;         // the style set for the next character, or null
+    #scroll = 0;            // vertical scrolling, in pixels
     #reveal = false;
     #undo = [];
     #redo = [];
@@ -110,10 +110,10 @@ export class ControlRichText extends Control {
         super.tick();
         this.mouseDrag();
     }
-    /** À remplacer : appelée après chaque modification du document. */
+    /** To override: called after each change of the document. */
     onChange(){}
 
-    // === MESURES ET MISE EN PAGE ===
+    // === MEASURES AND LAYOUT ===
 
     rectangleText(){
         const size = this.Size;
@@ -134,18 +134,18 @@ export class ControlRichText extends Control {
     maxScroll(){ return Math.max(0, this.#layout.height - this.rectangleText().height); }
     hasSelection(){ return this.#anchor !== this.#position; }
     caretVisible(){ return (Date.now() - this.#blink) % (2 * BLINK) < BLINK; }
-    /** Où dessiner le curseur, dans le document : { line, x, top, height }. */
+    /** Where to draw the cursor, in the document: { line, x, top, height }. */
     caret(){
         this.layout();
         return this.#layout.caret(this.#position, this.#rowEnd);
     }
-    /** La police d'un style de caractères dans un paragraphe (pour le dessin). */
+    /** The font of a character style in a paragraph (for drawing). */
     fontFor(style, paragraph){ return this.#layout.fontFor(style, paragraph); }
-    /** L'abscisse d'une position dans une ligne affichée. */
+    /** The x coordinate of a position in a displayed line. */
     xOf(line, position){ return this.#layout.xOf(line, position); }
     /**
-     * La barre de défilement, en coordonnées du contrôle, ou null si tout le document est visible :
-     * { x, y, width, height } pour la piste, thumbY et thumbHeight pour la poignée.
+     * The scroll bar, in control coordinates, or null if the whole document is visible:
+     * { x, y, width, height } for the track, thumbY and thumbHeight for the thumb.
      */
     scrollbarRectangle(){
         const max = this.maxScroll();
@@ -162,11 +162,11 @@ export class ControlRichText extends Control {
             thumbY: y + (height - thumbHeight) * this.#scroll / max, thumbHeight
         };
     }
-    /** Met la mise en page à jour si le document, la largeur, la police ou l'interligne a changé. */
+    /** Updates the layout if the document, the width, the font or the line spacing changed. */
     layout(){
         const font = this.font;
         const width = this.rectangleText().width;
-        // Sans surface, chaque largeur mesurée vaut 0 : on ne les garde pas quand la surface arrive.
+        // Without a surface, every measured width is 0: they are not kept when the surface arrives.
         const surface = this.Paint !== null;
         if(surface !== this.#surface){
             this.#layout.forget();
@@ -193,12 +193,12 @@ export class ControlRichText extends Control {
         this.#scroll = Math.min(this.#scroll, this.maxScroll());
     }
 
-    // === CURSEUR ET SÉLECTION ===
+    // === CURSOR AND SELECTION ===
 
     /**
-     * Place le curseur. extend : garder l'autre bout de la sélection ; rowEnd : en fin de ligne repliée ;
-     * keepX : garder la colonne visée ; reveal : faire défiler jusqu'au curseur. Le style réglé pour la
-     * prochaine frappe est oublié : il ne vaut que là où on l'a réglé.
+     * Places the cursor. extend: keep the other end of the selection; rowEnd: at the end of a wrapped line;
+     * keepX: keep the column aimed at; reveal: scroll to the cursor. The style set for the
+     * next keystroke is forgotten: it only holds where it was set.
      */
     #moveTo(position, extend, rowEnd = false, keepX = false, reveal = true){
         this.#position = position;
@@ -215,22 +215,22 @@ export class ControlRichText extends Control {
         this.#anchor = this.#document.clamp(anchor);
         this.#moveTo(this.#document.clamp(focus), true);
     }
-    /** Sélectionne tout, sans faire défiler. */
+    /** Selects everything, without scrolling. */
     selectAll(){
         this.#anchor = 0;
         this.#moveTo(this.#document.length, true, false, false, false);
     }
-    /** Le texte sélectionné, sans mise en forme ; chaque image y compte pour un espace. */
+    /** The selected text, without formatting; each image counts as a space. */
     getSelectedText(){
         return this.#document.text.slice(this.selectionStart, this.selectionEnd).split(OBJECT).join(' ');
     }
-    /** Le style du prochain caractère tapé (ou du premier caractère de la sélection). */
+    /** The style of the next character typed (or of the first character of the selection). */
     currentStyle(){
         if(this.#typing !== null) return this.#typing;
         if(this.hasSelection()) return this.#document.runAt(this.selectionStart).style;
         return this.#document.styleAt(this.#position);
     }
-    /** Le style du paragraphe du curseur. */
+    /** The style of the paragraph of the cursor. */
     currentParagraphStyle(){
         return this.#document.paragraphs[this.#document.paragraphAt(this.#position)];
     }
@@ -247,7 +247,7 @@ export class ControlRichText extends Control {
         }
         this.#moveTo(position, extend);
     }
-    /** Déplace le curseur de n lignes affichées, en gardant sa colonne à l'écran. */
+    /** Moves the cursor by n displayed lines, keeping its column on the screen. */
     moveLine(n, extend = false){
         this.layout();
         const layout = this.#layout;
@@ -257,7 +257,7 @@ export class ControlRichText extends Control {
         const hit = layout.positionInLine(target, this.#lastX);
         this.#moveTo(hit.position, extend, hit.rowEnd, true);
     }
-    /** Déplace le curseur d'une hauteur de champ, vers le haut (n < 0) ou le bas. */
+    /** Moves the cursor by the height of the field, up (n < 0) or down. */
     movePage(n, extend = false){
         this.layout();
         const layout = this.#layout;
@@ -282,7 +282,7 @@ export class ControlRichText extends Control {
         const folded = end > lines[index].start && index + 1 < lines.length && lines[index + 1].start === end;
         this.#moveTo(end, extend, folded);
     }
-    /** Fait défiler de n pixels. Renvoie true si le défilement a changé. */
+    /** Scrolls by n pixels. Returns true if the scrolling changed. */
     scrollBy(pixels){
         this.layout();
         const before = this.#scroll;
@@ -291,10 +291,10 @@ export class ControlRichText extends Control {
         return this.#scroll !== before;
     }
 
-    // === HISTORIQUE ===
+    // === HISTORY ===
 
     #snapshot(){ return { document: this.#document.snapshot(), anchor: this.#anchor, position: this.#position }; }
-    /** Garde l'état d'avant une modification, sauf si elle prolonge la frappe précédente. */
+    /** Keeps the state before a change, unless it continues the previous typing. */
     #record(kind){
         const last = this.#lastEdit;
         const merge = last !== null && last.kind === kind
@@ -308,9 +308,9 @@ export class ControlRichText extends Control {
         this.#redo.length = 0;
     }
     /**
-     * La seule porte d'entrée des modifications : garde l'état d'avant, exécute action (qui modifie le
-     * document et rend la nouvelle position du curseur, ou null pour garder la sélection), puis prévient.
-     * typing : le style à garder pour la prochaine frappe.
+     * The only way in for changes: keeps the state before, runs action (which changes the
+     * document and returns the new cursor position, or null to keep the selection), then tells.
+     * typing: the style to keep for the next keystroke.
      */
     #change(kind, action, typing = null){
         this.#record(kind);
@@ -355,9 +355,9 @@ export class ControlRichText extends Control {
         return true;
     }
 
-    // === POUR LE PROGRAMME ===
+    // === FOR THE PROGRAM ===
 
-    /** Remplace tout le document par un texte simple. Peut être annulé. */
+    /** Replaces the whole document with a plain text. Can be undone. */
     setText(text){
         return this.#change('set', () => {
             this.#document.splice(0, this.#document.length, this.#document.fragment(String(text).replace(/\r\n?/g, '\n').split(OBJECT).join('')));
@@ -367,7 +367,7 @@ export class ControlRichText extends Control {
     }
     clear(){ return this.setText(""); }
     toJSON(){ return this.#document.toJSON(); }
-    /** Charge un document enregistré par toJSON. L'historique est vidé ; une erreur laisse tout comme avant. */
+    /** Loads a document saved by toJSON. The history is emptied; an error leaves everything as before. */
     fromJSON(json){
         this.#document.fromJSON(json);
         this.#version++;
@@ -377,15 +377,15 @@ export class ControlRichText extends Control {
         this.#moveTo(0, false);
     }
 
-    // === LES GESTES DE L'UTILISATEUR : LE TEXTE ===
+    // === WHAT THE USER DOES: THE TEXT ===
 
-    /** Remplace la sélection par un fragment, et rend la position après lui. */
+    /** Replaces the selection with a fragment, and returns the position after it. */
     #replaceSelection(fragment){
         const start = this.selectionStart;
         this.#document.splice(start, this.selectionEnd, fragment);
         return start + fragment.text.length;
     }
-    /** Insère du texte simple au curseur, à la place de la sélection, dans le style courant. */
+    /** Inserts plain text at the cursor, in place of the selection, in the current style. */
     insertAtCursor(text){
         if(this.readonly) return false;
         text = String(text).replace(/\r\n?/g, '\n').split(OBJECT).join('');
@@ -397,8 +397,8 @@ export class ControlRichText extends Control {
         return this.#change(kind, () => this.#replaceSelection(document.fragment(text, style, paragraph)));
     }
     /**
-     * Entrée : commence un nouveau paragraphe. Sur un élément de liste vide, sort de la liste ; à la fin
-     * d'un titre, le paragraphe suivant redevient du texte normal.
+     * Enter: starts a new paragraph. On an empty list item, leaves the list; at the end
+     * of a heading, the next paragraph is normal text again.
      */
     insertParagraph(){
         if(this.readonly) return false;
@@ -418,7 +418,7 @@ export class ControlRichText extends Control {
             return caret;
         }, style);
     }
-    /** Insère une image au curseur, à la place de la sélection. */
+    /** Inserts an image at the cursor, in place of the selection. */
     insertImage(url, width, height){
         if(this.readonly) return false;
         const image = RichDocument.image({ url, width, height });
@@ -426,8 +426,8 @@ export class ControlRichText extends Control {
         return this.#change('image', () => this.#replaceSelection({ text: OBJECT, runs: [{ length: 1, style, image }], paragraphs: [] }));
     }
     /**
-     * Supprime la sélection, ou sinon un caractère (word : un mot) avant le curseur, ou après si forward.
-     * Retour arrière au début d'un élément de liste ou d'un paragraphe en retrait retire d'abord la liste, puis le retrait.
+     * Deletes the selection, or otherwise a character (word: a word) before the cursor, or after it if forward.
+     * Backspace at the start of a list item or of an indented paragraph first removes the list, then the indent.
      */
     deleteAtCursor(forward = false, word = false){
         if(this.readonly) return false;
@@ -452,9 +452,9 @@ export class ControlRichText extends Control {
         return this.#change(word ? 'remove' : 'backspace', () => { document.splice(start, position, empty); return start; });
     }
 
-    // === LES GESTES DE L'UTILISATEUR : LA MISE EN FORME ===
+    // === WHAT THE USER DOES: THE FORMATTING ===
 
-    /** Applique un changement de style aux caractères sélectionnés ; sans sélection, au prochain caractère tapé. */
+    /** Applies a style change to the selected characters; without a selection, to the next character typed. */
     #styleSelection(patch){
         if(this.readonly) return false;
         if(!this.hasSelection()){
@@ -466,7 +466,7 @@ export class ControlRichText extends Control {
         const end = this.selectionEnd;
         return this.#change('style', () => { this.#document.setCharStyle(start, end, style => style.with(patch)); return null; });
     }
-    /** Inverse un attribut : il est retiré si toute la sélection l'a déjà, mis sinon. */
+    /** Toggles an attribute: it is removed if the whole selection already has it, set otherwise. */
     #toggle(name){
         let value;
         if(this.hasSelection()) value = !this.#document.slice(this.selectionStart, this.selectionEnd).runs.every(run => run.style[name]);
@@ -477,14 +477,14 @@ export class ControlRichText extends Control {
     toggleItalic(){ return this.#toggle('italic'); }
     toggleUnderline(){ return this.#toggle('underline'); }
     toggleStrike(){ return this.#toggle('strike'); }
-    /** color : une couleur CSS, ou null pour celle du thème. */
+    /** color: a CSS colour, or null for the one of the theme. */
     setColor(color){ return this.#styleSelection({ color }); }
-    /** size : en pixels, ou null pour celle du thème. */
+    /** size: in pixels, or null for the one of the theme. */
     setSize(size){ return this.#styleSelection({ size }); }
-    /** family : une famille de police, ou null pour celle du thème. */
+    /** family: a font family, or null for the one of the theme. */
     setFamily(family){ return this.#styleSelection({ family }); }
 
-    /** Change le style des paragraphes que touche la sélection. */
+    /** Changes the style of the paragraphs the selection touches. */
     #styleParagraphs(change){
         if(this.readonly) return false;
         const document = this.#document;
@@ -496,7 +496,7 @@ export class ControlRichText extends Control {
         return this.#change('paragraph', () => { document.setParagraphStyle(first, last, change); return null; });
     }
     setAlign(align){ return this.#styleParagraphs(style => style.with({ align })); }
-    /** Met les paragraphes en liste ; redemander la même liste la retire. */
+    /** Turns the paragraphs into a list; asking for the same list again removes it. */
     setList(list){
         const same = this.currentParagraphStyle().list === list;
         return this.#styleParagraphs(style => style.with({ list: same ? 'none' : list }));
@@ -505,9 +505,9 @@ export class ControlRichText extends Control {
     indent(){ return this.#styleParagraphs(style => style.indent < MAX_INDENT ? style.with({ indent: style.indent + 1 }) : style); }
     outdent(){ return this.#styleParagraphs(style => style.indent > 0 ? style.with({ indent: style.indent - 1 }) : style); }
 
-    // === PRESSE-PAPIERS ===
+    // === CLIPBOARD ===
 
-    /** Copie la sélection : le texte simple dans le presse-papiers, la mise en forme à part. Renvoie le texte copié. */
+    /** Copies the selection: the plain text to the clipboard, the formatting aside. Returns the copied text. */
     copy(){
         const text = this.getSelectedText();
         if(text === "") return "";
@@ -522,8 +522,8 @@ export class ControlRichText extends Control {
         return text;
     }
     /**
-     * Colle text (par défaut : le presse-papiers) à la place de la sélection. Si c'est le texte de la
-     * dernière copie faite dans un champ enrichi, il est collé avec sa mise en forme et ses images.
+     * Pastes text (by default: the clipboard) in place of the selection. If it is the text of the
+     * last copy made in a rich text field, it is pasted with its formatting and its images.
      */
     paste(text = ControlText.clipboard.read()){
         if(this.readonly) return false;
@@ -538,9 +538,9 @@ export class ControlRichText extends Control {
         return this.#change('paste', () => this.#replaceSelection(document.fragment(text, style, paragraph)));
     }
 
-    // === SOURIS ===
+    // === MOUSE ===
 
-    /** La souris par rapport au coin du rectangle de texte. */
+    /** The mouse from the corner of the text rectangle. */
     #mouseText(){
         const inside = this.Mouse.position();
         return {
@@ -553,7 +553,7 @@ export class ControlRichText extends Control {
         return bar !== null && inside.x >= this.Size.width - this.Border.right - SCROLLBAR_ZONE && inside.x <= this.Size.width - this.Border.right
             && inside.y >= bar.y && inside.y <= bar.y + bar.height;
     }
-    /** Le curseur de souris à afficher : la barre de texte au-dessus du texte, la flèche ailleurs. */
+    /** The mouse cursor to show: the text bar over the text, the arrow elsewhere. */
     mouseCursor(){
         if(this.form === null) return "default";
         this.layout();
@@ -563,7 +563,7 @@ export class ControlRichText extends Control {
         const rect = this.rectangleText();
         return point.x >= 0 && point.y >= 0 && point.x <= rect.width && point.y <= rect.height ? "text" : "default";
     }
-    /** Appui du bouton gauche : place le curseur, ou saisit la barre de défilement. */
+    /** Press of the left button: places the cursor, or grabs the scroll bar. */
     mouseDown(){
         this.layout();
         const mouse = this.desktop.mouse;
@@ -600,9 +600,9 @@ export class ControlRichText extends Control {
         this.#drag = null;
     }
     /**
-     * Suit un glisser en cours : étend la sélection (par caractère, par mot ou par paragraphe selon le clic
-     * de départ) ou déplace la barre de défilement. Appelée à chaque mouvement et à chaque image ; le
-     * glisser s'arrête dès que le bouton gauche n'est plus tenu.
+     * Follows a drag in progress: extends the selection (by character, word or paragraph depending on the
+     * initial click) or moves the scroll bar. Called on every move and on every frame; the
+     * drag stops as soon as the left button is no longer held.
      */
     mouseDrag(){
         const drag = this.#drag;
@@ -621,7 +621,7 @@ export class ControlRichText extends Control {
 
         const point = this.#mouseText();
         const height = this.rectangleText().height;
-        // Au-dessus ou au-dessous du texte : le champ défile, un pas à la fois.
+        // Above or below the text: the field scrolls, one step at a time.
         if(point.y < 0 || point.y > height){
             const now = Date.now();
             if(now - this.#autoScroll >= AUTOSCROLL_DELAY){
@@ -630,7 +630,7 @@ export class ControlRichText extends Control {
                 this.#clampScroll();
             }
         }
-        // Hors du champ, on vise la première ou la dernière ligne visible : le défilement ci-dessus fait le reste.
+        // Outside the field, the first or the last visible line is aimed at: the scrolling above does the rest.
         const y = Math.max(0, Math.min(point.y, height - 1)) + this.#scroll;
         const hit = this.#layout.hit(point.x, y);
         let anchor = drag.start;
@@ -646,20 +646,20 @@ export class ControlRichText extends Control {
         this.#anchor = anchor;
         this.#moveTo(focus, true, rowEnd, false, false);
     }
-    /** La molette : fait défiler. Renvoie true si le champ s'en est servi (sinon la page défile). */
+    /** The wheel: scrolls. Returns true if the field used it (otherwise the page scrolls). */
     wheelScroll(deltaY){
         if(deltaY === 0) return false;
         return this.scrollBy(deltaY);
     }
 
-    // === CLAVIER ===
+    // === KEYBOARD ===
 
     /**
-     * Le champ se sert-il de cette touche ? L'adaptateur du support s'en sert pour annuler l'effet que le
-     * navigateur lui donnerait (Tab, Espace qui fait défiler, Ctrl+U…). keys : { key, shift, ctrl, alt, meta }.
-     * Copier, couper et coller ne sont pas annulés : le support les envoie par son presse-papiers.
-     * C'est le reflet de KeyboardRichText.keyDown : un raccourci ajouté là-bas doit l'être ici.
-     * En lecture seule, seuls les déplacements, Échap et Ctrl+A servent.
+     * Does the field use this key? The host adapter uses it to cancel what the
+     * browser would do with it (Tab, Space that scrolls, Ctrl+U…). keys: { key, shift, ctrl, alt, meta }.
+     * Copy, cut and paste are not cancelled: the host sends them through its clipboard.
+     * It mirrors KeyboardRichText.keyDown: a shortcut added there must be added here.
+     * When read-only, only moves, Escape and Ctrl+A are used.
      */
     acceptsKey(keys){
         const key = keys.key;
@@ -674,7 +674,7 @@ export class ControlRichText extends Control {
         }
         if(keys.alt && !keys.ctrl) return false;
         if(moves.includes(key) || key === 'Escape') return true;
-        // Maj+Suppr coupe : c'est le presse-papiers.
+        // Shift+Delete cuts: it is the clipboard.
         if(key === 'Delete') return edits && !keys.shift;
         if(key === 'Tab') return edits && this.acceptsTab;
         if(key === 'Backspace' || key === 'Enter') return edits;

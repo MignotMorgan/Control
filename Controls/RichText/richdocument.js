@@ -1,30 +1,30 @@
 import { CharStyle, ParagraphStyle } from './richstyle.js';
 
-/** Le caractère qui tient la place d'une image dans le texte. */
+/** The character that stands for an image in the text. */
 export const OBJECT = '￼';
 
 /**
- * Le document de texte enrichi : un texte, et sa mise en forme.
+ * The rich text document: a text, and its formatting.
  *
- * LE MODÈLE (un « texte à attributs », comme le format Delta de Quill) :
- *   - text       : tout le texte. '\n' termine un paragraphe ; OBJECT tient la place d'une image.
- *   - runs       : la mise en forme des caractères, par morceaux qui se suivent : { length, style, image }.
- *                  La somme des length vaut text.length. Une image est un morceau de longueur 1.
- *   - paragraphs : le style de chaque paragraphe ; il y en a toujours un de plus que de '\n'.
+ * THE MODEL (an "attributed text", like Quill's Delta format):
+ *   - text       : the whole text. '\n' ends a paragraph; OBJECT stands for an image.
+ *   - runs       : the formatting of the characters, in consecutive runs: { length, style, image }.
+ *                  The lengths add up to text.length. An image is a run of length 1.
+ *   - paragraphs : the style of each paragraph; there is always one more than there are '\n'.
  *
- * Une position est un nombre de 0 à text.length, entre deux caractères : une image compte pour un caractère.
+ * A position is a number from 0 to text.length, between two characters: an image counts as one character.
  *
- * Les tableaux runs et paragraphs ne sont jamais modifiés sur place : chaque modification en construit de
- * nouveaux. Un état du document (snapshot) est donc gratuit à garder, ce qui sert à annuler et refaire.
+ * The runs and paragraphs arrays are never changed in place: each change builds new
+ * ones. A state of the document (snapshot) is therefore free to keep, which serves undo and redo.
  *
- * UN FRAGMENT est un morceau de document, pour insérer, copier ou coller : { text, runs, paragraphs },
- * avec un style de paragraphe par '\n' du fragment (le style du paragraphe que ce '\n' termine).
+ * A FRAGMENT is a piece of document, to insert, copy or paste: { text, runs, paragraphs },
+ * with one paragraph style per '\n' of the fragment (the style of the paragraph that '\n' ends).
  */
 export class RichDocument {
     #text = "";
     #runs = [];
     #paragraphs = [ParagraphStyle.default];
-    #starts = [0];          // la position du début de chaque paragraphe
+    #starts = [0];          // the position of the start of each paragraph
 
     get text(){ return this.#text; }
     get length(){ return this.#text.length; }
@@ -32,9 +32,9 @@ export class RichDocument {
     get paragraphs(){ return this.#paragraphs; }
     get paragraphCount(){ return this.#paragraphs.length; }
 
-    // === LECTURE ===
+    // === READING ===
 
-    /** Le numéro du paragraphe qui contient une position. */
+    /** The number of the paragraph that contains a position. */
     paragraphAt(position){
         const starts = this.#starts;
         let low = 0;
@@ -47,9 +47,9 @@ export class RichDocument {
         return low;
     }
     paragraphStart(index){ return this.#starts[index]; }
-    /** La fin du paragraphe, avant son '\n'. */
+    /** The end of the paragraph, before its '\n'. */
     paragraphEnd(index){ return index + 1 < this.#starts.length ? this.#starts[index + 1] - 1 : this.#text.length; }
-    /** Le morceau qui contient le caractère d'indice index : { style, image }, ou null hors du texte. */
+    /** The run that contains the character at index: { style, image }, or null outside the text. */
     runAt(index){
         if(index < 0 || index >= this.#text.length) return null;
         let position = 0;
@@ -60,9 +60,9 @@ export class RichDocument {
         return null;
     }
     /**
-     * Le style qu'aurait un caractère tapé à cette position : celui du caractère d'avant dans le même
-     * paragraphe ; au début d'un paragraphe, celui du caractère d'après (le '\n' d'un paragraphe vide
-     * garde ainsi le style dans lequel on écrivait).
+     * The style a character typed at this position would have: the one of the character before it in the same
+     * paragraph; at the start of a paragraph, the one of the character after it (the '\n' of an empty paragraph
+     * thus keeps the style one was writing in).
      */
     styleAt(position){
         const start = this.#starts[this.paragraphAt(position)];
@@ -70,12 +70,12 @@ export class RichDocument {
         if(run === null) run = this.runAt(position - 1);
         return run === null ? CharStyle.default : run.style;
     }
-    /** L'image à l'indice index ({ url, width, height }), ou null. */
+    /** The image at index ({ url, width, height }), or null. */
     imageAt(index){
         const run = this.runAt(index);
         return run === null ? null : run.image;
     }
-    /** Le fragment [start, end[. */
+    /** The fragment [start, end[. */
     slice(start, end){
         start = this.clamp(start);
         end = this.clamp(end);
@@ -93,11 +93,11 @@ export class RichDocument {
         return Math.max(0, Math.min(Math.trunc(position), this.#text.length));
     }
 
-    // === MODIFICATION ===
+    // === CHANGES ===
 
     /**
-     * La seule porte d'entrée des modifications du texte : remplace [start, end[ par un fragment.
-     * Les paragraphes fusionnés prennent le style du dernier (celui dont le '\n' reste), comme dans Word.
+     * The only way in for changes of the text: replaces [start, end[ with a fragment.
+     * Merged paragraphs take the style of the last one (the one whose '\n' remains), as in Word.
      */
     splice(start, end, fragment){
         start = this.clamp(start);
@@ -114,14 +114,14 @@ export class RichDocument {
         this.#index();
     }
     /**
-     * Remplace [start, end[ par du texte simple, dans un style de caractères. Les nouveaux paragraphes
-     * prennent le style du paragraphe où l'on insère. Un OBJECT dans le texte est retiré : il n'aurait pas d'image.
+     * Replaces [start, end[ with plain text, in a character style. The new paragraphs
+     * take the style of the paragraph they are inserted in. An OBJECT in the text is removed: it would have no image.
      */
     replace(start, end, text, style = CharStyle.default){
         text = String(text).replace(/\r\n?/g, '\n').split(OBJECT).join('');
         this.splice(start, end, this.fragment(text, style, this.#paragraphs[this.paragraphAt(this.clamp(Math.min(start, end)))]));
     }
-    /** Un fragment de texte simple : un style de caractères, et un style pour les paragraphes qu'il termine. */
+    /** A fragment of plain text: a character style, and a style for the paragraphs it ends. */
     fragment(text, style = CharStyle.default, paragraph = ParagraphStyle.default){
         const count = text.split('\n').length - 1;
         return {
@@ -130,12 +130,12 @@ export class RichDocument {
             paragraphs: new Array(count).fill(paragraph)
         };
     }
-    /** Insère une image à une position. Elle compte pour un caractère. */
+    /** Inserts an image at a position. It counts as one character. */
     insertImage(position, url, width, height, style = CharStyle.default){
         const image = RichDocument.image({ url, width, height });
         this.splice(position, position, { text: OBJECT, runs: [{ length: 1, style, image }], paragraphs: [] });
     }
-    /** Change le style des caractères de [start, end[ : change reçoit chaque style et rend le nouveau. */
+    /** Changes the style of the characters of [start, end[: change receives each style and returns the new one. */
     setCharStyle(start, end, change){
         start = this.clamp(start);
         end = this.clamp(end);
@@ -145,16 +145,16 @@ export class RichDocument {
         const [middle, right] = this.#split(rest, end - start);
         this.#runs = this.#normalize([...left, ...middle.map(run => ({ length: run.length, style: change(run.style), image: run.image })), ...right]);
     }
-    /** Change le style des paragraphes de numéro first à last compris. */
+    /** Changes the style of the paragraphs numbered first to last included. */
     setParagraphStyle(first, last, change){
         const paragraphs = this.#paragraphs.slice();
         for(let i = Math.max(0, first); i <= Math.min(last, paragraphs.length - 1); i++) paragraphs[i] = change(paragraphs[i]);
         this.#paragraphs = paragraphs;
     }
 
-    // === ÉTATS ET ENREGISTREMENT ===
+    // === STATES AND SAVING ===
 
-    /** L'état du document, à rendre plus tard à restore(). Gratuit : les tableaux ne sont jamais modifiés sur place. */
+    /** The state of the document, to give back later to restore(). Free: the arrays are never changed in place. */
     snapshot(){ return { text: this.#text, runs: this.#runs, paragraphs: this.#paragraphs }; }
     restore(snapshot){
         this.#text = snapshot.text;
@@ -176,7 +176,7 @@ export class RichDocument {
             paragraphs: this.#paragraphs.map(paragraph => paragraph.toJSON())
         };
     }
-    /** Charge un document enregistré par toJSON. Tout ou rien : une erreur laisse le document comme il était. */
+    /** Loads a document saved by toJSON. All or nothing: an error leaves the document as it was. */
     fromJSON(json){
         if(json === null || typeof json !== 'object') throw new TypeError('RichDocument.fromJSON: an object is expected');
         if(json.version !== 1) throw new TypeError('RichDocument.fromJSON: unknown version');
@@ -199,7 +199,7 @@ export class RichDocument {
         this.#paragraphs = paragraphs;
         this.#index();
     }
-    /** Vérifie et fige la description d'une image : { url, width, height }. */
+    /** Checks and freezes the description of an image: { url, width, height }. */
     static image(values){
         if(values === null || typeof values !== 'object') throw new TypeError('RichDocument: an image is { url, width, height }');
         if(typeof values.url !== 'string' || values.url === '') throw new TypeError('RichDocument: image url must be a non-empty string');
@@ -208,9 +208,9 @@ export class RichDocument {
         return Object.freeze({ url: values.url, width: values.width, height: values.height });
     }
 
-    // === CARACTÈRES ET MOTS ===
+    // === CHARACTERS AND WORDS ===
 
-    /** La position précédente, sans s'arrêter au milieu d'un caractère codé sur deux unités (émoji). */
+    /** The previous position, without stopping in the middle of a character encoded on two units (emoji). */
     prev(position){
         const text = this.#text;
         if(position <= 0) return 0;
@@ -225,7 +225,7 @@ export class RichDocument {
         if(position < text.length && this.#isHigh(text.charCodeAt(position - 1)) && this.#isLow(text.charCodeAt(position))) position++;
         return position;
     }
-    /** Le début du mot à gauche (Ctrl+Gauche). */
+    /** The start of the word on the left (Ctrl+Left). */
     wordLeft(position){
         const text = this.#text;
         const from = position;
@@ -236,7 +236,7 @@ export class RichDocument {
         while(position > 0 && this.#kind(text[position - 1]) === kind) position--;
         return position;
     }
-    /** Le début du mot suivant (Ctrl+Droite). */
+    /** The start of the next word (Ctrl+Right). */
     wordRight(position){
         const text = this.#text;
         const length = text.length;
@@ -247,7 +247,7 @@ export class RichDocument {
         while(position < length && this.#kind(text[position]) === 0) position++;
         return position;
     }
-    /** Le mot (ou la suite d'espaces, de ponctuation, ou l'image) qui touche une position : [début, fin]. */
+    /** The word (or the run of spaces, of punctuation, or the image) touching a position: [start, end]. */
     wordAt(position){
         const text = this.#text;
         let index = -1;
@@ -263,15 +263,15 @@ export class RichDocument {
         }
         return [start, end];
     }
-    /** Le paragraphe qui contient une position, sans son '\n' : [début, fin]. */
+    /** The paragraph that contains a position, without its '\n': [start, end]. */
     paragraphRange(position){
         const index = this.paragraphAt(position);
         return [this.paragraphStart(index), this.paragraphEnd(index)];
     }
 
-    // === INTERNE ===
+    // === INTERNAL ===
 
-    /** 0 : espace ; 1 : lettre, chiffre ou _ ; 2 : ponctuation ; 3 : retour à la ligne ; 4 : image. */
+    /** 0: space; 1: letter, digit or _; 2: punctuation; 3: line break; 4: image. */
     #kind(character){
         if(character === '\n') return 3;
         if(character === OBJECT) return 4;
@@ -281,14 +281,14 @@ export class RichDocument {
     }
     #isHigh(code){ return code >= 0xD800 && code <= 0xDBFF; }
     #isLow(code){ return code >= 0xDC00 && code <= 0xDFFF; }
-    /** Recalcule le début de chaque paragraphe. */
+    /** Computes the start of each paragraph again. */
     #index(){
         const starts = [0];
         const text = this.#text;
         for(let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
         this.#starts = starts;
     }
-    /** Coupe une liste de morceaux à une position : [avant, après]. */
+    /** Cuts a list of runs at a position: [before, after]. */
     #split(runs, position){
         const left = [];
         const right = [];
@@ -305,7 +305,7 @@ export class RichDocument {
         }
         return [left, right];
     }
-    /** Réunit les morceaux voisins de même style ; une image reste un morceau à part. */
+    /** Joins neighbouring runs of the same style; an image stays a run of its own. */
     #normalize(runs){
         const result = [];
         for(const run of runs){
@@ -325,7 +325,7 @@ export class RichDocument {
             if(!(paragraph instanceof ParagraphStyle)) throw new TypeError('RichDocument: a paragraph style is expected');
         this.#checkRuns(fragment.text, fragment.runs);
     }
-    /** Les morceaux couvrent tout le texte, et les images sont exactement là où le texte a un OBJECT. */
+    /** The runs cover the whole text, and the images are exactly where the text has an OBJECT. */
     #checkRuns(text, runs){
         let position = 0;
         for(const run of runs){

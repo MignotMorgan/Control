@@ -1,41 +1,41 @@
 import { Core } from './core.js';
 
 /**
- * Le répartiteur : ce que Control fait d'une souris, d'un clavier et d'une image.
+ * The dispatcher: what Control does with a mouse, a keyboard and a frame.
  *
- * Il ne connaît aucun navigateur. browser.js (l'adaptateur) écoute le support,
- * traduit chaque événement en un appel ci-dessous, et applique la réponse
- * (annuler l'effet du navigateur, changer le curseur). Un autre support
- * (mobile, application) n'a qu'à fournir son propre adaptateur.
+ * It knows no browser. browser.js (the adapter) listens to the host,
+ * translates each event into one of the calls below, and applies the answer
+ * (cancel what the browser would do, change the cursor). Another host
+ * (mobile, application) only has to provide its own adapter.
  *
- * Conventions de Control :
- *   - x, y : position depuis le coin de ce qui contient les fenêtres : la page, ou un de ses éléments
- *     (l'adaptateur ajoute le défilement) ;
- *   - un doigt ou un stylet qui touche l'écran vaut le bouton gauche ; après un appui long, le droit (longPress) ;
- *   - button : 'left', 'middle', 'right', ou 'other' pour tout autre bouton, qui ne fait rien ;
- *   - buttons : les boutons tenus, 1 gauche + 2 droit + 4 milieu, ou null si le support ne le dit pas.
+ * Conventions of Control:
+ *   - x, y: position from the corner of what contains the windows: the page, or one of its elements
+ *     (the adapter adds the scrolling);
+ *   - a finger or a pen touching the screen acts as the left button; after a long press, as the right one (longPress);
+ *   - button: 'left', 'middle', 'right', or 'other' for any other button, which does nothing;
+ *   - buttons: the buttons held, 1 left + 2 right + 4 middle, or null if the host does not tell.
  *
- * Un « champ de texte » est le contrôle qui a le focus, s'il a les méthodes insertAtCursor(text) et
- * paste(text). Deux méthodes facultatives sont lues si le contrôle les a :
- *   - acceptsKey(keys) sur le champ de texte : true s'il se sert de la touche ;
- *   - mouseCursor() sur le contrôle survolé : le curseur à afficher ('text', 'default'...).
+ * A "text field" is the control that has the focus, if it has the methods insertAtCursor(text) and
+ * paste(text). Two optional methods are read if the control has them:
+ *   - acceptsKey(keys) on the text field: true if it uses the key;
+ *   - mouseCursor() on the hovered control: the cursor to show ('text', 'default'...).
  */
 export class Dispatcher {
-    #desktop;           // le bureau que ce répartiteur sert (core.js)
-    #outside = true;    // la souris est hors de tout contrôle, et le curseur a été rendu au support
+    #desktop;           // the desktop this dispatcher serves (core.js)
+    #outside = true;    // the mouse is outside every control, and the cursor was given back to the host
 
-    #touching = false;  // un appui long commence : les bords se saisissent de plus loin
+    #touching = false;  // a long press is starting: the edges are grabbed from further away
 
     constructor(desktop = Core){ this.#desktop = desktop; }
     get desktop(){ return this.#desktop; }
 
-    // === SOURIS, DOIGT OU STYLET ===
+    // === MOUSE, FINGER OR PEN ===
 
     /**
-     * La souris bouge. On rattrape d'abord un relâchement perdu, puis on met à
-     * jour le survol, le déplacement ou le redimensionnement en cours.
-     * Renvoie le curseur à afficher ; "" : rendre le curseur au support, la souris vient de quitter
-     * les contrôles ; null : ne pas le changer.
+     * The mouse moves. A lost release is made up for first, then the hover,
+     * the move or the resize in progress are updated.
+     * Returns the cursor to show; "": give the cursor back to the host, the mouse has just left
+     * the controls; null: do not change it.
      */
     pointerMove(x, y, buttons){
         if(buttons !== null) this.#releaseLost(buttons);
@@ -43,11 +43,11 @@ export class Dispatcher {
     }
 
     /**
-     * Un bouton est enfoncé en (x, y). Le survol est refait d'abord : un contrôle apparu sous une souris
-     * immobile, ou un toucher sans mouvement avant lui, reçoit bien l'appui. Sans position, celle du dernier
-     * mouvement sert. Un autre bouton que les trois connus ('other') ne fait rien.
-     * Renvoie true s'il faut annuler l'effet du support (le défilement
-     * automatique du bouton du milieu, dans un navigateur).
+     * A button is pressed at (x, y). The hover is computed again first: a control that appeared under a still
+     * mouse, or a touch with no move before it, does receive the press. Without a position, the one of the last
+     * move is used. A button other than the three known ones ('other') does nothing.
+     * Returns true if what the host would do must be cancelled (the automatic
+     * scrolling of the middle button, in a browser).
      */
     pointerDown(button, x = null, y = null){
         const mouse = this.#desktop.mouse;
@@ -67,7 +67,7 @@ export class Dispatcher {
         return false;
     }
 
-    /** Un bouton est relâché en (x, y) ; sans position, celle du dernier mouvement sert. */
+    /** A button is released at (x, y); without a position, the one of the last move is used. */
     pointerUp(button, x = null, y = null){
         const mouse = this.#desktop.mouse;
         if(button !== 'left' && button !== 'middle' && button !== 'right') return;
@@ -84,10 +84,10 @@ export class Dispatcher {
     }
 
     /**
-     * Le doigt est resté posé sans bouger : il lâche le bouton gauche et tient le droit, qui déplace et
-     * redimensionne. Les bords se saisissent alors de plus loin (desktop.transformation.touchGrip).
-     * Renvoie false si rien n'a changé : aucun contrôle sous le doigt, ou un contrôle déjà glissé. Sinon true :
-     * jusqu'à la fin du geste, le support annonce le bouton droit au lieu du gauche.
+     * The finger stayed down without moving: it lets go of the left button and holds the right one, which moves and
+     * resizes. The edges are then grabbed from further away (desktop.transformation.touchGrip).
+     * Returns false if nothing changed: no control under the finger, or a control already being dragged. Otherwise true:
+     * until the end of the gesture, the host reports the right button instead of the left one.
      */
     longPress(){
         const mouse = this.#desktop.mouse;
@@ -97,7 +97,7 @@ export class Dispatcher {
         this.#touching = true;
         try{ this.pointerDown('right', mouse.x, mouse.y); }
         finally{ this.#touching = false; }
-        // Le bord saisi garde sa distance au doigt : il ne saute pas sous lui.
+        // The grabbed edge keeps its distance to the finger: it does not jump under it.
         const control = transformation.control;
         if(control !== null && transformation.resize){
             const x = control.form.Inside.x + control.Absolute.x;
@@ -110,13 +110,13 @@ export class Dispatcher {
         return true;
     }
 
-    /** Le support a interrompu le geste : tout est relâché, sans clic ni dépôt. Un contrôle glissé revient à sa place. */
+    /** The host interrupted the gesture: everything is released, with neither click nor drop. A dragged control goes back to its place. */
     pointerCancel(){
         this.#abandonLeft();
         this.#releaseLost(0);
     }
 
-    /** Le pointeur n'est plus nulle part (un doigt levé) : le contrôle survolé ne l'est plus. */
+    /** The pointer is nowhere any more (a lifted finger): the hovered control no longer is. */
     pointerLeave(){
         const mousehover = this.#desktop.mousehover;
         const left = mousehover.control;
@@ -126,9 +126,9 @@ export class Dispatcher {
     }
 
     /**
-     * La molette, déjà ramenée à un déplacement (dx, dy). Elle va au contrôle
-     * survolé, et à personne hors de tout contrôle : la page défile alors.
-     * Renvoie true si le contrôle s'en est servi : la page ne doit pas défiler.
+     * The wheel, already turned into a distance (dx, dy). It goes to the hovered
+     * control, and to nobody outside every control: the page then scrolls.
+     * Returns true if the control used it: the page must not scroll.
      */
     wheel(dx, dy){
         const target = this.#desktop.mousehover.control;
@@ -137,7 +137,7 @@ export class Dispatcher {
         return false;
     }
 
-    /** Le support perd le focus : plus aucun relâchement n'arrivera, on relâche tous les boutons et les modificateurs. */
+    /** The host loses the focus: no release will come any more, every button and modifier is released. */
     blur(){
         const modifiers = this.#desktop.modifiers;
         this.#releaseLost(0);
@@ -148,19 +148,19 @@ export class Dispatcher {
         modifiers.shortcut = "";
     }
 
-    // === CLAVIER ===
+    // === KEYBOARD ===
 
     /**
-     * keys : { key, keyCode, shift, ctrl, alt, meta, capslock, repeat }. capslock : l'état du verrouillage des
-     * majuscules, ou null si le support ne le dit pas. repeat : la touche est tenue, elle se répète.
-     * Un contrôle désactivé (usable) ne reçoit aucune touche.
-     * Tab et Maj+Tab, si le contrôle ne s'en sert pas, passent au contrôle suivant ou précédent de la fenêtre.
-     * Renvoie true si le contrôle qui a le focus se sert de cette touche : le support ne doit
-     * pas s'en servir aussi (Tab qui quitte la page, Espace qui la fait défiler...).
+     * keys: { key, keyCode, shift, ctrl, alt, meta, capslock, repeat }. capslock: the state of the caps
+     * lock, or null if the host does not tell. repeat: the key is held, it repeats.
+     * A disabled control (usable) receives no key.
+     * Tab and Shift+Tab, if the control does not use them, go to the next or previous control of the window.
+     * Returns true if the control that has the focus uses this key: the host must not
+     * use it as well (Tab leaving the page, Space scrolling it...).
      */
     keyDown(keys){
         const focus = this.#focused();
-        // La réponse est calculée avant d'envoyer la touche : elle peut changer le focus.
+        // The answer is computed before sending the key: the key may change the focus.
         const used = this.#usesKey(keys);
 
         this.#readKeys(keys);
@@ -175,10 +175,10 @@ export class Dispatcher {
         return used;
     }
 
-    /** Control se servirait-il de cette touche : le contrôle qui a le focus, ou Tab pour en changer ? Comme la réponse de keyDown, sans l'envoyer. */
+    /** Would Control use this key: the control that has the focus, or Tab to change it? Same answer as keyDown, without sending the key. */
     acceptsKey(keys){ return this.#usesKey(keys) || this.#tabTarget(keys) !== null; }
 
-    /** keys : { key, keyCode, shift, ctrl, alt, meta, capslock }. */
+    /** keys: { key, keyCode, shift, ctrl, alt, meta, capslock }. */
     keyUp(keys){
         const focus = this.#focused();
 
@@ -188,16 +188,16 @@ export class Dispatcher {
         }
     }
 
-    // === TEXTE ET PRESSE-PAPIERS VENUS DU SUPPORT ===
-    // Ce que les touches seules ne donnent pas : les caractères composés par le support (accents à
-    // touche morte, méthodes de saisie, émojis) et son presse-papiers.
+    // === TEXT AND CLIPBOARD COMING FROM THE HOST ===
+    // What the keys alone do not give: the characters composed by the host (accents typed with a
+    // dead key, input methods, emoji) and its clipboard.
 
-    /** Un champ de texte a-t-il le focus ? Le support peut alors lui envoyer du texte et son presse-papiers. */
+    /** Does a text field have the focus? The host can then send it text and its clipboard. */
     acceptsText(){
         return this.#textTarget() !== null;
     }
 
-    /** Du texte écrit par le support. Renvoie true si un champ de texte l'a reçu. */
+    /** Text written by the host. Returns true if a text field received it. */
     text(text){
         const target = this.#textTarget();
         if(target === null) return false;
@@ -205,7 +205,7 @@ export class Dispatcher {
         return true;
     }
 
-    /** Le texte que le champ copie, à mettre dans le presse-papiers du support ; "" s'il n'y a rien à copier. */
+    /** The text the field copies, to put in the host clipboard; "" if there is nothing to copy. */
     copy(){
         const target = this.#textTarget();
         if(target === null || typeof target.copy !== 'function') return "";
@@ -213,7 +213,7 @@ export class Dispatcher {
         return typeof text === 'string' ? text : "";
     }
 
-    /** Comme copy, et le champ retire ce qu'il a copié. */
+    /** Like copy, and the field removes what it copied. */
     cut(){
         const target = this.#textTarget();
         if(target === null || typeof target.cut !== 'function') return "";
@@ -221,7 +221,7 @@ export class Dispatcher {
         return typeof text === 'string' ? text : "";
     }
 
-    /** Le texte du presse-papiers du support. Renvoie true si un champ de texte a le focus : le support ne doit pas le coller en plus. */
+    /** The text of the host clipboard. Returns true if a text field has the focus: the host must not paste it as well. */
     paste(text){
         const target = this.#textTarget();
         if(target === null) return false;
@@ -229,18 +229,18 @@ export class Dispatcher {
         return true;
     }
 
-    // === DÉPÔT DE FICHIERS OU DE TEXTE VENUS DU SUPPORT ===
-    // Ils renvoient, comme pointerMove, le curseur à afficher ou null.
+    // === FILES OR TEXT DROPPED FROM THE HOST ===
+    // Like pointerMove, they return the cursor to show or null.
 
-    // La cible est le contrôle sous la souris, ou son premier ancêtre qui accepte les dépôts (canDrop). Elle est
-    // prévenue par ses crochets Drop.enter, over, leave et drop (dragdrop.js). Rien de tout cela pendant qu'un
-    // contrôle de Control est lui-même glissé.
+    // The target is the control under the mouse, or its first ancestor that accepts drops (canDrop). It is
+    // told through its hooks Drop.enter, over, leave and drop (dragdrop.js). None of this while a
+    // Control control is itself being dragged.
 
-    /** Ce qui est glissé arrive au-dessus du support. */
+    /** What is dragged arrives over the host. */
     dropEnter(x, y){
         return this.dropOver(x, y);
     }
-    /** Ce qui est glissé bouge au-dessus du support. */
+    /** What is dragged moves over the host. */
     dropOver(x, y){
         const cursor = this.#move(x, y);
         if(this.#desktop.dragdrop.control === null){
@@ -249,12 +249,12 @@ export class Dispatcher {
         }
         return cursor;
     }
-    /** Ce qui est glissé quitte le support, sans être déposé. */
+    /** What is dragged leaves the host, without being dropped. */
     dropLeave(){
         if(this.#desktop.dragdrop.control === null) this.#desktop.dragDropManager.leaveTarget();
         return null;
     }
-    /** Le dépôt. data : { text, files } lus par le support, ou null s'il n'a rien pu lire. */
+    /** The drop. data: { text, files } read by the host, or null if it could not read anything. */
     drop(x, y, data){
         const dnd = this.#desktop.dragdrop;
         const cursor = this.#move(x, y);
@@ -268,18 +268,18 @@ export class Dispatcher {
         return cursor;
     }
 
-    // === IMAGE ===
+    // === FRAME ===
 
     /**
-     * Une image : effacer, mettre à jour, dessiner chaque fenêtre. Le support décide quand.
-     * On parcourt une copie de la liste : une fenêtre peut se fermer pendant une mise à jour. Fermée ou
-     * détruite, elle n'est plus dessinée.
+     * One frame: clear, update and draw each window. The host decides when.
+     * A copy of the list is walked: a window may close during an update. Once closed or
+     * destroyed, it is no longer drawn.
      */
     frame(){
         const controls = this.#desktop.controls.slice();
         for(let i = 0; i < controls.length; i++){
             if(!this.#desktop.controls.includes(controls[i])) continue;
-            // Le pinceau note l'image et ne la peint, à end(), que si elle diffère de la précédente.
+            // The painter records the frame and only paints it, at end(), if it differs from the previous one.
             const paint = controls[i].Paint;
             paint.begin();
             try{
@@ -292,9 +292,9 @@ export class Dispatcher {
         }
     }
 
-    // === INTERNE ===
+    // === INTERNAL ===
 
-    /** Le mouvement lui-même : survol, glisser-déposer, déplacement, redimensionnement, curseur. */
+    /** The move itself: hover, drag and drop, move, resize, cursor. */
     #move(x, y){
         const mouse = this.#desktop.mouse;
         mouse.x = x;
@@ -324,7 +324,7 @@ export class Dispatcher {
 
         if(dnd.control){ this.#desktop.dragDropManager.move(); }
 
-        // Le contrôle déplacé ou redimensionné a été retiré de sa fenêtre : la transformation s'arrête.
+        // The control being moved or resized was removed from its window: the transformation stops.
         if(transformation.control !== null && transformation.control.form === null) this.#clear();
         if(transformation.control === null){
             transformation.left = false;
@@ -345,7 +345,7 @@ export class Dispatcher {
             }
         }
         else if( transformation.resize ){
-            // Un redimensionnement est déjà en cours : on s'arrête là, sans toucher au curseur.
+            // A resize is already in progress: stop here, without touching the cursor.
             if(transformation.lock)return null;
             transformation.lock = true;
             transformation.control.Resize.toMouse();
@@ -353,11 +353,11 @@ export class Dispatcher {
         }
         else { transformation.control.Move.toMouse(); }
 
-        // Le glisser va au contrôle saisi, même si la souris en sort ; rien si l'appui était hors de tout contrôle.
+        // The drag goes to the grabbed control, even if the mouse leaves it; nothing if the press was outside every control.
         if(mouse.middle && mouse.middleControl !== null)
             mouse.middleControl.Mouse.dragMiddle();
 
-        // Hors de tout contrôle, le curseur appartient au support : on le lui rend une fois, puis on n'y touche plus.
+        // Outside every control, the cursor belongs to the host: it is given back once, then left alone.
         if(mousehover.control === null && transformation.control === null){
             const outside = this.#outside;
             this.#outside = true;
@@ -373,19 +373,19 @@ export class Dispatcher {
             else if(L || R) cursor = "ew-resize";
             else if(T || B) cursor = "ns-resize";
         }
-        // Quand Control ne demande rien de particulier, le contrôle survolé peut choisir son curseur.
+        // When Control asks for nothing special, the hovered control can choose its cursor.
         if(cursor === "default" && transformation.control === null && mousehover.control && typeof mousehover.control.mouseCursor === 'function')
             cursor = mousehover.control.mouseCursor();
         return cursor;
     }
 
-    /** L'épaisseur du bord à saisir. Au doigt, au plus un quart du contrôle : il reste de quoi le déplacer. */
+    /** The thickness of the edge to grab. With a finger, at most a quarter of the control: enough is left to move it. */
     #grip(size){
         const { grip, touchGrip } = this.#desktop.transformation;
         return this.#touching ? Math.max(grip, Math.min(touchGrip, size / 4)) : grip;
     }
 
-    /** Recopie dans desktop.modifiers la touche et les modificateurs d'un événement du clavier. */
+    /** Copies the key and the modifiers of a keyboard event into desktop.modifiers. */
     #readKeys(keys){
         const modifiers = this.#desktop.modifiers;
         modifiers.shift = keys.shift;
@@ -396,7 +396,7 @@ export class Dispatcher {
         if( keys.capslock != null ) modifiers.capslock = keys.capslock;
         modifiers.key = keys.key;
         modifiers.repeat = keys.repeat === true;
-        // Le raccourci en texte (« Ctrl+Shift+a ») : une touche qui est elle-même un modificateur n'y est pas répétée.
+        // The shortcut as text ("Ctrl+Shift+a"): a key that is itself a modifier is not repeated in it.
         const parts = [];
         if(modifiers.ctrl) parts.push('Ctrl');
         if(modifiers.shift) parts.push('Shift');
@@ -406,13 +406,13 @@ export class Dispatcher {
         modifiers.shortcut = parts.join('+');
     }
 
-    /** Le contrôle à qui vont les touches : celui qui a le focus, ou null s'il n'y en a pas ou s'il est désactivé. */
+    /** The control the keys go to: the one that has the focus, or null if there is none or if it is disabled. */
     #focused(){
         const focus = this.#desktop.focus;
         return focus === null || focus === undefined || focus.usable === false ? null : focus;
     }
 
-    /** Le champ de texte qui a le focus, ou null. */
+    /** The text field that has the focus, or null. */
     #textTarget(){
         const focus = this.#focused();
         if(focus === null) return null;
@@ -420,8 +420,8 @@ export class Dispatcher {
     }
 
     /**
-     * Le contrôle qui a le focus se sert-il de cette touche ? Il le dit par Keyboard.accepts ; un champ de texte,
-     * par acceptsKey ; sinon, les touches d'un champ de texte.
+     * Does the control that has the focus use this key? It tells through Keyboard.accepts; a text field,
+     * through acceptsKey; otherwise, the usual keys of a text field.
      */
     #usesKey(keys){
         const target = this.#textTarget();
@@ -440,8 +440,8 @@ export class Dispatcher {
     }
 
     /**
-     * Le contrôle où mène Tab (ou Maj+Tab), ou null si la touche n'est pas celle-là, si rien n'a le focus, ou si la
-     * fenêtre n'a pas d'autre contrôle où s'arrêter. Après le dernier vient le premier.
+     * The control Tab (or Shift+Tab) leads to, or null if it is another key, if nothing has the focus, or if the
+     * window has no other control to stop on. After the last comes the first.
      */
     #tabTarget(keys){
         const focus = this.#desktop.focus;
@@ -457,23 +457,23 @@ export class Dispatcher {
     }
 
     /**
-     * Relâche les boutons que Control croit enfoncés alors qu'ils ne le sont plus.
-     * Le support n'envoie pas le relâchement s'il a perdu le focus pendant
-     * l'appui (Alt+Tab, boîte de dialogue...) : sans cela, la fenêtre déplacée
-     * ou la carte saisie continueraient de suivre la souris.
-     * buttons : l'état réel (1 gauche, 2 droit, 4 milieu). Le relâchement passe par pointerUp, comme un vrai.
+     * Releases the buttons that Control believes are held when they no longer are.
+     * The host does not send the release if it lost the focus during
+     * the press (Alt+Tab, dialog box...): without this, the window being moved
+     * or the grabbed map would keep following the mouse.
+     * buttons: the real state (1 left, 2 right, 4 middle). The release goes through pointerUp, like a real one.
      */
     #releaseLost(buttons){
         const mouse = this.#desktop.mouse;
-        // Un relâchement rattrapé n'est pas un clic : on ne sait ni où ni quand il a eu lieu.
+        // A release made up for is not a click: nobody knows where or when it happened.
         if(mouse.left && (buttons & 1) === 0){ mouse.leftControl = null; this.pointerUp('left'); }
         if(mouse.right && (buttons & 2) === 0) this.pointerUp('right');
         if(mouse.middle && (buttons & 4) === 0) this.pointerUp('middle');
     }
 
     /**
-     * Le bouton gauche est lâché sans que ce soit un clic ni un dépôt. Un contrôle saisi pour un glisser-déposer
-     * n'a pas encore reçu leftDown : il ne reçoit rien. Les autres l'ont reçu : leftUp le termine.
+     * The left button is let go, and it is neither a click nor a drop. A control grabbed for a drag and drop
+     * has not received leftDown yet: it receives nothing. The others have: leftUp ends it.
      */
     #abandonLeft(){
         const dnd = this.#desktop.dragdrop;
@@ -496,7 +496,7 @@ export class Dispatcher {
                 mousehover.control.Mouse.leftDown();
             }
         } else {
-            // Un appui hors de tout contrôle : plus aucun contrôle n'a le focus, et les touches ne vont plus à personne.
+            // A press outside every control: no control has the focus any more, and the keys go to nobody.
             this.#desktop.focus = null;
         }
     }
@@ -525,7 +525,7 @@ export class Dispatcher {
         mouse.leftControl = null;
     }
 
-    /** Le bouton gauche est relâché sur released : un clic s'il avait été appuyé sur lui, et que leftUp ne l'a pas retiré. */
+    /** The left button is released on released: a click if it had been pressed on it, and if leftUp did not remove it. */
     #click(pressed, released){
         this.#desktop.mouse.leftControl = null;
         if(pressed !== null && pressed === released && released.desktop === this.#desktop) released.Mouse.click();

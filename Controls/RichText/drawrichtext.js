@@ -1,12 +1,12 @@
 import { Draw } from '../../draw.js';
 import { ThemeImages } from '../../theme.js';
 
-const MARKER_GAP = 6;     // px entre la puce ou le numéro et le texte
+const MARKER_GAP = 6;     // px between the bullet or the number and the text
 
 /**
- * Le dessin d'un ControlRichText : le fond et les enfants, puis, dans le rectangle de texte, les images,
- * la sélection, le texte avec ses soulignements, les puces, le curseur, et enfin la barre de défilement.
- * Seules les lignes visibles sont dessinées.
+ * The drawing of a ControlRichText: the background and the children, then, in the text rectangle, the images,
+ * the selection, the text with its underlines, the bullets, the cursor, and finally the scroll bar.
+ * Only the visible lines are drawn.
  */
 export class DrawRichText extends Draw {
     draw(){
@@ -33,7 +33,7 @@ export class DrawRichText extends Draw {
         });
         this.drawScrollbar();
     }
-    /** Les numéros de la première et de la dernière ligne visibles, même en partie. */
+    /** The numbers of the first and last visible lines, even partly. */
     visibleLines(lines, scroll, height){
         let first = 0;
         while(first < lines.length - 1 && lines[first].top + lines[first].height <= scroll) first++;
@@ -41,7 +41,7 @@ export class DrawRichText extends Draw {
         while(last < lines.length - 1 && lines[last + 1].top < scroll + height) last++;
         return { first, last };
     }
-    /** Les images d'une ligne, posées sur sa ligne de base ; un cadre gris tant que l'image n'est pas chargée. */
+    /** The images of a line, standing on its baseline; a grey frame while the image is not loaded. */
     drawImages(line, x, top){
         const paint = this.control.Paint;
         for(const segment of line.segments){
@@ -56,7 +56,7 @@ export class DrawRichText extends Draw {
             }
         }
     }
-    /** Le fond de ce qui est sélectionné, ligne par ligne ; plus pâle quand le champ n'a pas le focus. */
+    /** The background of what is selected, line by line; paler when the field does not have the focus. */
     drawSelection(lines, visible, x, top){
         const control = this.control;
         if(!control.hasSelection()) return;
@@ -71,13 +71,13 @@ export class DrawRichText extends Draw {
                 if(start > line.end || end < line.start) continue;
                 const left = control.xOf(i, Math.max(start, line.start));
                 let right = control.xOf(i, Math.min(end, line.end));
-                // Le retour à la ligne sélectionné se voit comme un petit bloc en fin de ligne.
+                // The selected line break shows as a small block at the end of the line.
                 if(end > line.end && text[line.end] === '\n') right += Math.round(control.font.size * 0.4);
                 if(right > left) paint.fillRectangle(x + left, top + line.top, right - left, line.height, control.selectionColor);
             }
         });
     }
-    /** Le texte d'une ligne, segment par segment, avec la puce ou le numéro, le souligné et le barré. */
+    /** The text of a line, segment by segment, with the bullet or the number, the underline and the strike. */
     drawLineText(lines, index, x, top){
         const line = lines[index];
         const control = this.control;
@@ -86,7 +86,7 @@ export class DrawRichText extends Draw {
         if(line.marker !== null){
             const document = control.document;
             const font = control.fontFor(document.styleAt(line.start), document.paragraphs[line.paragraph]);
-            // La puce ou le numéro : aligné à droite, juste avant le texte.
+            // The bullet or the number: aligned to the right, just before the text.
             const metrics = paint.measureText(line.marker, font);
             paint.drawText(x + line.x - MARKER_GAP - (metrics ? metrics.width : 0), baseline, line.marker, font);
         }
@@ -96,7 +96,7 @@ export class DrawRichText extends Draw {
             const font = segment.font;
             paint.drawText(left, baseline, segment.text, font);
             const thickness = Math.max(1, Math.round(font.size / 14));
-            // Les espaces de fin de ligne ne sont ni soulignés ni barrés.
+            // The spaces at the end of a line are neither underlined nor struck.
             const width = segment.end === line.end ? control.xOf(index, segment.start + segment.text.trimEnd().length) - segment.x : segment.width;
             if(segment.style.underline){
                 const y = Math.round(baseline + Math.max(2, font.size * 0.12)) + 0.5;
@@ -108,7 +108,7 @@ export class DrawRichText extends Draw {
             }
         }
     }
-    /** Le curseur clignotant, de la hauteur de sa ligne : seulement si le champ a le focus et peut être modifié. */
+    /** The blinking cursor, as high as its line: only if the field has the focus and can be changed. */
     drawCursor(x, top){
         const control = this.control;
         if(control.readonly) return;

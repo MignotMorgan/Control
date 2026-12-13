@@ -1,6 +1,6 @@
 import { Mouse, Keyboard } from '../../input.js';
 
-/** La souris d'un ControlRichText : clic, Maj+clic, glisser, double et triple clic, molette. */
+/** The mouse of a ControlRichText: click, Shift+click, drag, double and triple click, wheel. */
 export class MouseRichText extends Mouse {
     leftDown(){
         super.leftDown();
@@ -10,7 +10,7 @@ export class MouseRichText extends Mouse {
         super.leftUp();
         this.control.mouseUp();
     }
-    /** Pendant un glisser, étend la sélection jusqu'à la souris. */
+    /** During a drag, extends the selection up to the mouse. */
     hover(){
         super.hover();
         this.control.mouseDrag();
@@ -21,8 +21,8 @@ export class MouseRichText extends Mouse {
 }
 
 /**
- * Le clavier d'un ControlRichText : raccourcis, déplacements, suppressions, puis saisie.
- * En lecture seule, seuls les déplacements, la sélection et la copie agissent.
+ * The keyboard of a ControlRichText: shortcuts, moves, deletions, then typing.
+ * When read-only, only moves, selecting and copying work.
  */
 export class KeyboardRichText extends Keyboard {
     keyDown(){
@@ -33,9 +33,9 @@ export class KeyboardRichText extends Keyboard {
         if(typeof key !== 'string' || key.length === 0) return;
 
         const shift = modifiers.shift;
-        // Ctrl+Alt est AltGr sur un clavier Windows : il tape des caractères (@, €), ce n'est pas un raccourci.
+        // Ctrl+Alt is AltGr on a Windows keyboard: it types characters (@, €), it is not a shortcut.
         const command = (modifiers.ctrl || modifiers.meta) && !modifiers.alt;
-        // Alt seul : la touche est un raccourci du support (Alt+flèche gauche : la page précédente), pas pour le champ.
+        // Alt alone: the key is a shortcut of the host (Alt+Left: the previous page), not for the field.
         if(modifiers.alt && !modifiers.ctrl) return;
 
         if(command){
@@ -72,13 +72,13 @@ export class KeyboardRichText extends Keyboard {
             case 'Enter': control.insertParagraph(); return;
             case 'Tab':
                 if(command || modifiers.alt || !control.acceptsTab) return;
-                // Dans une liste, Tab change le retrait ; ailleurs, il insère tabText.
+                // In a list, Tab changes the indent; elsewhere, it inserts tabText.
                 if(control.currentParagraphStyle().list !== 'none'){ if(shift) control.outdent(); else control.indent(); }
                 else if(!shift) control.insertAtCursor(control.tabText);
                 return;
         }
 
-        // Un caractère : la touche elle-même. Alt seul et les raccourcis ne tapent rien.
+        // A character: the key itself. Alt alone and shortcuts type nothing.
         const altGr = modifiers.ctrl && modifiers.alt;
         if(!command && (!modifiers.alt || altGr) && [...key].length === 1) control.insertAtCursor(key);
     }

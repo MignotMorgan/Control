@@ -4,12 +4,12 @@ import { DrawRichText } from './drawrichtext.js';
 import { MouseRichText, KeyboardRichText } from './inputrichtext.js';
 
 /**
- * Le point d'entrée du texte enrichi : la fabrique, et tout ce que le dossier exporte.
+ * The entry point of the rich text: the factory, and everything the folder exports.
  *
  *   import { FactoryRichText } from 'Control/Controls/RichText/factoryrichtext.js';
  *   const editor = new FactoryRichText().create(20, 20, 500, 300);
  *   form.add(editor);
- *   editor.insertAtCursor('Bonjour');
+ *   editor.insertAtCursor('Hello');
  */
 export class FactoryRichText extends Factory {
     createControl(){ return new ControlRichText(); }

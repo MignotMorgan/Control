@@ -1,12 +1,12 @@
 /**
- * Les styles du texte enrichi.
+ * The styles of the rich text.
  *
- * Un style est immuable et partagé : mille caractères en gras rouge pointent vers le même objet
- * (patron « Flyweight »). On ne crée jamais un style avec new : on le demande à get(), qui rend
- * toujours le même objet pour les mêmes valeurs. Deux styles égaux sont donc le même objet (===).
+ * A style is immutable and shared: a thousand characters in bold red point to the same object
+ * (the Flyweight pattern). A style is never created with new: it is asked from get(), which always
+ * returns the same object for the same values. Two equal styles are therefore the same object (===).
  */
 
-// Les vérifications des valeurs d'un style de caractère.
+// The checks of the values of a character style.
 function checkFlag(value, name){
     if(value === undefined || value === null) return false;
     if(typeof value !== 'boolean') throw new TypeError(`CharStyle: ${name} must be a boolean`);
@@ -23,7 +23,7 @@ function checkSize(value){
     return value;
 }
 
-/** Le style d'un caractère. Une valeur null veut dire : celle du thème du contrôle. */
+/** The style of a character. A null value means: the one of the control's theme. */
 export class CharStyle {
     static #cache = new Map();
     #bold;
@@ -52,15 +52,15 @@ export class CharStyle {
     get color(){ return this.#color; }
     get size(){ return this.#size; }
     get family(){ return this.#family; }
-    /** Une chaîne qui identifie le style : deux styles égaux ont la même. */
+    /** A string that identifies the style: two equal styles have the same one. */
     get key(){ return this.#key; }
 
-    /** Le style par défaut : rien de particulier, tout vient du thème. */
+    /** The default style: nothing special, everything comes from the theme. */
     static get default(){ return CharStyle.get({}); }
 
     /**
-     * Le style qui a ces valeurs. Les valeurs absentes prennent leur défaut ; une valeur invalide lève une erreur.
-     * values : { bold, italic, underline, strike : booléens ; color, family : textes ou null ; size : nombre > 0 ou null }.
+     * The style that has these values. Missing values take their default; an invalid value throws an error.
+     * values: { bold, italic, underline, strike: booleans; color, family: texts or null; size: number > 0 or null }.
      */
     static get(values){
         const clean = {
@@ -80,11 +80,11 @@ export class CharStyle {
         }
         return style;
     }
-    /** Le même style avec quelques valeurs changées : style.with({ bold: true }). */
+    /** The same style with a few values changed: style.with({ bold: true }). */
     with(patch){
         return CharStyle.get({ ...this.toJSON(), ...patch });
     }
-    /** Seulement ce qui diffère du défaut. */
+    /** Only what differs from the default. */
     toJSON(){
         const json = {};
         if(this.#bold) json.bold = true;
@@ -103,7 +103,7 @@ const LISTS = ['none', 'bullet', 'number'];
 export const MAX_HEADING = 3;
 export const MAX_INDENT = 8;
 
-// Les vérifications des valeurs d'un style de paragraphe.
+// The checks of the values of a paragraph style.
 function checkChoice(value, choices, name){
     if(value === undefined || value === null) return choices[0];
     if(!choices.includes(value)) throw new TypeError(`ParagraphStyle: ${name} must be one of ${choices.join(', ')}`);
@@ -115,7 +115,7 @@ function checkLevel(value, max, name){
     return value;
 }
 
-/** Le style d'un paragraphe : alignement, liste, niveau de titre (0 : texte normal), retrait. */
+/** The style of a paragraph: alignment, list, heading level (0: normal text), indent. */
 export class ParagraphStyle {
     static #cache = new Map();
     #align;
@@ -139,7 +139,7 @@ export class ParagraphStyle {
 
     static get default(){ return ParagraphStyle.get({}); }
 
-    /** values : { align : 'left' | 'center' | 'right' ; list : 'none' | 'bullet' | 'number' ; heading : 0 à 3 ; indent : 0 à 8 }. */
+    /** values: { align: 'left' | 'center' | 'right'; list: 'none' | 'bullet' | 'number'; heading: 0 to 3; indent: 0 to 8 }. */
     static get(values){
         const clean = {
             align: checkChoice(values.align, ALIGNS, 'align'),

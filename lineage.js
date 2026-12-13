@@ -5,8 +5,8 @@ export class Lineage {
     #children = [];
     #parent = null;
     #form = null;
-    #desktop = null; // le bureau de la dernière fenêtre : un contrôle retiré y a peut-être encore le focus
-    #max = -1; // -1 : illimité ; 0 : aucun enfant
+    #desktop = null; // the desktop of the last window: a removed control may still have the focus there
+    #max = -1; // -1: unlimited; 0: no child
     constructor(control){
         this.#control = control;
     }
@@ -15,23 +15,23 @@ export class Lineage {
     get parent(){ return this.#parent; }
     get form(){ return this.#form; }
     get max(){ return this.#max; }
-    /** Ce contrôle est une fenêtre (Form) : il devient la fenêtre de toute sa branche. Une fenêtre n'a pas de parent. */
+    /** This control is a window (Form): it becomes the window of its whole branch. A window has no parent. */
     becomeForm(){
         if(this.#parent !== null) throw new Error('Lineage.becomeForm(): the control has a parent');
         this.#setForm(this.control);
     }
     unlimited(){ this.#max = -1; }
     none(){ this.#max = 0; }
-    /** value : le nombre d'enfants au plus, -1 pour illimité. Les enfants déjà là restent, même s'ils sont plus nombreux. */
+    /** value: the maximum number of children, -1 for unlimited. The children already there stay, even if there are more. */
     setMax(value){
         if(!Number.isInteger(value) || value < -1) throw new Error('Lineage.setMax(value): value must be an integer >= -1');
         this.#max = value;
     }
     /**
-     * Ce contrôle accepterait-il cet enfant ? Sans aucun effet : add et le
-     * glisser-déposer le demandent avant de toucher à quoi que ce soit.
-     * Refusé : rien, une fenêtre (Form, l'enfant de personne), lui-même, un de ses
-     * ancêtres (ce serait une boucle), ou plus de place (max). Un enfant déjà là est toujours accepté.
+     * Would this control accept this child? With no effect at all: add and the
+     * drag and drop ask it before touching anything.
+     * Refused: nothing, a window (Form, nobody's child), itself, one of its
+     * ancestors (it would be a loop), or no room left (max). A child already there is always accepted.
      */
     accepts(control){
         if(!control) return false;
@@ -46,7 +46,7 @@ export class Lineage {
         if(control.parent === this.control) return true;
         if(control.parent) control.parent.Lineage.remove(control);
 
-        // Un enfant fixe se range derrière les déplaçables, mais devant les fixes déjà là.
+        // A fixed child goes behind the movable ones, but in front of the fixed ones already there.
         const children = this.children;
         const first = control.canMove ? -1 : children.findIndex(child => child.canMove);
         if(first === -1) children.push(control);
@@ -65,31 +65,31 @@ export class Lineage {
         return true;
     }
     /**
-     * Appelées une fois ce contrôle ajouté à un parent, ou retiré de son parent. Elles ne font rien :
-     * à remplacer pour réagir. Passer d'un parent à un autre appelle onRemoved, puis onAdded.
-     * Ne pas y ajouter ni retirer de contrôle : l'arbre n'a pas fini de changer. Pendant un add,
-     * onRemoved est appelée avant que le contrôle soit rangé chez son nouveau parent.
+     * Called once this control is added to a parent, or removed from its parent. They do nothing:
+     * override them to react. Going from one parent to another calls onRemoved, then onAdded.
+     * Do not add or remove controls in them: the tree has not finished changing. During an add,
+     * onRemoved is called before the control is placed under its new parent.
      */
     onAdded(){}
     onRemoved(){}
-    /** Ce contrôle vient d'arriver chez ce parent : toute sa branche prend la fenêtre du parent, puis il se replace. */
+    /** This control has just arrived under this parent: its whole branch takes the window of the parent, then it is placed again. */
     #added(parent){
         const form = parent.Lineage.form;
-        // Il change de bureau : l'ancien ne doit plus pointer vers lui.
+        // It changes desktop: the old one must no longer point to it.
         if(form !== null && this.#desktop !== null && this.#desktop !== form.desktop) this.release();
         this.#parent = parent;
         this.#setForm(form);
-        // Move.to replace aussi les enfants, et ceux-ci les leurs : un seul appel suffit pour toute la branche.
+        // Move.to also places the children, and those their own: a single call is enough for the whole branch.
         this.control.Move.parentMove();
         this.onAdded();
     }
-    /** Ce contrôle vient de quitter son parent : plus de parent, ni de fenêtre pour toute sa branche. */
+    /** This control has just left its parent: no more parent, nor window for its whole branch. */
     #removed(){
         this.#parent = null;
         this.#setForm(null);
         this.onRemoved();
     }
-    /** Donne cette fenêtre (ou null) au contrôle et à tous ses descendants. */
+    /** Gives this window (or null) to the control and to all its descendants. */
     #setForm(form){
         this.#form = form;
         if(form !== null) this.#desktop = form.desktop;
@@ -98,9 +98,9 @@ export class Lineage {
     }
 
     /**
-     * Met cet enfant au premier plan : à la fin de la liste, il est dessiné en dernier et touché
-     * en premier par la souris. Seul un enfant qu'on peut déplacer (canMove) change de place.
-     * Le parent fait de même chez le sien, jusqu'à la fenêtre.
+     * Brings this child to the front: at the end of the list, it is drawn last and reached
+     * first by the mouse. Only a child that can be moved (canMove) changes place.
+     * The parent does the same under its own, up to the window.
      */
     bringToFront(control){
         if(!control) return;
@@ -114,15 +114,15 @@ export class Lineage {
         if(this.parent !== null) this.parent.Lineage.bringToFront(this.control);
     }
     /**
-     * Libère tout ce qui pointe vers ce contrôle ou l'un de ses descendants :
-     * le focus (remis à null), le survol (avec leave), le bouton du milieu
-     * (avec middleUp), la transformation en cours, le glisser-déposer
-     * (le contrôle glissé revient à sa place). Utilisé par Form.close() et
-     * Control.dispose() ; pas par remove(), qui ne fait que déplacer.
+     * Releases everything that points to this control or to one of its descendants:
+     * the focus (back to null), the hover (with leave), the middle button
+     * (with middleUp), the transformation in progress, the drag and drop
+     * (the dragged control goes back to its place). Used by Form.close() and
+     * Control.dispose(); not by remove(), which only moves.
      */
     release(){
         const desktop = this.#desktop;
-        if(desktop === null) return; // jamais venu dans une fenêtre : rien ne pointe vers lui
+        if(desktop === null) return; // never been in a window: nothing points to it
         const mine = control => control !== null && control !== undefined && control.Lineage.isWithin(this.control);
         const mouse = desktop.mouse;
         const mousehover = desktop.mousehover;
@@ -150,20 +150,20 @@ export class Lineage {
         if(mine(dnd.control)) desktop.dragDropManager.restore();
         else if(mine(dnd.target)) dnd.target = null;
     }
-    /** Ce contrôle est-il dans container ? Vrai aussi s'il est container lui-même. */
+    /** Is this control in container? Also true if it is container itself. */
     isWithin(container){
         const parent = this.parent;
         return this.control === container || (parent !== null && parent.Lineage.isWithin(container));
     }
     /**
-     * Les descendants où s'arrête la touche Tab, dans l'ordre de lecture : de haut en bas, puis de gauche à droite.
-     * L'ordre des enfants ne convient pas : bringToFront le change à chaque clic. Ceux d'un même contrôle restent groupés.
+     * The descendants the Tab key stops on, in reading order: from top to bottom, then from left to right.
+     * The order of the children will not do: bringToFront changes it on every click. Those of the same control stay together.
      */
     tabStops(){
         const rest = this.children.filter(child => child.visible && child.enabled).sort((a, b) => a.Absolute.y - b.Absolute.y);
         const stops = [];
         while(rest.length > 0){
-            // Une rangée : ceux qui commencent au-dessus du milieu du premier, même décalés de quelques pixels.
+            // A row: those that start above the middle of the first one, even a few pixels apart.
             const middle = rest[0].Absolute.y + rest[0].Size.height / 2;
             const count = Math.max(1, rest.filter(child => child.Absolute.y < middle).length);
             const row = rest.splice(0, count).sort((a, b) => a.Absolute.x - b.Absolute.x);
@@ -175,7 +175,7 @@ export class Lineage {
         return stops;
     }
     updateChildren(){
-        // Une copie : un enfant qui se retire pendant sa mise à jour ne fait pas sauter le suivant.
+        // A copy: a child that removes itself during its update does not skip the next one.
         const children = this.children.slice();
         for(let i = 0; i < children.length; i++)
             children[i].update();

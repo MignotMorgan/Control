@@ -1,32 +1,32 @@
 import { OBJECT } from './richdocument.js';
 
-export const INDENT_WIDTH = 24;      // px par niveau de retrait
-export const MARKER_WIDTH = 24;      // px réservés à la puce ou au numéro d'une liste
+export const INDENT_WIDTH = 24;      // px per indent level
+export const MARKER_WIDTH = 24;      // px kept for the bullet or the number of a list
 const HEADING_SCALE = [1, 2, 1.5, 1.17];
-const MIN_WIDTH = 20;                // largeur minimale d'une ligne, même très en retrait
+const MIN_WIDTH = 20;                // minimum width of a line, even deeply indented
 const CACHE_LIMIT = 5000;
 
 /**
- * La mise en page d'un RichDocument : ses lignes affichées, avec leur position et leur taille.
+ * The layout of a RichDocument: its displayed lines, with their position and their size.
  *
- * Elle ne dessine rien et ne connaît aucune surface : on lui donne une fonction measure(text, font)
- * qui rend une largeur en pixels. font est { family, size, style, color }, comme dans le thème.
+ * It draws nothing and knows no surface: it is given a function measure(text, font)
+ * that returns a width in pixels. font is { family, size, style, color }, as in the theme.
  *
- * UNE LIGNE :
+ * A LINE:
  *   { paragraph, first, start, end, top, height, ascent, x, width, segments, marker }
- *   - [start, end[ dans le texte, sans le '\n' ; deux lignes repliées se touchent (end de l'une = start de l'autre) ;
- *   - top, height : en pixels depuis le haut du document ; ascent : de top à la ligne de base ;
- *   - x : le début du texte (après retrait et alignement) ; width : la largeur du texte, espaces de fin compris ;
- *   - marker : la puce ou le numéro, sur la première ligne d'un élément de liste, sinon null.
- * UN SEGMENT : un morceau de ligne d'une seule police, ou une image :
+ *   - [start, end[ in the text, without the '\n'; two wrapped lines touch (end of one = start of the other);
+ *   - top, height: in pixels from the top of the document; ascent: from top to the baseline;
+ *   - x: the start of the text (after indent and alignment); width: the width of the text, trailing spaces included;
+ *   - marker: the bullet or the number, on the first line of a list item, otherwise null.
+ * A SEGMENT: a piece of a line in a single font, or an image:
  *   { start, end, text, font, style, image, x, width, height }
  */
 export class RichLayout {
     #measure;
     #lines = [];
     #height = 0;
-    #widths = new Map();     // les largeurs déjà mesurées
-    #fonts = new Map();      // les polices déjà résolues
+    #widths = new Map();     // the widths already measured
+    #fonts = new Map();      // the fonts already resolved
     #base = null;
     #spacing = 1.2;
 
@@ -34,14 +34,14 @@ export class RichLayout {
         this.#measure = measure;
     }
     get lines(){ return this.#lines; }
-    /** La hauteur totale du document mis en page. */
+    /** The total height of the laid out document. */
     get height(){ return this.#height; }
-    /** Oublie les largeurs déjà mesurées : ce qui mesure le texte a changé. */
+    /** Forgets the widths already measured: what measures the text has changed. */
     forget(){ this.#widths.clear(); }
 
     /**
-     * Met en page le document dans une largeur. base : la police par défaut { family, size, color } ;
-     * spacing : la hauteur d'une ligne en multiple de la taille de sa plus grande police.
+     * Lays out the document in a width. base: the default font { family, size, color };
+     * spacing: the height of a line as a multiple of the size of its largest font.
      */
     build(document, width, base, spacing){
         if(this.#base === null || this.#base.family !== base.family || this.#base.size !== base.size || this.#base.color !== base.color) this.#fonts.clear();
@@ -50,7 +50,7 @@ export class RichLayout {
         if(this.#widths.size > CACHE_LIMIT) this.#widths.clear();
 
         const lines = [];
-        const counters = [];     // le numéro en cours pour chaque niveau de retrait
+        const counters = [];     // the current number for each indent level
         let top = 0;
         for(let index = 0; index < document.paragraphCount; index++){
             const style = document.paragraphs[index];
@@ -77,7 +77,7 @@ export class RichLayout {
 
     // === POSITIONS ===
 
-    /** La ligne qui contient une position. rowEnd : entre deux lignes repliées, prendre la fin de la première. */
+    /** The line that contains a position. rowEnd: between two wrapped lines, take the end of the first one. */
     lineOf(position, rowEnd = false){
         const lines = this.#lines;
         let low = 0;
@@ -90,7 +90,7 @@ export class RichLayout {
         if(rowEnd && low > 0 && lines[low].start === position && lines[low - 1].end === position) low--;
         return low;
     }
-    /** L'abscisse d'une position dans une ligne. */
+    /** The x coordinate of a position in a line. */
     xOf(index, position){
         const line = this.#lines[index];
         let x = line.x;
@@ -101,13 +101,13 @@ export class RichLayout {
         }
         return x;
     }
-    /** Où dessiner le curseur : { line, x, top, height }. */
+    /** Where to draw the cursor: { line, x, top, height }. */
     caret(position, rowEnd = false){
         const index = this.lineOf(position, rowEnd);
         const line = this.#lines[index];
         return { line: index, x: this.xOf(index, position), top: line.top, height: line.height };
     }
-    /** La ligne à une hauteur y ; au-dessus : la première, au-dessous : la dernière. */
+    /** The line at a height y; above: the first one, below: the last one. */
     lineAtY(y){
         const lines = this.#lines;
         let low = 0;
@@ -119,7 +119,7 @@ export class RichLayout {
         }
         return low;
     }
-    /** La position la plus proche d'une abscisse dans une ligne : { position, rowEnd }. */
+    /** The position closest to an x coordinate in a line: { position, rowEnd }. */
     positionInLine(index, x){
         const lines = this.#lines;
         const line = lines[index];
@@ -132,7 +132,7 @@ export class RichLayout {
                 continue;
             }
             if(x >= segment.x + segment.width){ position = segment.end; continue; }
-            // Dans ce segment : le plus grand nombre de caractères dont la largeur ne dépasse pas x, puis l'arrondi au plus proche.
+            // In this segment: the largest number of characters whose width does not exceed x, then the closest of the two.
             const text = segment.text;
             const inside = x - segment.x;
             let low = 0;
@@ -155,14 +155,14 @@ export class RichLayout {
         const rowEnd = position === line.end && position > line.start && index + 1 < lines.length && lines[index + 1].start === line.end;
         return { position, rowEnd };
     }
-    /** La position sous un point (x, y) du document. */
+    /** The position under a point (x, y) of the document. */
     hit(x, y){
         return this.positionInLine(this.lineAtY(y), x);
     }
 
-    // === POLICES ET MESURES ===
+    // === FONTS AND MEASURES ===
 
-    /** La police d'un caractère : son style, le niveau de titre de son paragraphe, et la police par défaut. */
+    /** The font of a character: its style, the heading level of its paragraph, and the default font. */
     fontFor(style, paragraph){
         const key = style.key + '|' + paragraph.heading;
         let font = this.#fonts.get(key);
@@ -184,7 +184,7 @@ export class RichLayout {
         }
         return font;
     }
-    /** La largeur d'un texte dans une police ; chaque couple (police, texte) n'est mesuré qu'une fois. */
+    /** The width of a text in a font; each pair (font, text) is only measured once. */
     width(text, font){
         if(text.length === 0) return 0;
         const key = font.key + '|' + text;
@@ -195,17 +195,17 @@ export class RichLayout {
         }
         return width;
     }
-    /** La hauteur d'une ligne de cette police, et la part au-dessus de la ligne de base. */
+    /** The height of a line in this font, and the part above the baseline. */
     metrics(font){
         const height = Math.max(1, Math.round(font.size * this.#spacing));
         const ascent = Math.round(height / 2 + font.size * 0.35);
         return { height, ascent, descent: height - ascent };
     }
 
-    // === INTERNE ===
+    // === INTERNAL ===
 
     #isHigh(code){ return code >= 0xD800 && code <= 0xDBFF; }
-    /** La puce ou le numéro d'un paragraphe, en tenant le compte par niveau de retrait. */
+    /** The bullet or the number of a paragraph, keeping the count for each indent level. */
     #marker(style, counters){
         if(style.list === 'number'){
             counters.length = style.indent + 1;
@@ -216,8 +216,8 @@ export class RichLayout {
         return style.list === 'bullet' ? '•' : null;
     }
     /**
-     * Découpe un paragraphe en « atomes » : un mot avec les espaces qui le suivent, ou une image, dans une
-     * seule police. glue : pas de coupure possible avant cet atome (il continue le mot précédent).
+     * Splits a paragraph into "atoms": a word with the spaces that follow it, or an image, in a
+     * single font. glue: no possible break before this atom (it continues the previous word).
      */
     #atoms(document, index){
         const start = document.paragraphStart(index);
@@ -226,7 +226,7 @@ export class RichLayout {
         const text = document.text;
         const atoms = [];
         let position = 0;
-        let previousEndsWord = false;     // l'atome précédent finit par une lettre : le suivant peut le continuer
+        let previousEndsWord = false;     // the previous atom ends with a letter: the next one may continue it
         for(const run of document.runs){
             const runStart = position;
             const runEnd = position + run.length;
@@ -255,12 +255,12 @@ export class RichLayout {
         }
         return atoms;
     }
-    /** La largeur d'un atome ; visible : sans ses espaces de fin. Une image trop large est réduite à la place disponible. */
+    /** The width of an atom; visible: without its trailing spaces. An image that is too wide is reduced to the room available. */
     #atomWidth(atom, room, visible = false){
         if(atom.image !== null) return Math.min(atom.image.width, room);
         return this.width(visible && atom.spaces > 0 ? atom.text.slice(0, atom.text.length - atom.spaces) : atom.text, atom.font);
     }
-    /** Replie un paragraphe : rend, pour chaque ligne, la liste de ses atomes. */
+    /** Wraps a paragraph: returns, for each line, the list of its atoms. */
     #breakParagraph(document, index, room){
         const atoms = this.#atoms(document, index);
         const rows = [[]];
@@ -269,7 +269,7 @@ export class RichLayout {
         const newRow = () => { rows.push([]); used = 0; };
 
         for(let i = 0; i < atoms.length; ){
-            // Une unité : un atome et ceux qui lui sont collés (un mot écrit en plusieurs styles).
+            // A unit: an atom and those glued to it (a word written in several styles).
             let last = i;
             while(last + 1 < atoms.length && atoms[last + 1].glue) last++;
             let unit = 0;
@@ -279,7 +279,7 @@ export class RichLayout {
             if(unit <= room){
                 for(let j = i; j <= last; j++) add(atoms[j]);
             } else {
-                // Plus large que la ligne à elle seule : on coupe au caractère.
+                // Wider than the line on its own: it is cut at a character.
                 for(let j = i; j <= last; j++){
                     let rest = atoms[j];
                     while(rest !== null){
@@ -302,7 +302,7 @@ export class RichLayout {
         }
         return rows;
     }
-    /** Le plus grand nombre de caractères du début de text qui tient dans room. */
+    /** The largest number of characters from the start of text that fits in room. */
     #fit(text, font, room){
         let low = 0;
         let high = text.length;
@@ -314,7 +314,7 @@ export class RichLayout {
         if(low > 0 && low < text.length && this.#isHigh(text.charCodeAt(low - 1))) low--;
         return low;
     }
-    /** Fait une ligne d'une liste d'atomes : ses segments, sa hauteur, sa ligne de base. */
+    /** Makes a line from a list of atoms: its segments, its height, its baseline. */
     #finishLine(document, index, atoms, room){
         const paragraph = document.paragraphs[index];
         const segments = [];
@@ -332,7 +332,7 @@ export class RichLayout {
         let width = 0;
         for(const segment of segments){
             if(segment.image !== null){
-                // Une image trop large est réduite, en gardant ses proportions ; elle repose sur la ligne de base.
+                // An image that is too wide is reduced, keeping its proportions; it stands on the baseline.
                 segment.width = Math.min(segment.image.width, room);
                 segment.height = segment.image.height * segment.width / segment.image.width;
                 ascent = Math.max(ascent, Math.ceil(segment.height));
@@ -347,13 +347,13 @@ export class RichLayout {
         }
         const start = atoms.length > 0 ? atoms[0].start : document.paragraphStart(index);
         const end = atoms.length > 0 ? atoms[atoms.length - 1].end : start;
-        // Une ligne sans texte (paragraphe vide, ou seulement des images) garde la hauteur de la police qu'on y taperait.
+        // A line without text (empty paragraph, or images only) keeps the height of the font one would type in.
         if(descent === 0){
             const metrics = this.metrics(this.fontFor(document.styleAt(start), paragraph));
             if(segments.length === 0) ascent = metrics.ascent;
             descent = metrics.descent;
         }
-        // La largeur visible : sans les espaces de fin, qui peuvent dépasser de la ligne.
+        // The visible width: without the trailing spaces, which may go past the line.
         let visible = width;
         const lastAtom = atoms.length > 0 ? atoms[atoms.length - 1] : null;
         if(lastAtom !== null && lastAtom.image === null && lastAtom.spaces > 0)

@@ -1,4 +1,4 @@
-/** Le glisser-déposer d'un bureau : desktop.dragDropManager. */
+/** The drag and drop of a desktop: desktop.dragDropManager. */
 export class DragDropManager {
     #desktop;
     constructor(desktop){
@@ -24,7 +24,7 @@ export class DragDropManager {
         const mouse = this.#desktop.mouse;
         const dnd = this.#desktop.dragdrop;
         const control = dnd.control;
-        // Le contrôle glissé a été retiré de sa fenêtre : le glisser-déposer s'arrête.
+        // The dragged control was removed from its window: the drag and drop stops.
         if(control.form === null){ this.reset(); return; }
         if (dnd.armed && !dnd.dragging){
             const dx = Math.abs(mouse.x - dnd.startX);
@@ -50,8 +50,8 @@ export class DragDropManager {
         if(dnd.armed && !dnd.dragging){ this.reset(); return; }
         if(target === null){ this.restore(); return; }
         let valid = control.Drag.validate(target) && target.Drop.validate(control);
-        // La cible doit aussi avoir la place : sinon le contrôle, déjà retiré de
-        // son parent, ne serait plus nulle part. Refusé, il revient à sa place.
+        // The target must also have room: otherwise the control, already removed from
+        // its parent, would be nowhere any more. When refused, it goes back to its place.
         if(valid && target.Lineage.accepts(control)){
             const mouseFormX = mouse.x - target.form.Inside.x;
             const mouseFormY = mouse.y - target.form.Inside.y;
@@ -114,11 +114,11 @@ export class DragDropManager {
         dnd.data = { text: "", files: null };
     }
 
-    // === LA CIBLE ET SES CROCHETS ===
-    // La cible est le contrôle qui recevrait le dépôt : celui sous la souris, ou son premier ancêtre qui
-    // accepte les dépôts (Drop.target). Elle vaut pour un contrôle glissé comme pour un dépôt venu du support.
+    // === THE TARGET AND ITS HOOKS ===
+    // The target is the control that would receive the drop: the one under the mouse, or its first ancestor that
+    // accepts drops (Drop.target). It holds for a dragged control as well as for a drop coming from the host.
 
-    /** Vise la cible sous la souris. Si elle a changé, l'ancienne est quittée (leave) et la nouvelle prévenue (enter). */
+    /** Aims at the target under the mouse. If it changed, the old one is left (leave) and the new one told (enter). */
     retarget(){
         const dnd = this.#desktop.dragdrop;
         const hovered = this.#desktop.mousehover.control;
@@ -130,7 +130,7 @@ export class DragDropManager {
         if(dnd.control){ dnd.control.Drag.enter(); }
         target.Drop.enter();
     }
-    /** La cible n'est plus visée : la souris en est sortie, ou le glisser est abandonné. */
+    /** The target is no longer aimed at: the mouse left it, or the drag is abandoned. */
     leaveTarget(){
         const dnd = this.#desktop.dragdrop;
         const target = dnd.target;
@@ -139,14 +139,14 @@ export class DragDropManager {
         if(dnd.control){ dnd.control.Drag.leave(); }
         target.Drop.leave();
     }
-    /** Un mouvement au-dessus de la cible. */
+    /** A move over the target. */
     over(){
         const dnd = this.#desktop.dragdrop;
         if(dnd.target === null) return;
         if(dnd.control){ dnd.control.Drag.over(); }
         dnd.target.Drop.over();
     }
-    /** Un dépôt venu du support : la cible le lit dans this.#desktop.dragdrop.data, qui est vidé ensuite. */
+    /** A drop coming from the host: the target reads it in this.#desktop.dragdrop.data, which is emptied afterwards. */
     dropData(){
         const dnd = this.#desktop.dragdrop;
         if(dnd.target !== null){ dnd.target.Drop.drop(); }
