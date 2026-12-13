@@ -435,6 +435,11 @@ export function start({ container = document.body } = {}){
     const placed = !whole && getComputedStyle(container).position === 'static';
     if(placed) container.style.position = 'relative';
     desktop.container = whole ? null : container;
+    // What is visible: the window of the browser, or the inside of the container; counted like the positions.
+    desktop.area = () => whole
+        ? { x: document.documentElement.scrollLeft || window.pageXOffset || 0, y: document.documentElement.scrollTop || window.pageYOffset || 0,
+            width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }
+        : { x: container.scrollLeft, y: container.scrollTop, width: container.clientWidth, height: container.clientHeight };
     containers.add(container);
     createInput();
     window.document.addEventListener("pointermove", onPointerMove, { signal });
@@ -467,6 +472,7 @@ export function start({ container = document.body } = {}){
         if(input !== null) input.remove();
         container.style.cursor = '';
         if(placed) container.style.position = '';
+        delete desktop.area;
         for(const form of desktop.controls.slice()) form.dispose();
         desktop.reset();
     }

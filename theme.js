@@ -86,6 +86,7 @@ export class Theme {
         rectangle: { color: "#8a8a8a", lineWidth: 1 },
         accent: "#1a66d6", // what is chosen: the check mark, the selected row
         accentText: "#ffffff", // the text placed over accent
+        danger: "#d93025", // what closes or deletes: the close button of a window, when hovered
         hover: { color: "#000000", alpha: 0.08 },
         pressed: { color: "#000000", alpha: 0.2 },
         focus: { color: "#1a66d6", lineWidth: 2 },

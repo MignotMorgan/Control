@@ -9,7 +9,8 @@ const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false
 const initialDragdrop = () => ({ armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0, data:{ text:"", files: null } });
 // grip: the thickness of the edge that is grabbed to resize; touchGrip: the same for a long press.
 // grabX, grabY: the distance between the finger and the grabbed edge, kept during the gesture; 0 with the mouse.
-const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX:0, grabY:0, resize:false, grip:5, touchGrip:20, left:false, top:false, right:false, bottom:false, lock:false });
+// button: the button that started the move or the resize, 'left' or 'right'; its release ends it.
+const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX:0, grabY:0, resize:false, button:null, grip:5, touchGrip:20, left:false, top:false, right:false, bottom:false, lock:false });
 
 /**
  * A desktop: windows, and what they share (the mouse, the focus, the keyboard, the drag and drop,
@@ -21,6 +22,11 @@ export class Desktop {
     /** The element of the page where the windows are shown, chosen by start() (browser.js); null: the whole page. */
     container = null;
     dragDropManager = new DragDropManager(this);
+    /**
+     * Where the windows can be shown: { x, y, width, height }, or null if the host does not tell.
+     * The host replaces this method (browser.js). A maximised window fills this area.
+     */
+    area(){ return null; }
     #version = "1.0.0";
     #controls = [];
     #mouse = initialMouse();

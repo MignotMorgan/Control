@@ -55,6 +55,11 @@ export class Mouse {
     leftDown(){}
     leftUp(){}
     /**
+     * Does a left press here move or resize the control, as the right button does? Asked at each left press;
+     * false by default. The title bar and the edges of a window (ControlWindow) answer true.
+     */
+    grabs(){ return false; }
+    /**
      * A click: the left button pressed then released on this control. Called after leftUp. A press released
      * elsewhere, a long press, an interrupted gesture or a drag and drop are not clicks.
      */

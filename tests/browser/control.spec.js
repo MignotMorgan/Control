@@ -33,10 +33,10 @@ const tap = (page, hasTouch, x, y) => hasTouch ? page.touchscreen.tap(x, y) : pa
 test.describe('partout', () => {
     test('the list of demos opens without an error', async ({ page }) => {
         await page.goto('/examples/');
-        await expect(page.getByRole('link')).toHaveCount(4);
+        await expect(page.getByRole('link')).toHaveCount(5);
     });
 
-    for(const demo of ['basic-controls.html', 'controls.html', 'rich-text.html', 'embedded.html'])
+    for(const demo of ['basic-controls.html', 'window.html', 'controls.html', 'rich-text.html', 'embedded.html'])
         test(`the ${demo} demo opens without an error`, async ({ page }) => {
             await page.goto('/examples/' + demo);
             await expect(page.locator('canvas').first()).toBeVisible();
@@ -239,6 +239,29 @@ test.describe('with the mouse', () => {
         await page.mouse.move(170, 110, { steps: 4 });
         await page.mouse.up({ button: 'right' });
         expect(await place(page, 'box')).toEqual([40, 50, 120, 100]);
+    });
+
+    test('a standard window: the left button moves it by its title bar, and maximise fills the page', async ({ page }) => {
+        await page.goto('/examples/window.html');
+        const explorer = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === 'explorer');
+            return [control.inside.x, control.inside.y, control.size.width, control.size.height, Core.controls.at(-1) === control];
+        });
+        await expect.poll(explorer).toEqual([40, 40, 640, 420, false]);
+        await page.mouse.move(200, 56);
+        await page.mouse.down();
+        await page.mouse.move(230, 76, { steps: 4 });
+        await page.mouse.up();
+        expect(await explorer()).toEqual([70, 60, 640, 420, true]);
+
+        await page.mouse.move(709, 300);
+        await expect(page.locator('body')).toHaveCSS('cursor', 'ew-resize');
+        await page.mouse.click(640, 76);
+        const { width, height } = page.viewportSize();
+        await expect.poll(explorer).toEqual([0, 0, width, height, true]);
+        await page.setViewportSize({ width: width - 100, height });
+        await expect.poll(explorer).toEqual([0, 0, width - 100, height, true]);
     });
 
     test('two buttons held together are followed separately', async ({ page }) => {

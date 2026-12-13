@@ -165,6 +165,41 @@ export class Draw {
             }
         });
     }
+    // === Helpers for the flat drawings, with the colours of Theme.control ===
+
+    /** A filled rectangle, outlined with Theme.control.rectangle. */
+    drawPanel(x, y, width, height, color){
+        const line = this.theme.control.rectangle;
+        this.paint.fillRectangle(x, y, width, height, color);
+        // The line is drawn inside, so as not to spill over the neighbours.
+        if(line.lineWidth > 0)
+            this.paint.strokeRectangle(x + line.lineWidth / 2, y + line.lineWidth / 2, width - line.lineWidth, height - line.lineWidth, line.color, line.lineWidth);
+    }
+    /** The tint of Theme.control.hover or pressed, over this rectangle. */
+    drawTint(x, y, width, height, pressed = false){
+        const tint = pressed ? this.theme.control.pressed : this.theme.control.hover;
+        this.paint.withAlpha(tint.alpha, () => { this.paint.fillRectangle(x, y, width, height, tint.color); });
+    }
+    /**
+     * Writes text in the rectangle, which clips it, in the font of the theme. align: 'left', 'center' or 'right';
+     * it is centred vertically. A text on several lines keeps its line breaks; it is never wrapped.
+     */
+    drawLabel(text, x, y, width, height, align = 'left', color = this.theme.text.font.color){
+        const lines = String(text).split('\n');
+        if(width <= 0 || height <= 0 || (lines.length === 1 && lines[0] === '')) return;
+        const paint = this.paint;
+        const { family, size, style } = this.theme.text.font;
+        const font = { family, size, style, color };
+        const lineHeight = Math.round(size * 1.2);
+        const top = y + (height - lines.length * lineHeight) / 2;
+        paint.clipRectangle(x, y, width, height, () => {
+            for(let i = 0; i < lines.length; i++){
+                const free = align === 'left' ? 0 : width - paint.measureText(lines[i], font).width;
+                const left = align === 'center' ? free / 2 : free;
+                paint.drawText(Math.round(x + left), Math.round(top + i * lineHeight + lineHeight / 2 + size * 0.35), lines[i], font);
+            }
+        });
+    }
     /** Gives this control a shared theme. If it has its own theme, its changes stay, laid on top of this one. */
     setTheme(theme){
         if(theme.customized) throw new Error('Draw.setTheme(theme): this theme belongs to another control');
@@ -202,44 +237,11 @@ export class DrawFlat extends Draw {
     drawFace(){}
     /** What the control shows: its text, its check mark… */
     drawContent(){}
-    /** A filled rectangle, outlined with Theme.control.rectangle. */
-    drawPanel(x, y, width, height, color){
-        const line = this.theme.control.rectangle;
-        this.paint.fillRectangle(x, y, width, height, color);
-        // The line is drawn inside, so as not to spill over the neighbours.
-        if(line.lineWidth > 0)
-            this.paint.strokeRectangle(x + line.lineWidth / 2, y + line.lineWidth / 2, width - line.lineWidth, height - line.lineWidth, line.color, line.lineWidth);
-    }
-    /** The tint of Theme.control.hover or pressed, over this rectangle. */
-    drawTint(x, y, width, height, pressed = false){
-        const tint = pressed ? this.theme.control.pressed : this.theme.control.hover;
-        this.paint.withAlpha(tint.alpha, () => { this.paint.fillRectangle(x, y, width, height, tint.color); });
-    }
     drawFocus(){
         const { x, y } = this.control.absolute;
         const { width, height } = this.control.size;
         const { color, lineWidth } = this.theme.control.focus;
         if(lineWidth > 0) this.paint.strokeRectangle(x + lineWidth / 2, y + lineWidth / 2, width - lineWidth, height - lineWidth, color, lineWidth);
-    }
-    /**
-     * Writes text in the rectangle, which clips it, in the font of the theme. align: 'left', 'center' or 'right';
-     * it is centred vertically. A text on several lines keeps its line breaks; it is never wrapped.
-     */
-    drawLabel(text, x, y, width, height, align = 'left', color = this.theme.text.font.color){
-        const lines = String(text).split('\n');
-        if(width <= 0 || height <= 0 || (lines.length === 1 && lines[0] === '')) return;
-        const paint = this.paint;
-        const { family, size, style } = this.theme.text.font;
-        const font = { family, size, style, color };
-        const lineHeight = Math.round(size * 1.2);
-        const top = y + (height - lines.length * lineHeight) / 2;
-        paint.clipRectangle(x, y, width, height, () => {
-            for(let i = 0; i < lines.length; i++){
-                const free = align === 'left' ? 0 : width - paint.measureText(lines[i], font).width;
-                const left = align === 'center' ? free / 2 : free;
-                paint.drawText(Math.round(x + left), Math.round(top + i * lineHeight + lineHeight / 2 + size * 0.35), lines[i], font);
-            }
-        });
     }
 }
 

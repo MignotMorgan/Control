@@ -24,6 +24,7 @@ Puis ouvrir :
 
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
+- <http://localhost:5501/examples/window.html> : une fenêtre standard, mise en page comme un explorateur de fichiers ;
 - <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
@@ -92,6 +93,34 @@ form.add(button);
 
 Ces contrôles sont dessinés : un lecteur d'écran ne les voit pas.
 
+## Une fenêtre standard, mise en page par ancrage
+
+`FactoryWindow` (`Controls/controlwindow.js`) crée une fenêtre avec une barre de titre. Au bouton gauche, la barre la
+déplace et ses bords la redimensionnent ; elle a un bouton fermer et un bouton agrandir, et un clic la met devant les autres.
+
+Chaque contrôle a un `dock` : `'top'`, `'bottom'`, `'left'`, `'right'` ou `'fill'`. Son parent le place et le
+taille alors, et suit tout seul chaque changement :
+
+```js
+import { FactoryWindow } from './Controls/controlwindow.js';
+
+const explorer = new FactoryWindow().create(40, 40, 640, 420);
+explorer.title = "Explorateur";
+
+const status = new FactoryLabel().create(0, 0, 100, 28);
+status.dock = 'bottom';            // toute la largeur, 28 de haut
+const folders = new FactoryList().create(0, 0, 170, 100);
+folders.dock = 'left';             // 170 de large, la hauteur qui reste
+const files = new FactoryList().create(0, 0, 100, 100);
+files.dock = 'fill';               // tout ce qui reste
+for(const control of [status, folders, files]) explorer.add(control);
+```
+
+- Les enfants sont servis dans l'ordre : le premier prend son bord entier, les suivants se partagent le reste.
+- `title`, `closable`, `maximizable`, `minWidth`, `minHeight`, `maximize()`, `restore()` ; `onClosing()` peut refuser le bouton fermer.
+- Un conteneur qui n'a pas sa taille finale à la création devrait avoir `clip = true` : sinon ses enfants sont repoussés à l'intérieur.
+- Au doigt, la barre de titre déplace la fenêtre ; ses bords se redimensionnent par un appui long.
+
 ## Dans une partie de la page
 
 Importer `runtime.js` donne toute la page à Control. Pour le mettre dans un élément, et pouvoir l'arrêter,
@@ -117,6 +146,7 @@ peuvent vivre dans la même page. Sans bureau, `new FactoryForm()` crée la fen�
 | Glisser-déposer (`canDrag`) | bouton gauche | glisser |
 | Déplacer (`canMove`) | bouton droit | appui long (une demi-seconde), puis glisser |
 | Redimensionner (`canResize`) | bouton droit, sur un bord | appui long près d'un bord, puis glisser |
+| Déplacer ou redimensionner une fenêtre standard | bouton gauche, sur sa barre de titre ou un bord | glisser sa barre de titre ; appui long près d'un bord |
 
 Un doigt posé sur une fenêtre de Control ne fait ni défiler ni zoomer la page. Un seul doigt est suivi à la fois.
 La molette et le bouton du milieu n'ont pas d'équivalent au doigt.

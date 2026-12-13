@@ -493,12 +493,21 @@ export class Dispatcher {
             if(mousehover.control.canDrag){
                 this.#desktop.dragDropManager.start();
             } else {
+                this.#grabLeft(mousehover.control);
                 mousehover.control.mouse.leftDown();
             }
         } else {
             // A press outside every control: no control has the focus any more, and the keys go to nobody.
             this.#desktop.focus = null;
         }
+    }
+
+    /** A left press on a part that moves or resizes its control (Mouse.grabs): it does what the right button does. */
+    #grabLeft(control){
+        const transformation = this.#desktop.transformation;
+        if(transformation.control !== null || !control.mouse.grabs()) return;
+        control.transformation.start();
+        if(transformation.control !== null) transformation.button = 'left';
     }
 
     #upLeft(){
@@ -523,6 +532,7 @@ export class Dispatcher {
             this.#click(pressed, control);
         }
         mouse.leftControl = null;
+        if(this.#desktop.transformation.button === 'left') this.#clear();
     }
 
     /** The left button is released on released: a click if it had been pressed on it, and if leftUp did not remove it. */
@@ -535,7 +545,11 @@ export class Dispatcher {
         const mousehover = this.#desktop.mousehover;
         if( mousehover.control !== null){
             mousehover.control.focus();
-            mousehover.control.transformation.start();
+            // A move started with the left button goes on: the right button does not take it over.
+            if(this.#desktop.transformation.button !== 'left'){
+                mousehover.control.transformation.start();
+                this.#desktop.transformation.button = 'right';
+            }
             mousehover.control.mouse.rightDown();
         } else {
             this.#desktop.focus = null;
@@ -548,7 +562,7 @@ export class Dispatcher {
         if( mousehover.control !== null){
             mousehover.control.mouse.rightUp();
         }
-        this.#clear();
+        if(this.#desktop.transformation.button !== 'left') this.#clear();
     }
 
     #downMiddle(){
@@ -572,6 +586,7 @@ export class Dispatcher {
         const transformation = this.#desktop.transformation;
         transformation.control = null;
         transformation.resize = false;
+        transformation.button = null;
         transformation.lock = false;
         transformation.grabX = 0;
         transformation.grabY = 0;

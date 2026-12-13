@@ -20,6 +20,8 @@ export class Form extends Control {
     #desktop;
     #disposed = false;
     #closing = false;
+    /** Does the window come in front of the others when it, or one of its controls, is clicked? */
+    raise = false;
     /** desktop: the desktop where the window opens; it stays there all its life. */
     constructor(desktop = Core){
         super();
@@ -49,6 +51,19 @@ export class Form extends Control {
         if(this.desktop.controls.includes(this)) return;
         this.desktop.controls.push(this);
         this.paint.open();
+    }
+    /** Brings the window in front of the others of its desktop. Closed: nothing. */
+    toFront(){
+        const controls = this.desktop.controls;
+        const i = controls.indexOf(this);
+        if(i === -1 || i === controls.length - 1) return;
+        controls.splice(i, 1);
+        controls.push(this);
+        this.paint.open();
+    }
+    focus(){
+        super.focus();
+        if(this.raise) this.toFront();
     }
     /**
      * Destroys the window: it is closed, its surface is released, it can no longer be opened again.
@@ -119,15 +134,12 @@ export class ResizeForm extends Resize {
         const mouse = this.control.desktop.mouse;
         const transformation = this.control.desktop.transformation;
         const control = this.control;
-        const border = control.border;
         let left = control.inside.x;
         let top = control.inside.y;
         let right = control.inside.x + control.size.width;
         let bottom = control.inside.y + control.size.height;
 
-        // Same minimum as Resize.toMouse: a window that is too small could no longer be grabbed.
-        const minWidth = Math.max(border.left + border.right + 1, transformation.grip * 2);
-        const minHeight = Math.max(border.top + border.bottom + 1, transformation.grip * 2);
+        const { width: minWidth, height: minHeight } = this.minimum();
 
         if( transformation.left )left = Math.min(mouse.x - transformation.grabX, right - minWidth);
         if( transformation.top )top = Math.min(mouse.y - transformation.grabY, bottom - minHeight);
@@ -152,6 +164,12 @@ export class ResizeForm extends Resize {
                 control.move.to(left, top);
             this.to(right - left, bottom - top);
         }
+    }
+    /** The smallest size the mouse can give: { width, height }. Same as Resize.toMouse: too small, a window could no longer be grabbed. */
+    minimum(){
+        const border = this.control.border;
+        const grip = this.control.desktop.transformation.grip;
+        return { width: Math.max(border.left + border.right + 1, grip * 2), height: Math.max(border.top + border.bottom + 1, grip * 2) };
     }
     to(width, height){
         const control = this.control;

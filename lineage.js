@@ -112,6 +112,8 @@ export class Lineage {
             children.push(control);
         }
         if(this.parent !== null) this.parent.lineage.bringToFront(this.control);
+        // At the top of the tree: a window that asks for it (Form.raise) comes in front of the others.
+        else if(this.control.isForm() && this.control.raise) this.control.toFront();
     }
     /**
      * Releases everything that points to this control or to one of its descendants:
@@ -144,6 +146,7 @@ export class Lineage {
         }
         if(mine(transformation.control)){
             transformation.control = null;
+            transformation.button = null;
             transformation.resize = false;
             transformation.lock = false;
         }

@@ -23,6 +23,7 @@ Then open:
 
 - <http://localhost:5501/examples/>: the list of demos;
 - <http://localhost:5501/examples/basic-controls.html>: the basic controls;
+- <http://localhost:5501/examples/window.html>: a standard window, laid out like a file explorer;
 - <http://localhost:5501/examples/controls.html>: windows, moving, drag and drop;
 - <http://localhost:5501/examples/rich-text.html>: the rich text;
 - <http://localhost:5501/examples/embedded.html>: two Controls in an ordinary page.
@@ -90,6 +91,34 @@ form.add(button);
 
 These controls are drawn: a screen reader does not see them.
 
+## A standard window, laid out by docking
+
+`FactoryWindow` (`Controls/controlwindow.js`) creates a window with a title bar. With the left button, the bar moves
+it and its edges resize it; it has a close and a maximise button, and a click brings it in front of the others.
+
+Each control has a `dock`: `'top'`, `'bottom'`, `'left'`, `'right'` or `'fill'`. Its parent then places and sizes
+it, and follows every change by itself:
+
+```js
+import { FactoryWindow } from './Controls/controlwindow.js';
+
+const explorer = new FactoryWindow().create(40, 40, 640, 420);
+explorer.title = "Explorer";
+
+const status = new FactoryLabel().create(0, 0, 100, 28);
+status.dock = 'bottom';            // the whole width, 28 high
+const folders = new FactoryList().create(0, 0, 170, 100);
+folders.dock = 'left';             // 170 wide, the height that is left
+const files = new FactoryList().create(0, 0, 100, 100);
+files.dock = 'fill';               // all that is left
+for(const control of [status, folders, files]) explorer.add(control);
+```
+
+- The children are served in order: the first takes its edge whole, the next ones share what is left.
+- `title`, `closable`, `maximizable`, `minWidth`, `minHeight`, `maximize()`, `restore()`; `onClosing()` can refuse the close button.
+- A container that is not docked to its final size should have `clip = true`: otherwise its children are pushed back inside it.
+- With a finger, the title bar moves the window; its edges are resized by a long press.
+
 ## In a part of the page
 
 Importing `runtime.js` gives the whole page to Control. To put it in an element, and to be able to stop it,
@@ -115,6 +144,7 @@ can live in the same page. Without a desktop, `new FactoryForm()` creates the wi
 | Drag and drop (`canDrag`) | left button | drag |
 | Move (`canMove`) | right button | long press (half a second), then drag |
 | Resize (`canResize`) | right button, on an edge | long press near an edge, then drag |
+| Move or resize a standard window | left button, on its title bar or an edge | drag its title bar; long press near an edge |
 
 A finger on a Control window neither scrolls nor zooms the page. Only one finger is followed at a time.
 The wheel and the middle button have no equivalent with a finger.
