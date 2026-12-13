@@ -103,8 +103,8 @@ export class ControlRichText extends Control {
     get rowEnd(){ return this.#rowEnd; }
     get scroll(){ return this.#scroll; }
     set scroll(value){ this.#scroll = value; }
-    get font(){ return this.Theme.text.font; }
-    get margin(){ return this.Theme.text.margin; }
+    get font(){ return this.theme.text.font; }
+    get margin(){ return this.theme.text.margin; }
 
     tick(){
         super.tick();
@@ -116,17 +116,17 @@ export class ControlRichText extends Control {
     // === MEASURES AND LAYOUT ===
 
     rectangleText(){
-        const size = this.Size;
-        const border = this.Border;
+        const size = this.size;
+        const border = this.border;
         return {
-            x: this.Absolute.x + border.left + this.margin.left,
-            y: this.Absolute.y + border.top + this.margin.top,
+            x: this.absolute.x + border.left + this.margin.left,
+            y: this.absolute.y + border.top + this.margin.top,
             width: size.width - border.left - border.right - this.margin.left - this.margin.right,
             height: size.height - border.top - border.bottom - this.margin.top - this.margin.bottom
         };
     }
     #measure(text, font){
-        const paint = this.Paint;
+        const paint = this.paint;
         if(paint === null) return 0;
         const metrics = paint.measureText(text, font);
         return metrics ? metrics.width : 0;
@@ -150,8 +150,8 @@ export class ControlRichText extends Control {
     scrollbarRectangle(){
         const max = this.maxScroll();
         if(max <= 0) return null;
-        const size = this.Size;
-        const border = this.Border;
+        const size = this.size;
+        const border = this.border;
         const height = size.height - border.top - border.bottom - 4;
         if(height <= 0) return null;
         const visible = this.rectangleText().height;
@@ -167,7 +167,7 @@ export class ControlRichText extends Control {
         const font = this.font;
         const width = this.rectangleText().width;
         // Without a surface, every measured width is 0: they are not kept when the surface arrives.
-        const surface = this.Paint !== null;
+        const surface = this.paint !== null;
         if(surface !== this.#surface){
             this.#layout.forget();
             this.#surface = surface;
@@ -542,22 +542,22 @@ export class ControlRichText extends Control {
 
     /** The mouse from the corner of the text rectangle. */
     #mouseText(){
-        const inside = this.Mouse.position();
+        const inside = this.mouse.position();
         return {
-            x: inside.x - this.Border.left - this.margin.left,
-            y: inside.y - this.Border.top - this.margin.top
+            x: inside.x - this.border.left - this.margin.left,
+            y: inside.y - this.border.top - this.margin.top
         };
     }
     #overScrollbar(inside){
         const bar = this.scrollbarRectangle();
-        return bar !== null && inside.x >= this.Size.width - this.Border.right - SCROLLBAR_ZONE && inside.x <= this.Size.width - this.Border.right
+        return bar !== null && inside.x >= this.size.width - this.border.right - SCROLLBAR_ZONE && inside.x <= this.size.width - this.border.right
             && inside.y >= bar.y && inside.y <= bar.y + bar.height;
     }
     /** The mouse cursor to show: the text bar over the text, the arrow elsewhere. */
     mouseCursor(){
         if(this.form === null) return "default";
         this.layout();
-        const inside = this.Mouse.position();
+        const inside = this.mouse.position();
         if(this.#overScrollbar(inside)) return "default";
         const point = this.#mouseText();
         const rect = this.rectangleText();
@@ -567,7 +567,7 @@ export class ControlRichText extends Control {
     mouseDown(){
         this.layout();
         const mouse = this.desktop.mouse;
-        const inside = this.Mouse.position();
+        const inside = this.mouse.position();
         if(this.#overScrollbar(inside)){
             const bar = this.scrollbarRectangle();
             const onThumb = inside.y >= bar.thumbY && inside.y <= bar.thumbY + bar.thumbHeight;
@@ -614,7 +614,7 @@ export class ControlRichText extends Control {
             const bar = this.scrollbarRectangle();
             if(bar === null){ this.#drag = null; return; }
             const span = bar.height - bar.thumbHeight;
-            this.#scroll = span > 0 ? (this.Mouse.position().y - drag.grab - bar.y) / span * this.maxScroll() : 0;
+            this.#scroll = span > 0 ? (this.mouse.position().y - drag.grab - bar.y) / span * this.maxScroll() : 0;
             this.#clampScroll();
             return;
         }

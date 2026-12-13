@@ -61,21 +61,21 @@ export class ControlList extends Control {
     #valid(index){ return Number.isInteger(index) && index >= 0 && index < this.items.length; }
 
     /** The height of a row, in pixels. */
-    lineHeight(){ return this.rowHeight > 0 ? this.rowHeight : Math.round(this.Theme.text.font.size * 1.5); }
+    lineHeight(){ return this.rowHeight > 0 ? this.rowHeight : Math.round(this.theme.text.font.size * 1.5); }
     /** The number of visible rows, with the fraction of the last one. */
-    visibleRows(){ return Math.max(0, this.Rectangle.rectangleBackground().height / this.lineHeight()); }
+    visibleRows(){ return Math.max(0, this.rectangle.rectangleBackground().height / this.lineHeight()); }
     /** The rectangle of the rows, in the window: the list without its bar. */
     rowsRectangle(){
-        const rect = this.Rectangle.rectangleBackground();
+        const rect = this.rectangle.rectangleBackground();
         if(this.#scrollBar.visible) rect.width -= BAR;
         return rect;
     }
     /** The row under the mouse, or -1. */
     rowAtMouse(){
         const rect = this.rowsRectangle();
-        const position = this.Mouse.position();
-        const x = position.x + this.Absolute.x - rect.x;
-        const y = position.y + this.Absolute.y - rect.y;
+        const position = this.mouse.position();
+        const x = position.x + this.absolute.x - rect.x;
+        const y = position.y + this.absolute.y - rect.y;
         if(x < 0 || x >= rect.width || y < 0 || y >= rect.height) return -1;
         const index = Math.floor(y / this.lineHeight() + this.#scrollBar.value);
         return this.#valid(index) ? index : -1;
@@ -91,15 +91,15 @@ export class ControlList extends Control {
     /** Sets the bar to the number of rows, the size and the theme of the list, which may have changed. */
     layout(){
         const bar = this.#scrollBar;
-        const rect = this.Rectangle.rectangleBackground();
+        const rect = this.rectangle.rectangleBackground();
         const rows = this.visibleRows();
         bar.max = Math.max(0, this.items.length - rows);
         bar.page = rows;
         bar.visible = bar.enabled = bar.max > 0;
-        bar.Draw.Theme = this.Theme;
-        if(bar.Size.width !== BAR || bar.Size.height !== rect.height) bar.Resize.to(BAR, rect.height);
+        bar.drawing.theme = this.theme;
+        if(bar.size.width !== BAR || bar.size.height !== rect.height) bar.resize.to(BAR, rect.height);
         const x = rect.x + rect.width - BAR;
-        if(bar.Absolute.x !== x || bar.Absolute.y !== rect.y) bar.Move.to(x, rect.y);
+        if(bar.absolute.x !== x || bar.absolute.y !== rect.y) bar.move.to(x, rect.y);
     }
     tick(){
         super.tick();
@@ -110,7 +110,7 @@ export class ControlList extends Control {
 export class MouseList extends Mouse {
     click(){ this.control.select(this.control.rowAtMouse()); }
     /** At the end, the wheel is not taken: the page scrolls. */
-    wheel(deltaX, deltaY){ return this.control.scrollBar.Mouse.wheel(0, deltaY); }
+    wheel(deltaX, deltaY){ return this.control.scrollBar.mouse.wheel(0, deltaY); }
 }
 
 export class KeyboardList extends Keyboard {
@@ -140,16 +140,16 @@ export class KeyboardList extends Keyboard {
 
 export class DrawList extends DrawFlat {
     drawFace(){
-        const { x, y } = this.control.Absolute;
-        const { width, height } = this.control.Size;
-        this.drawPanel(x, y, width, height, this.Theme.control.field);
+        const { x, y } = this.control.absolute;
+        const { width, height } = this.control.size;
+        this.drawPanel(x, y, width, height, this.theme.control.field);
     }
     drawContent(){
         const control = this.control;
         // The items may have changed since tick().
         control.layout();
-        const paint = this.Paint;
-        const theme = this.Theme.control;
+        const paint = this.paint;
+        const theme = this.theme.control;
         const rect = control.rowsRectangle();
         const height = control.lineHeight();
         const scroll = control.scrollBar.value;

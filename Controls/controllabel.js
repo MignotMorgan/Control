@@ -20,7 +20,7 @@ export class ControlLabel extends Control {
 export class DrawLabel extends DrawFlat {
     drawContent(){
         const control = this.control;
-        const rect = control.Rectangle.rectangleBackground();
+        const rect = control.rectangle.rectangleBackground();
         this.drawLabel(control.text, rect.x, rect.y, rect.width, rect.height, control.align);
     }
 }

@@ -49,11 +49,11 @@ describe('Desktop: two desktops', () => {
         b.dispatcher.pointerDown('left', 50, 50);
         a.dispatcher.pointerMove(60, 55, 2);
         b.dispatcher.pointerMove(90, 50, 1);
-        assert.deepEqual([a.control.Absolute.x, a.control.Absolute.y], [30, 25]);
-        assert.deepEqual([b.control.Absolute.x, b.control.Absolute.y], [60, 20]);
+        assert.deepEqual([a.control.absolute.x, a.control.absolute.y], [30, 25]);
+        assert.deepEqual([b.control.absolute.x, b.control.absolute.y], [60, 20]);
         assert.deepEqual([a.desktop.dragdrop.control, b.desktop.dragdrop.dragging], [null, true]);
         b.dispatcher.pointerCancel();
-        assert.deepEqual([b.control.Absolute.x, a.desktop.transformation.control], [20, a.control]);
+        assert.deepEqual([b.control.absolute.x, a.desktop.transformation.control], [20, a.control]);
     });
 
     it('reset() only clears its own', () => {

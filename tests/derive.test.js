@@ -79,9 +79,9 @@ describe('Control.customTheme', () => {
         const factory = new Factory(), a = factory.create(0, 0, 10), b = factory.create(0, 0, 10);
         const color = Themes.default.background.color;
         a.customTheme().background.color = 'orange';
-        assert.equal(a.customTheme(), a.Theme);
-        assert.notEqual(a.Theme, b.Theme);
-        assert.deepEqual([a.Theme.background.color, b.Theme.background.color, Themes.default.background.color], ['orange', color, color]);
+        assert.equal(a.customTheme(), a.theme);
+        assert.notEqual(a.theme, b.theme);
+        assert.deepEqual([a.theme.background.color, b.theme.background.color, Themes.default.background.color], ['orange', color, color]);
         assert.equal(added.mock.callCount(), 0);
     });
 });
@@ -123,21 +123,21 @@ describe('Control.setTheme', () => {
         dark.background.color = '#222';
         dark.background.border.color = '#555';
         a.customTheme().background.border.color = 'orange';
-        const own = a.Theme;
+        const own = a.theme;
         a.setTheme(dark);
         b.setTheme(dark);
-        assert.equal(a.Theme, own);
-        assert.equal(b.Theme, dark);
-        assert.deepEqual([a.Theme.background.color, a.Theme.background.border.color], ['#222', 'orange']);
+        assert.equal(a.theme, own);
+        assert.equal(b.theme, dark);
+        assert.deepEqual([a.theme.background.color, a.theme.background.border.color], ['#222', 'orange']);
         // Customised afterwards: laid over the dark theme, which does not change.
         b.customTheme().background.color = 'rouge';
-        assert.deepEqual([b.Theme.background.border.color, b.Theme.base, dark.background.color], ['#555', dark, '#222']);
+        assert.deepEqual([b.theme.background.border.color, b.theme.base, dark.background.color], ['#555', dark, '#222']);
     });
 
     it('refuses the own theme of another control', () => {
         const factory = new Factory(), a = factory.create(0, 0, 10), b = factory.create(0, 0, 10);
-        const before = b.Theme;
+        const before = b.theme;
         assert.throws(() => b.setTheme(a.customTheme()), /another control/);
-        assert.equal(b.Theme, before);
+        assert.equal(b.theme, before);
     });
 });

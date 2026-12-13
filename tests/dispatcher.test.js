@@ -30,10 +30,10 @@ if(globalThis.document === undefined)
 function spy(control){
     const calls = [];
     for(const name of ['enter', 'leave', 'leftDown', 'leftUp', 'rightDown', 'rightUp', 'middleDown', 'middleUp', 'dragMiddle'])
-        control.Mouse[name] = () => calls.push(name);
-    control.Mouse.wheel = (dx, dy) => { calls.push(`wheel ${dx} ${dy}`); return control.wheelAnswer; };
-    control.Keyboard.keyDown = () => calls.push('keyDown');
-    control.Keyboard.keyUp = () => calls.push('keyUp');
+        control.mouse[name] = () => calls.push(name);
+    control.mouse.wheel = (dx, dy) => { calls.push(`wheel ${dx} ${dy}`); return control.wheelAnswer; };
+    control.keyboard.keyDown = () => calls.push('keyDown');
+    control.keyboard.keyUp = () => calls.push('keyUp');
     return calls;
 }
 
@@ -96,7 +96,7 @@ describe('Dispatcher: buttons', () => {
         assert.equal(Core.focus, A);
         assert.equal(Core.transformation.control, A);
         dispatcher.pointerMove(inA[0] + 50, inA[1] + 30, 2);
-        assert.deepEqual([A.Inside.x, A.Inside.y], [150, 130]);
+        assert.deepEqual([A.inside.x, A.inside.y], [150, 130]);
         dispatcher.pointerUp('right');
         assert.equal(Core.transformation.control, null);
         assert.deepEqual(calls.A, ['enter', 'rightDown', 'rightUp']);
@@ -173,7 +173,7 @@ describe('Dispatcher: lost releases', () => {
         dispatcher.pointerMove(inA[0] + 50, inA[1], 0);
         assert.equal(Core.mouse.right, false);
         assert.equal(Core.transformation.control, null);
-        assert.deepEqual([A.Inside.x, A.Inside.y], [100, 100], 'the window does not move');
+        assert.deepEqual([A.inside.x, A.inside.y], [100, 100], 'the window does not move');
         assert.deepEqual(calls.A, ['enter', 'rightDown', 'rightUp']);
     });
 
@@ -224,7 +224,7 @@ describe('Dispatcher: resizing and cursor', () => {
         dispatcher.pointerDown('right');
         assert.equal(Core.transformation.resize, true);
         dispatcher.pointerMove(90, 200, 2);
-        assert.deepEqual([A.Inside.x, A.Size.width], [90, 410]);
+        assert.deepEqual([A.inside.x, A.size.width], [90, 410]);
         dispatcher.pointerUp('right');
         assert.equal(Core.transformation.resize, false);
     });
@@ -309,7 +309,7 @@ describe('Dispatcher: drag and drop of a control', () => {
         const box = new Factory().create(200, 150, 150, 120);
         box.id = 'box';
         box.canDrop = true;
-        box.Lineage.setMax(max);
+        box.lineage.setMax(max);
         A.add(box);
         const m = new Factory().create(20, 160, 60, 60);
         m.id = 'm';
@@ -338,10 +338,10 @@ describe('Dispatcher: drag and drop of a control', () => {
     it('dropped on a full target, it stays in its parent, at its place and rank', () => {
         const { box, m } = dndScene(1);
         box.add(new Factory().create(10, 10, 20, 20));
-        const before = { rank: A.children.indexOf(m), x: m.Absolute.x, y: m.Absolute.y };
+        const before = { rank: A.children.indexOf(m), x: m.absolute.x, y: m.absolute.y };
         dragTo(400, 320);
         assert.equal(m.parent, A);
-        assert.deepEqual({ rank: A.children.indexOf(m), x: m.Absolute.x, y: m.Absolute.y }, before);
+        assert.deepEqual({ rank: A.children.indexOf(m), x: m.absolute.x, y: m.absolute.y }, before);
         assert.equal(box.children.length, 1);
     });
 
@@ -355,7 +355,7 @@ describe('Dispatcher: drag and drop of a control', () => {
     it('moved inside its own full parent, it stays there and changes place', () => {
         const { box, m } = dndScene(1);
         box.add(m);
-        const before = [m.Absolute.x, m.Absolute.y];
+        const before = [m.absolute.x, m.absolute.y];
         // m is now in the box: page (330..390, 270..330 or so).
         dispatcher.pointerMove(before[0] + 100 + 10, before[1] + 100 + 10, null);
         dispatcher.pointerDown('left');
@@ -363,24 +363,24 @@ describe('Dispatcher: drag and drop of a control', () => {
         dispatcher.pointerMove(before[0] + 100 + 50, before[1] + 100 + 20, 1);
         dispatcher.pointerUp('left');
         assert.equal(m.parent, box);
-        assert.notDeepEqual([m.Absolute.x, m.Absolute.y], before);
+        assert.notDeepEqual([m.absolute.x, m.absolute.y], before);
     });
 
     it('a control accepts neither itself nor one of its ancestors', () => {
         const { box, m } = dndScene(-1);
         const inner = new Factory().create(5, 5, 10, 10);
         m.add(inner);
-        assert.equal(m.Lineage.accepts(m), false);
-        assert.equal(inner.Lineage.accepts(m), false);
-        assert.equal(inner.Lineage.accepts(A), false);
-        assert.equal(m.Lineage.accepts(box), true);
-        assert.equal(inner.Lineage.add(m), false);
+        assert.equal(m.lineage.accepts(m), false);
+        assert.equal(inner.lineage.accepts(m), false);
+        assert.equal(inner.lineage.accepts(A), false);
+        assert.equal(m.lineage.accepts(box), true);
+        assert.equal(inner.lineage.add(m), false);
         assert.equal(m.parent, A);
     });
 });
 
 describe('Windows: closing, reopening, destroying', () => {
-    const shown = form => form.Paint.canvas.style.display !== 'none';
+    const shown = form => form.paint.canvas.style.display !== 'none';
 
     it('closed, it is no longer in the list, its surface is hidden, the mouse goes through it', () => {
         A.close();
@@ -426,12 +426,12 @@ describe('Windows: closing, reopening, destroying', () => {
         A.close();
         assert.equal(Core.transformation.control, null);
         dispatcher.pointerMove(inA[0] + 50, inA[1] + 30, 2);
-        assert.deepEqual([A.Inside.x, A.Inside.y], [100, 100]);
+        assert.deepEqual([A.inside.x, A.inside.y], [100, 100]);
     });
 
     it('a dragged control goes back to its place, and the drag and drop is reset', () => {
         c.canDrag = true;
-        const before = [c.Absolute.x, c.Absolute.y];
+        const before = [c.absolute.x, c.absolute.y];
         dispatcher.pointerMove(...inC, null);
         dispatcher.pointerDown('left');
         dispatcher.pointerMove(inC[0] + 20, inC[1], 1);
@@ -439,7 +439,7 @@ describe('Windows: closing, reopening, destroying', () => {
         A.close();
         assert.equal(Core.dragdrop.control, null);
         assert.equal(Core.dragdrop.dragging, false);
-        assert.deepEqual([c.Absolute.x, c.Absolute.y], before);
+        assert.deepEqual([c.absolute.x, c.absolute.y], before);
         assert.equal(c.parent, A);
     });
 
@@ -448,7 +448,7 @@ describe('Windows: closing, reopening, destroying', () => {
         A.open();
         assert.equal(Core.controls[Core.controls.length - 1], A);
         assert.equal(shown(A), true);
-        assert.deepEqual([A.Inside.x, A.Inside.y, A.Size.width, A.Size.height], [100, 100, 400, 300]);
+        assert.deepEqual([A.inside.x, A.inside.y, A.size.width, A.size.height], [100, 100, 400, 300]);
         assert.deepEqual(A.children, [c]);
         dispatcher.pointerMove(...both, null);
         assert.equal(Core.mousehover.control, A, 'in the foreground, in front of B');
@@ -466,7 +466,7 @@ describe('Windows: closing, reopening, destroying', () => {
     it('destroyed, its surface is released and it can no longer be reopened', () => {
         A.dispose();
         assert.ok(!Core.controls.includes(A));
-        assert.equal(A.Paint.canvas, null);
+        assert.equal(A.paint.canvas, null);
         assert.throws(() => A.open(), /disposed/);
         A.dispose();
     });
@@ -474,7 +474,7 @@ describe('Windows: closing, reopening, destroying', () => {
     it('a window that closes during its update does not prevent the next one from being drawn', () => {
         const order = [];
         for(const form of [A, B]){
-            form.Paint.clear = () => order.push(form.id + ' clear');
+            form.paint.clear = () => order.push(form.id + ' clear');
             form.update = () => order.push(form.id + ' update');
             form.draw = () => order.push(form.id + ' draw');
         }
@@ -485,7 +485,7 @@ describe('Windows: closing, reopening, destroying', () => {
 });
 
 describe('Windows: being told about the closing', () => {
-    const shown = form => form.Paint.canvas.style.display !== 'none';
+    const shown = form => form.paint.canvas.style.display !== 'none';
     /** Records the onClosing and onClosed calls of A; closing: the answer of onClosing. */
     function watch(closing = true){
         const log = [];
@@ -558,7 +558,7 @@ describe('Windows: being told about the closing', () => {
         assert.equal(A.close(), false, 'already closed by dispose');
         assert.deepEqual(log, ['closing', 'closed']);
         assert.ok(!Core.controls.includes(A));
-        assert.equal(A.Paint.canvas, null);
+        assert.equal(A.paint.canvas, null);
     });
 
     it('open() called from onClosed reopens the window', () => {
@@ -572,7 +572,7 @@ describe('Windows: being told about the closing', () => {
         A.onClosed = () => A.open();
         assert.throws(() => A.dispose(), /disposed/);
         assert.ok(!Core.controls.includes(A));
-        assert.equal(A.Paint.canvas, null);
+        assert.equal(A.paint.canvas, null);
     });
 
     it('onClosing throws: the window stays open, and a later close() works', () => {
@@ -699,10 +699,10 @@ describe('Controls outside every window: contains', () => {
 describe('Dispatcher: drop coming from the host', () => {
     /** Records the Drop hooks of a control; drop records the received text too. */
     function hooks(control, log){
-        control.Drop.enter = () => log.push(control.id + ' enter');
-        control.Drop.over = () => log.push(control.id + ' over');
-        control.Drop.leave = () => log.push(control.id + ' leave');
-        control.Drop.drop = () => log.push(control.id + ' drop ' + Core.dragdrop.data.text);
+        control.drop.enter = () => log.push(control.id + ' enter');
+        control.drop.over = () => log.push(control.id + ' over');
+        control.drop.leave = () => log.push(control.id + ' leave');
+        control.drop.drop = () => log.push(control.id + ' drop ' + Core.dragdrop.data.text);
     }
 
     it('drop updates the position, gives the text to the target, then forgets it', () => {
@@ -757,7 +757,7 @@ describe('Dispatcher: frame', () => {
     it('frame clears, updates then draws each window, in order', () => {
         const order = [];
         for(const form of [A, B]){
-            form.Paint.clear = () => order.push(form.id + ' clear');
+            form.paint.clear = () => order.push(form.id + ' clear');
             form.update = () => order.push(form.id + ' update');
             form.draw = () => order.push(form.id + ' draw');
         }

@@ -1102,7 +1102,7 @@ describe('Dispatcher: text and clipboard coming from the host', () => {
 describe('Rich text: selection, caret, lines and frames drawn', () => {
     const SELECTION = '#2979ff';
     /** Paints a frame, even identical to the previous one, and returns the shapes drawn. */
-    function paint(){ shapes = []; A.Paint.invalidate(); dispatcher.frame(); return shapes; }
+    function paint(){ shapes = []; A.paint.invalidate(); dispatcher.frame(); return shapes; }
     const selection = () => paint().filter(shape => shape.rect !== undefined && shape.color === SELECTION).map(shape => shape.rect);
     const lines = () => paint().filter(shape => shape.line !== undefined).map(shape => shape.line);
 

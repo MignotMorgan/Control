@@ -24,7 +24,7 @@ describe('The Tab key', () => {
     it('follows the position, row by row, not the order of adding; after the last comes the first', () => {
         scene();
         button(form, 'd', 0, 100); button(form, 'c', 200, 3); button(form, 'a', 0, 5); button(form, 'b', 100, 0);
-        assert.deepEqual(ids(form.Lineage.tabStops()), ['a', 'b', 'c', 'd']);
+        assert.deepEqual(ids(form.lineage.tabStops()), ['a', 'b', 'c', 'd']);
         form.focus();
         assert.deepEqual(walk([], [], [], [], []), ['a', 'b', 'c', 'd', 'a']);
         assert.deepEqual(walk(['shift'], ['shift']), ['d', 'c']);
@@ -40,7 +40,7 @@ describe('The Tab key', () => {
         scene();
         const left = createControl(form, 'left', 0, 0, 150, 150), right = createControl(form, 'right', 200, 0, 150, 150);
         button(right, 'r1', 0, 0); button(left, 'l1', 0, 0); button(right, 'r2', 0, 50); button(left, 'l2', 0, 50);
-        assert.deepEqual(ids(form.Lineage.tabStops()), ['l1', 'l2', 'r1', 'r2']);
+        assert.deepEqual(ids(form.lineage.tabStops()), ['l1', 'l2', 'r1', 'r2']);
     });
     it('skips what is disabled, invisible, without focus or without a stop; a panel does not stop it', () => {
         scene();
@@ -51,9 +51,9 @@ describe('The Tab key', () => {
         button(form, 'noStop', 0, 120, { tabStop: false });
         const panel = createControl(form, 'panel', 100, 0, 150, 100, { enabled: false });
         button(panel, 'inside', 0, 0);
-        assert.deepEqual(ids(form.Lineage.tabStops()), ['ok']);
+        assert.deepEqual(ids(form.lineage.tabStops()), ['ok']);
         panel.enabled = true;
-        assert.deepEqual(ids(form.Lineage.tabStops()), ['ok', 'inside']);
+        assert.deepEqual(ids(form.lineage.tabStops()), ['ok', 'inside']);
     });
     it('stays with the host if nothing has the focus, if the window has nothing else, or with Ctrl, Alt, Meta', () => {
         scene();
@@ -82,7 +82,7 @@ describe('The Tab key', () => {
         form.add(list);
         dispatcher.frame();
         assert.equal(list.scrollBar.visible, true);
-        assert.deepEqual(ids(form.Lineage.tabStops()), ['list']);
+        assert.deepEqual(ids(form.lineage.tabStops()), ['list']);
     });
     it('a text field writes a tab, except with acceptsTab = false or when read-only', () => {
         for(const factory of [new FactoryText(), new FactoryRichText()]){

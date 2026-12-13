@@ -12,25 +12,25 @@ export class Factory {
 
         const control = this.createControl();
 
-        control.Geometric = this.createGeometric(control);
-        control.Geometric.Rectangle = this.createRectangle(control);
-        control.Geometric.Rectangle.Absolute = this.createAbsolute(x, y);
-        control.Geometric.Rectangle.Inside = this.createInside(x, y);
-        control.Geometric.Rectangle.Size = this.createSize(width, height);
-        control.Geometric.Rectangle.Border = this.createBorder(top, right, bottom, left);
-        control.Geometric.Transformation = this.createTransformation(control);
-        control.Geometric.Transformation.Move = this.createMove(control);
-        control.Geometric.Transformation.Resize = this.createResize(control);
-        control.Geometric.Transformation.Scale = this.createScale(control);
-        control.Lineage = this.createLineage(control);
-        control.Lineage.Drag = this.createDrag(control);
-        control.Lineage.Drop = this.createDrop(control);
-        control.Input = this.createInput(control);
-        control.Input.Mouse = this.createMouse(control);
-        control.Input.Keyboard = this.createKeyboard(control);
-        control.Draw = this.createDraw(control);
-        control.Draw.Theme = this.createTheme();
-        control.Draw.Paint = this.createPaint(control.Inside.x, control.Inside.y, control.Size.width, control.Size.height);
+        control.geometric = this.createGeometric(control);
+        control.geometric.rectangle = this.createRectangle(control);
+        control.geometric.rectangle.absolute = this.createAbsolute(x, y);
+        control.geometric.rectangle.inside = this.createInside(x, y);
+        control.geometric.rectangle.size = this.createSize(width, height);
+        control.geometric.rectangle.border = this.createBorder(top, right, bottom, left);
+        control.geometric.transformation = this.createTransformation(control);
+        control.geometric.transformation.move = this.createMove(control);
+        control.geometric.transformation.resize = this.createResize(control);
+        control.geometric.transformation.scale = this.createScale(control);
+        control.lineage = this.createLineage(control);
+        control.lineage.drag = this.createDrag(control);
+        control.lineage.drop = this.createDrop(control);
+        control.input = this.createInput(control);
+        control.input.mouse = this.createMouse(control);
+        control.input.keyboard = this.createKeyboard(control);
+        control.drawing = this.createDraw(control);
+        control.drawing.theme = this.createTheme();
+        control.drawing.paint = this.createPaint(control.inside.x, control.inside.y, control.size.width, control.size.height);
         control.initialize();
 
         return control;

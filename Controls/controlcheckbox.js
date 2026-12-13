@@ -28,9 +28,9 @@ export class DrawCheckBox extends DrawButton {
     drawFace(){}
     drawContent(){
         const control = this.control;
-        const paint = this.Paint;
-        const theme = this.Theme.control;
-        const rect = control.Rectangle.rectangleBackground();
+        const paint = this.paint;
+        const theme = this.theme.control;
+        const rect = control.rectangle.rectangleBackground();
         const x = rect.x;
         const y = Math.round(rect.y + (rect.height - BOX) / 2);
         this.drawPanel(x, y, BOX, BOX, control.checked ? theme.accent : theme.field);

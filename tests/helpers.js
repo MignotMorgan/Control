@@ -50,7 +50,7 @@ function configure(control, id, flags){
 }
 
 /** [x, y, width, height] in the window. */
-export function box(control){ return [control.Absolute.x, control.Absolute.y, control.Size.width, control.Size.height]; }
+export function box(control){ return [control.absolute.x, control.absolute.y, control.size.width, control.size.height]; }
 /** [x, y] in the parent. */
-export function inside(control){ return [control.Inside.x, control.Inside.y]; }
+export function inside(control){ return [control.inside.x, control.inside.y]; }
 export function ids(list){ return list.map(control => control.id); }

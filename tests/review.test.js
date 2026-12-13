@@ -43,10 +43,10 @@ function make(id, x, y, width, height, flags = {}){
 /** Counts the drawings of a control: { all, tinted }. */
 function count(control){
     const counts = { all: 0, tinted: 0 };
-    const draw = control.Draw.draw.bind(control.Draw);
-    const drawDrag = control.Draw.drawDrag.bind(control.Draw);
-    control.Draw.draw = () => { counts.all++; draw(); };
-    control.Draw.drawDrag = () => { counts.tinted++; drawDrag(); };
+    const draw = control.drawing.draw.bind(control.drawing);
+    const drawDrag = control.drawing.drawDrag.bind(control.drawing);
+    control.drawing.draw = () => { counts.all++; draw(); };
+    control.drawing.drawDrag = () => { counts.tinted++; drawDrag(); };
     return counts;
 }
 
@@ -97,8 +97,8 @@ describe('Review: drag and drop', () => {
         const log = [];
         for(const control of [box, other, item])
             for(const name of ['enter', 'over', 'leave', 'drop']){
-                control.Drag[name] = () => log.push(control.id + ' Drag.' + name);
-                control.Drop[name] = () => log.push(control.id + ' Drop.' + name);
+                control.drag[name] = () => log.push(control.id + ' Drag.' + name);
+                control.drop[name] = () => log.push(control.id + ' Drop.' + name);
             }
         dispatcher.pointerMove(520, 120, 0);
         dispatcher.pointerDown('left');
@@ -120,9 +120,9 @@ describe('Review: drag and drop', () => {
         const item = make('item', 500, 100, 50, 50, { canMove: true, canDrag: true });
         form.add(box); form.add(item);
         const log = [];
-        box.Drop.validate = () => false;
-        box.Drop.leave = () => log.push('box leave');
-        box.Drop.drop = () => log.push('box drop');
+        box.drop.validate = () => false;
+        box.drop.leave = () => log.push('box leave');
+        box.drop.drop = () => log.push('box drop');
         dispatcher.pointerMove(520, 120, 0);
         dispatcher.pointerDown('left');
         dispatcher.pointerMove(200, 200, 1);
@@ -142,7 +142,7 @@ describe('Review: drag and drop', () => {
         dispatcher.pointerUp('left');
         assert.equal(Core.transformation.control, control);
         dispatcher.pointerMove(200, 200, 2);
-        assert.deepEqual([control.Absolute.x, control.Absolute.y], [160, 160]);    // the window has a 10 px border
+        assert.deepEqual([control.absolute.x, control.absolute.y], [160, 160]);    // the window has a 10 px border
         dispatcher.pointerUp('right');
         assert.equal(Core.transformation.control, null);
     });
@@ -208,7 +208,7 @@ describe('Review: drawing and moving', () => {
 
     it('Move.toIn without a parent places the control like Move.to', () => {
         const control = make('seul', 0, 0, 10, 10);
-        control.Move.toIn(5, 7);
-        assert.deepEqual([control.Absolute.x, control.Absolute.y, control.Inside.x, control.Inside.y], [5, 7, 5, 7]);
+        control.move.toIn(5, 7);
+        assert.deepEqual([control.absolute.x, control.absolute.y, control.inside.x, control.inside.y], [5, 7, 5, 7]);
     });
 });

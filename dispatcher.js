@@ -100,12 +100,12 @@ export class Dispatcher {
         // The grabbed edge keeps its distance to the finger: it does not jump under it.
         const control = transformation.control;
         if(control !== null && transformation.resize){
-            const x = control.form.Inside.x + control.Absolute.x;
-            const y = control.form.Inside.y + control.Absolute.y;
+            const x = control.form.inside.x + control.absolute.x;
+            const y = control.form.inside.y + control.absolute.y;
             if(transformation.left) transformation.grabX = mouse.x - x;
-            if(transformation.right) transformation.grabX = mouse.x - x - control.Size.width;
+            if(transformation.right) transformation.grabX = mouse.x - x - control.size.width;
             if(transformation.top) transformation.grabY = mouse.y - y;
-            if(transformation.bottom) transformation.grabY = mouse.y - y - control.Size.height;
+            if(transformation.bottom) transformation.grabY = mouse.y - y - control.size.height;
         }
         return true;
     }
@@ -122,7 +122,7 @@ export class Dispatcher {
         const left = mousehover.control;
         mousehover.control = null;
         mousehover.candidate = null;
-        if(left !== null) left.Mouse.leave();
+        if(left !== null) left.mouse.leave();
     }
 
     /**
@@ -132,8 +132,8 @@ export class Dispatcher {
      */
     wheel(dx, dy){
         const target = this.#desktop.mousehover.control;
-        if(target && target.Input && target.Input.Mouse && typeof target.Input.Mouse.wheel === 'function')
-            return target.Input.Mouse.wheel(dx, dy) === true;
+        if(target && target.input && target.input.mouse && typeof target.input.mouse.wheel === 'function')
+            return target.input.mouse.wheel(dx, dy) === true;
         return false;
     }
 
@@ -170,7 +170,7 @@ export class Dispatcher {
             return true;
         }
         if(focus !== null){
-            focus.Input.Keyboard.keyDown();
+            focus.input.keyboard.keyDown();
         }
         return used;
     }
@@ -184,7 +184,7 @@ export class Dispatcher {
 
         this.#readKeys(keys);
         if(focus !== null){
-            focus.Input.Keyboard.keyUp();
+            focus.input.keyboard.keyUp();
         }
     }
 
@@ -280,7 +280,7 @@ export class Dispatcher {
         for(let i = 0; i < controls.length; i++){
             if(!this.#desktop.controls.includes(controls[i])) continue;
             // The painter records the frame and only paints it, at end(), if it differs from the previous one.
-            const paint = controls[i].Paint;
+            const paint = controls[i].paint;
             paint.begin();
             try{
                 paint.clear();
@@ -308,16 +308,16 @@ export class Dispatcher {
         mousehover.candidate = null;
         for(let i = controls.length - 1; i >= 0; i--)
             if( controls[i].containsMouse() ){
-                controls[i].Mouse.hover();
+                controls[i].mouse.hover();
                 break;
             }
 
         if( mousehover.control !== mousehover.candidate ){
             if( mousehover.control !== null ){
-                mousehover.control.Mouse.leave();
+                mousehover.control.mouse.leave();
             }
             if( mousehover.candidate !== null ){
-                mousehover.candidate.Mouse.enter();
+                mousehover.candidate.mouse.enter();
             }
             mousehover.control = mousehover.candidate;
         }
@@ -334,28 +334,28 @@ export class Dispatcher {
 
             if( mousehover.control !== null && mousehover.control.canResize ){
                 const control = mousehover.control;
-                const x = control.form.Inside.x + control.Absolute.x;
-                const y = control.form.Inside.y + control.Absolute.y;
-                const gripX = this.#grip(control.Size.width);
-                const gripY = this.#grip(control.Size.height);
+                const x = control.form.inside.x + control.absolute.x;
+                const y = control.form.inside.y + control.absolute.y;
+                const gripX = this.#grip(control.size.width);
+                const gripY = this.#grip(control.size.height);
                 if(mouse.x <= x + gripX)transformation.left = true;
                 if(mouse.y <= y + gripY)transformation.top = true;
-                if(mouse.x >= x + control.Size.width - gripX)transformation.right = true;
-                if(mouse.y >= y + control.Size.height - gripY)transformation.bottom = true;
+                if(mouse.x >= x + control.size.width - gripX)transformation.right = true;
+                if(mouse.y >= y + control.size.height - gripY)transformation.bottom = true;
             }
         }
         else if( transformation.resize ){
             // A resize is already in progress: stop here, without touching the cursor.
             if(transformation.lock)return null;
             transformation.lock = true;
-            transformation.control.Resize.toMouse();
+            transformation.control.resize.toMouse();
             transformation.lock = false;
         }
-        else { transformation.control.Move.toMouse(); }
+        else { transformation.control.move.toMouse(); }
 
         // The drag goes to the grabbed control, even if the mouse leaves it; nothing if the press was outside every control.
         if(mouse.middle && mouse.middleControl !== null)
-            mouse.middleControl.Mouse.dragMiddle();
+            mouse.middleControl.mouse.dragMiddle();
 
         // Outside every control, the cursor belongs to the host: it is given back once, then left alone.
         if(mousehover.control === null && transformation.control === null){
@@ -427,7 +427,7 @@ export class Dispatcher {
         const target = this.#textTarget();
         if(target === null){
             const focus = this.#focused();
-            return focus !== null && focus.Input.Keyboard.accepts(keys) === true;
+            return focus !== null && focus.input.keyboard.accepts(keys) === true;
         }
         if(typeof target.acceptsKey === 'function') return target.acceptsKey(keys) === true;
         const key = keys.key;
@@ -447,7 +447,7 @@ export class Dispatcher {
         const focus = this.#desktop.focus;
         if(keys.key !== 'Tab' || keys.ctrl || keys.alt || keys.meta) return null;
         if(focus === null || focus === undefined || !focus.form) return null;
-        const stops = focus.form.Lineage.tabStops();
+        const stops = focus.form.lineage.tabStops();
         const index = stops.indexOf(focus);
         const last = stops.length - 1;
         let next;
@@ -493,7 +493,7 @@ export class Dispatcher {
             if(mousehover.control.canDrag){
                 this.#desktop.dragDropManager.start();
             } else {
-                mousehover.control.Mouse.leftDown();
+                mousehover.control.mouse.leftDown();
             }
         } else {
             // A press outside every control: no control has the focus any more, and the keys go to nobody.
@@ -509,8 +509,8 @@ export class Dispatcher {
 
         if(dnd.armed && !dnd.dragging && dnd.control){
             const control = dnd.control;
-            control.Mouse.leftDown();
-            control.Mouse.leftUp();
+            control.mouse.leftDown();
+            control.mouse.leftUp();
             this.#desktop.dragDropManager.reset();
             this.#click(pressed, control);
         }
@@ -519,7 +519,7 @@ export class Dispatcher {
         }
         else if(mousehover.control !== null){
             const control = mousehover.control;
-            control.Mouse.leftUp();
+            control.mouse.leftUp();
             this.#click(pressed, control);
         }
         mouse.leftControl = null;
@@ -528,15 +528,15 @@ export class Dispatcher {
     /** The left button is released on released: a click if it had been pressed on it, and if leftUp did not remove it. */
     #click(pressed, released){
         this.#desktop.mouse.leftControl = null;
-        if(pressed !== null && pressed === released && released.desktop === this.#desktop) released.Mouse.click();
+        if(pressed !== null && pressed === released && released.desktop === this.#desktop) released.mouse.click();
     }
 
     #downRight(){
         const mousehover = this.#desktop.mousehover;
         if( mousehover.control !== null){
             mousehover.control.focus();
-            mousehover.control.Transformation.start();
-            mousehover.control.Mouse.rightDown();
+            mousehover.control.transformation.start();
+            mousehover.control.mouse.rightDown();
         } else {
             this.#desktop.focus = null;
         }
@@ -546,7 +546,7 @@ export class Dispatcher {
         const mousehover = this.#desktop.mousehover;
 
         if( mousehover.control !== null){
-            mousehover.control.Mouse.rightUp();
+            mousehover.control.mouse.rightUp();
         }
         this.#clear();
     }
@@ -556,7 +556,7 @@ export class Dispatcher {
         this.#desktop.mouse.middleControl = mousehover.control;
         if( mousehover.control !== null){
             mousehover.control.focus();
-            mousehover.control.Mouse.middleDown();
+            mousehover.control.mouse.middleDown();
         }
     }
 
@@ -564,7 +564,7 @@ export class Dispatcher {
         const control = this.#desktop.mouse.middleControl;
         this.#desktop.mouse.middleControl = null;
         if( control !== null){
-            control.Mouse.middleUp();
+            control.mouse.middleUp();
         }
     }
 

@@ -35,7 +35,7 @@ export class Drop {
 
     target(){
         if(this.active){ return this.control; }
-        else if(this.control.parent){ return this.control.parent.Drop.target(); }
+        else if(this.control.parent){ return this.control.parent.drop.target(); }
         else{ return null; }
     }
     // Override to react (desktop: this.control.desktop). These are about the target. What is dragged is desktop.dragdrop.control (a control),

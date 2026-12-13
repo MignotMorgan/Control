@@ -22,8 +22,8 @@ async function openScene(page){
 /** [x, y, width, height] of the control, in its window. */
 function place(page, name){
     return page.evaluate(name => {
-        const { Absolute, Size } = window.scene[name];
-        return [Absolute.x, Absolute.y, Size.width, Size.height];
+        const { absolute, size } = window.scene[name];
+        return [absolute.x, absolute.y, size.width, size.height];
     }, name);
 }
 const textOf = page => page.evaluate(() => window.scene.text.text);
@@ -81,7 +81,7 @@ test.describe('partout', () => {
             await window.frames_(3);
             const canvas = document.querySelector('canvas');
             const shown = canvas.toDataURL();
-            window.scene.form.Paint.invalidate();
+            window.scene.form.paint.invalidate();
             await window.frames_(2);
             return shown === canvas.toDataURL();
         });
@@ -210,7 +210,7 @@ test.describe('partout', () => {
             const { Core } = await import('/core.js');
             const form = Core.controls[0];
             const control = form.children.find(child => child.insertAtCursor) ?? form;
-            return [form.Inside.x + control.Absolute.x + 60, form.Inside.y + control.Absolute.y + 40];
+            return [form.inside.x + control.absolute.x + 60, form.inside.y + control.absolute.y + 40];
         });
         await tap(page, hasTouch, x, y);
         await page.keyboard.press('Control+a');
@@ -280,7 +280,7 @@ test.describe('with a finger', () => {
     test('a touch is a click, and leaves no hover', async ({ page }) => {
         await page.evaluate(() => {
             window.calls = [];
-            for(const name of ['leftDown', 'leftUp', 'leave']) window.scene.box.Mouse[name] = () => window.calls.push(name);
+            for(const name of ['leftDown', 'leftUp', 'leave']) window.scene.box.mouse[name] = () => window.calls.push(name);
         });
         await page.touchscreen.tap(...inBox);
         expect(await page.evaluate(() => [window.calls, window.scene.Core.mousehover.control])).toEqual([['leftDown', 'leftUp', 'leave'], null]);

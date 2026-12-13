@@ -89,8 +89,8 @@ export class CursorText {
     get lastX(){ return this.#lastX; }
     set lastX(value){ this.#lastX = value; }
 
-    get color(){ return this.control.Theme.text.cursor.color; }
-    get lineWidth(){ return this.control.Theme.text.cursor.lineWidth; }
+    get color(){ return this.control.theme.text.cursor.color; }
+    get lineWidth(){ return this.control.theme.text.cursor.lineWidth; }
 }
 
 /** The selection: from anchor to the cursor. Empty when both are equal. */
@@ -172,8 +172,8 @@ export class ControlText extends Control {
     /** Asks for a new line layout at the next drawing, even if nothing changed. */
     invalidate(){ this.#modified = true; }
 
-    get font(){ return this.Theme.text.font; }
-    get margin(){ return this.Theme.text.margin; }
+    get font(){ return this.theme.text.font; }
+    get margin(){ return this.theme.text.margin; }
     get scroll(){ return this.#scroll; }
     set scroll(value){ this.#scroll = value; }
     get scrollX(){ return this.#scrollX; }
@@ -189,11 +189,11 @@ export class ControlText extends Control {
     // === MEASURES ===
 
     rectangleText(){
-        const size = this.Size;
-        const border = this.Border;
+        const size = this.size;
+        const border = this.border;
         return {
-            x: this.Absolute.x + border.left + this.margin.left,
-            y: this.Absolute.y + border.top + this.margin.top,
+            x: this.absolute.x + border.left + this.margin.left,
+            y: this.absolute.y + border.top + this.margin.top,
             width: size.width - border.left - border.right - this.margin.left - this.margin.right,
             height: size.height - border.top - border.bottom - this.margin.top - this.margin.bottom
         };
@@ -204,7 +204,7 @@ export class ControlText extends Control {
     maxScroll(){ return Math.max(0, this.#rows.length - this.maxLine()); }
     /** Width of a text in the font of the field; 0 while the field has no surface. */
     textWidth(text){
-        const paint = this.Paint;
+        const paint = this.paint;
         if(paint === null || text.length === 0) return 0;
         const metrics = paint.measureText(text, this.font);
         return metrics ? metrics.width : 0;
@@ -219,8 +219,8 @@ export class ControlText extends Control {
         const rows = this.#rows.length;
         const visible = this.maxLine();
         if(rows <= visible) return null;
-        const size = this.Size;
-        const border = this.Border;
+        const size = this.size;
+        const border = this.border;
         const height = size.height - border.top - border.bottom - 4;
         if(height <= 0) return null;
         const thumbHeight = Math.min(height, Math.max(SCROLLBAR_MIN, Math.round(height * visible / rows)));
@@ -239,7 +239,7 @@ export class ControlText extends Control {
      */
     layout(){
         this.#sync();
-        const paint = this.Paint;
+        const paint = this.paint;
         const font = this.font;
         const width = this.rectangleText().width;
         const key = `${paint !== null}|${width}|${font.style}|${font.size}|${font.family}|${this.multiline}|${this.wrap}`;
@@ -275,7 +275,7 @@ export class ControlText extends Control {
         if(!this.multiline){
             rows.push({ start: 0, end: text.length });
         } else {
-            const wrap = this.wrap && this.Paint !== null && width > 0;
+            const wrap = this.wrap && this.paint !== null && width > 0;
             let start = 0;
             while(true){
                 let end = text.indexOf('\n', start);
@@ -730,16 +730,16 @@ export class ControlText extends Control {
 
     /** The mouse from the corner of the text rectangle. */
     #mouseText(){
-        const inside = this.Mouse.position();
+        const inside = this.mouse.position();
         return {
-            x: inside.x - this.Border.left - this.margin.left,
-            y: inside.y - this.Border.top - this.margin.top
+            x: inside.x - this.border.left - this.margin.left,
+            y: inside.y - this.border.top - this.margin.top
         };
     }
     /** Is the mouse in the area where the scroll bar is grabbed? inside: the mouse in the control. */
     #overScrollbar(inside){
         const bar = this.scrollbarRectangle();
-        return bar !== null && inside.x >= this.Size.width - this.Border.right - SCROLLBAR_ZONE && inside.x <= this.Size.width - this.Border.right
+        return bar !== null && inside.x >= this.size.width - this.border.right - SCROLLBAR_ZONE && inside.x <= this.size.width - this.border.right
             && inside.y >= bar.y && inside.y <= bar.y + bar.height;
     }
     /**
@@ -749,7 +749,7 @@ export class ControlText extends Control {
     mouseCursor(){
         if(this.form === null) return "default";
         this.layout();
-        const inside = this.Mouse.position();
+        const inside = this.mouse.position();
         if(this.#overScrollbar(inside)) return "default";
         const point = this.#mouseText();
         const rect = this.rectangleText();
@@ -759,7 +759,7 @@ export class ControlText extends Control {
     mouseDown(){
         this.layout();
         const mouse = this.desktop.mouse;
-        const inside = this.Mouse.position();
+        const inside = this.mouse.position();
         const bar = this.scrollbarRectangle();
         if(this.#overScrollbar(inside)){
             const onThumb = inside.y >= bar.thumbY && inside.y <= bar.thumbY + bar.thumbHeight;
@@ -807,7 +807,7 @@ export class ControlText extends Control {
             const bar = this.scrollbarRectangle();
             if(bar === null){ this.#drag = null; return; }
             const span = bar.height - bar.thumbHeight;
-            this.#scroll = span > 0 ? (this.Mouse.position().y - drag.grab - bar.y) / span * this.maxScroll() : 0;
+            this.#scroll = span > 0 ? (this.mouse.position().y - drag.grab - bar.y) / span * this.maxScroll() : 0;
             this.#clampScroll();
             this.#locate();
             return;
@@ -863,7 +863,7 @@ export class DrawText extends Draw {
     draw() {
         super.draw();
         const control = this.control;
-        const paint = control.Paint;
+        const paint = control.paint;
         if (!paint) return;
         control.layout();
         const rect = control.rectangleText();
@@ -891,7 +891,7 @@ export class DrawText extends Draw {
         const control = this.control;
         const selection = control.selection;
         if(selection.empty) return;
-        const paint = control.Paint;
+        const paint = control.paint;
         const text = control.text;
         const rows = control.rows;
         const scroll = control.scroll;
@@ -918,7 +918,7 @@ export class DrawText extends Draw {
         if (control !== this.control.desktop.focus) return;
         if (!control.caretVisible()) return;
 
-        const paint = control.Paint;
+        const paint = control.paint;
         const cursor = control.cursor;
         const x = Math.round(rect.x + cursor.x) + 0.5;
         paint.drawLine(
@@ -933,9 +933,9 @@ export class DrawText extends Draw {
         const control = this.control;
         const bar = control.scrollbarRectangle();
         if(bar === null) return;
-        const paint = control.Paint;
+        const paint = control.paint;
         paint.withAlpha(0.35, () => {
-            paint.fillRectangle(control.Absolute.x + bar.x, control.Absolute.y + bar.thumbY, bar.width, bar.thumbHeight, control.scrollbarColor);
+            paint.fillRectangle(control.absolute.x + bar.x, control.absolute.y + bar.thumbY, bar.width, bar.thumbHeight, control.scrollbarColor);
         });
     }
 }

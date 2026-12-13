@@ -26,9 +26,9 @@ const keys = (key, ...mods) => ({ key, keyCode: 0, shift: mods.includes('shift')
 function click(at = ON){ dispatcher.pointerDown('left', ...at); dispatcher.pointerUp('left', ...at); }
 /** The drawing orders of a frame. */
 function drawn(){
-    form.Paint.calls = [];
+    form.paint.calls = [];
     dispatcher.frame();
-    return form.Paint;
+    return form.paint;
 }
 
 describe('Mouse.click: pressing and releasing on the same control', () => {
@@ -37,7 +37,7 @@ describe('Mouse.click: pressing and releasing on the same control', () => {
         scene();
         const control = createControl(form, 'c', 20, 20, 100, 30, flags);
         const calls = [];
-        for(const name of ['leftDown', 'leftUp', 'click']) control.Mouse[name] = () => calls.push(name);
+        for(const name of ['leftDown', 'leftUp', 'click']) control.mouse[name] = () => calls.push(name);
         return { control, calls };
     }
     it('a click comes after leftDown and leftUp', () => {
@@ -86,7 +86,7 @@ describe('Mouse.click: pressing and releasing on the same control', () => {
             assert.deepEqual(calls, ['leftDown']);
         }
         const { control, calls } = spied();
-        control.Mouse.leftUp = () => control.dispose();
+        control.mouse.leftUp = () => control.dispose();
         click();
         assert.deepEqual(calls, ['leftDown'], 'destroyed by its own leftUp');
     });
@@ -109,8 +109,8 @@ describe('usable: a disabled control, or one inside a disabled control', () => {
         scene();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         const seen = [];
-        a.Keyboard.keyDown = () => seen.push('down');
-        a.Keyboard.keyUp = () => seen.push('up');
+        a.keyboard.keyDown = () => seen.push('down');
+        a.keyboard.keyUp = () => seen.push('up');
         a.focus();
         dispatcher.keyDown(keys('x')); dispatcher.keyUp(keys('x'));
         a.enabled = false;
@@ -203,11 +203,11 @@ describe('ControlButton', () => {
         assert.equal(dispatcher.keyDown(keys('Enter')), false);
         b.click();
         assert.equal(b.clicks, 0);
-        assert.deepEqual(drawn().named('withAlpha'), [[b.Theme.control.disabled.alpha]]);
+        assert.deepEqual(drawn().named('withAlpha'), [[b.theme.control.disabled.alpha]]);
         const panel = createControl(form, 'p', 200, 20, 120, 50, { enabled: false });
         b.enabled = true;
         panel.add(b);
-        assert.deepEqual(drawn().named('withAlpha'), [[b.Theme.control.disabled.alpha]], 'inside a disabled control too');
+        assert.deepEqual(drawn().named('withAlpha'), [[b.theme.control.disabled.alpha]], 'inside a disabled control too');
     });
     it('is drawn with the colours of the theme: background, hover, pressed, focus', () => {
         const b = button();
@@ -260,6 +260,6 @@ describe('ControlCheckBox', () => {
         box.checked = true;
         paint = drawn();
         assert.equal(paint.named('drawLine').length, 2);
-        assert.ok(paint.named('fillRectangle').some(call => call[2] === 16 && call[4] === box.Theme.control.accent));
+        assert.ok(paint.named('fillRectangle').some(call => call[2] === 16 && call[4] === box.theme.control.accent));
     });
 });

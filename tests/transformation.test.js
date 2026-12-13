@@ -33,40 +33,40 @@ function near(actual, expected){
 
 describe('Move: placing a control', () => {
     it('to gives the position in the window, and deduces the one in the parent', () => {
-        item.Move.to(100, 90);
+        item.move.to(100, 90);
         assert.deepEqual(box(item), [100, 90, 200, 150]);
         assert.deepEqual(inside(item), [90, 80]);
     });
     it('the descendants follow, without changing place in their parent', () => {
         const child = createControl(item, 'child', 5, 6, 60, 50);
         const grandchild = createControl(child, 'grandchild', 2, 3, 30, 25);
-        item.Move.to(100, 90);
+        item.move.to(100, 90);
         assert.deepEqual(box(child), [115, 106, 60, 50]);
         assert.deepEqual(box(grandchild), [127, 119, 30, 25]);
         assert.deepEqual([inside(child), inside(grandchild)], [[5, 6], [2, 3]]);
     });
     it('without a parent, the position is the one the control will take in the next one', () => {
         const alone = createControl(null, 'alone', 0, 0, 50, 50);
-        alone.Move.toIn(40, 30);
+        alone.move.toIn(40, 30);
         assert.deepEqual(inside(alone), [40, 30]);
         form.add(alone);
         assert.deepEqual(box(alone), [50, 40, 50, 50]);
     });
     it('toIn keeps the control inside the parent', () => {
-        item.Move.toIn(1000, 1000);
+        item.move.toIn(1000, 1000);
         assert.deepEqual(box(item), [390, 240, 200, 150]);
-        item.Move.toIn(-1000, -1000);
+        item.move.toIn(-1000, -1000);
         assert.deepEqual(box(item), [10, 10, 200, 150]);
     });
     it('toIn puts a control larger than its parent at the top left', () => {
         const big = createControl(form, 'big', 0, 0, 900, 900);
-        big.Move.toIn(-200, 50);
+        big.move.toIn(-200, 50);
         assert.deepEqual(box(big), [10, 10, 900, 900]);
     });
     it('moving a window moves its surface; its children keep their place in it', () => {
-        form.Move.to(300, 200);
+        form.move.to(300, 200);
         assert.deepEqual(inside(form), [300, 200]);
-        assert.deepEqual(form.Paint.named('move'), [[300, 200]]);
+        assert.deepEqual(form.paint.named('move'), [[300, 200]]);
         assert.deepEqual(box(item), [30, 40, 200, 150]);
     });
 });
@@ -107,24 +107,24 @@ describe('Move.scroll: scrolling the children', () => {
     it('scrolls to the end of the content, and comes back to the start', () => {
         item.clip = true;
         const long = createControl(item, 'long', 0, 0, 400, 300);
-        item.Move.scroll(-30, -50);
+        item.move.scroll(-30, -50);
         assert.deepEqual(inside(long), [-30, -50]);
-        item.Move.scroll(-5000, -5000);
+        item.move.scroll(-5000, -5000);
         assert.deepEqual(inside(long), [180 - 400, 130 - 300]);
-        item.Move.scroll(5000, 5000);
+        item.move.scroll(5000, 5000);
         assert.deepEqual(inside(long), [0, 0]);
     });
     it('a content that fits does not scroll', () => {
         item.clip = true;
         const child = createControl(item, 'child', 10, 10, 60, 50);
-        item.Move.scroll(-30, -50);
-        item.Move.scroll(30, 50);
+        item.move.scroll(-30, -50);
+        item.move.scroll(30, 50);
         assert.deepEqual(inside(child), [10, 10]);
     });
     it('without clip, nothing scrolls', () => {
         const child = createControl(item, 'child', 10, 10, 60, 50);
-        item.Size.height = 40;
-        item.Move.scroll(0, -20);
+        item.size.height = 40;
+        item.move.scroll(0, -20);
         assert.deepEqual(inside(child), [10, 10]);
     });
 });
@@ -182,7 +182,7 @@ describe('Resize: with the mouse', () => {
         const child = createControl(item, 'child', 50, 40, 60, 50);
         drag([328, 160], [200, 160]);
         assert.deepEqual(box(item), [30, 40, 70, 150]);
-        assert.deepEqual([inside(child), child.Size.width], [[50, 40], 60]);
+        assert.deepEqual([inside(child), child.size.width], [[50, 40], 60]);
     });
     it('with clip, a quick gesture stops at the smallest size: its borders plus two pixels', () => {
         item.canResize = true;
@@ -198,8 +198,8 @@ describe('Resize: with the mouse', () => {
     it('to tells the children', () => {
         const child = createControl(item, 'child', 10, 10, 60, 50);
         let calls = 0;
-        child.Resize.parentResize = () => calls++;
-        item.Resize.to(120, 110);
+        child.resize.parentResize = () => calls++;
+        item.resize.to(120, 110);
         assert.deepEqual([box(item), calls], [[30, 40, 120, 110], 1]);
     });
 });
@@ -209,8 +209,8 @@ describe('Resize: a window', () => {
         form.canResize = true;
         drag([102, 52], [150, 80]);
         assert.deepEqual([inside(form), box(form)], [[150, 80], [0, 0, 550, 370]]);
-        assert.deepEqual(form.Paint.named('move').at(-1), [150, 80]);
-        assert.deepEqual(form.Paint.named('resize').at(-1), [550, 370]);
+        assert.deepEqual(form.paint.named('move').at(-1), [150, 80]);
+        assert.deepEqual(form.paint.named('resize').at(-1), [550, 370]);
     });
     it('it keeps a size that can still be grabbed', () => {
         form.canResize = true;
@@ -222,12 +222,12 @@ describe('Resize: a window', () => {
 describe('Scale: scaling', () => {
     it('the size, the borders, the children and their places follow the same ratio', () => {
         const child = createControl(item, 'child', 50, 40, 60, 50);
-        item.Scale.to(2, 0.5);
+        item.scale.to(2, 0.5);
         assert.deepEqual(box(item), [30, 40, 400, 75]);
-        assert.deepEqual({ ...item.Border }, { top: 5, right: 20, bottom: 5, left: 20 });
+        assert.deepEqual({ ...item.border }, { top: 5, right: 20, bottom: 5, left: 20 });
         assert.deepEqual(inside(child), [100, 20]);
         assert.deepEqual(box(child), [150, 65, 120, 25]);
-        assert.deepEqual({ ...child.Border }, { top: 5, right: 20, bottom: 5, left: 20 });
+        assert.deepEqual({ ...child.border }, { top: 5, right: 20, bottom: 5, left: 20 });
     });
     it('with the mouse, by the right then by the left', () => {
         item.canResize = true;
@@ -245,19 +245,19 @@ describe('Scale: scaling', () => {
         form.canScale = true;
         drag([102, 250], [400, 250]);
         near([...inside(form), ...box(form)], [400, 50, 0, 0, 300, 400]);
-        near(form.Paint.named('move').at(-1), [400, 50]);
-        near(form.Paint.named('resize').at(-1), [300, 400]);
-        near([...inside(item), item.Size.width], [10, 30, 100]);
+        near(form.paint.named('move').at(-1), [400, 50]);
+        near(form.paint.named('resize').at(-1), [300, 400]);
+        near([...inside(item), item.size.width], [10, 30, 100]);
     });
     it('minimumScale refuses a ratio that would make the control or a descendant disappear', () => {
         const child = createControl(item, 'child', 50, 40, 10, 50);
-        assert.deepEqual(item.Scale.minimumScale({ width: 0.5, height: 0.5 }), { width: 0.5, height: 0.5 });
-        assert.deepEqual(item.Scale.minimumScale({ width: 0.1, height: 0.5 }), { width: 1, height: 0.5 });
-        assert.deepEqual(child.Scale.minimumScale({ width: 0.5, height: 0.01 }), { width: 0.5, height: 1 });
+        assert.deepEqual(item.scale.minimumScale({ width: 0.5, height: 0.5 }), { width: 0.5, height: 0.5 });
+        assert.deepEqual(item.scale.minimumScale({ width: 0.1, height: 0.5 }), { width: 1, height: 0.5 });
+        assert.deepEqual(child.scale.minimumScale({ width: 0.5, height: 0.01 }), { width: 0.5, height: 1 });
     });
     it('minimumScale does not change the ratio it receives', () => {
         const ratio = { width: 0.001, height: 1 };
-        item.Scale.minimumScale(ratio);
+        item.scale.minimumScale(ratio);
         assert.deepEqual(ratio, { width: 0.001, height: 1 });
     });
 });
@@ -265,10 +265,10 @@ describe('Scale: scaling', () => {
 describe('Transformation: the parts of a control without a window', () => {
     it('placing, sizing and scaling work before being added', () => {
         const alone = new Factory().create(5, 5, 100, 80);
-        alone.Move.to(10, 20);
-        alone.Resize.to(50, 40);
-        alone.Scale.to(2, 2);
-        alone.Scale.moveToScale(7, 8);
+        alone.move.to(10, 20);
+        alone.resize.to(50, 40);
+        alone.scale.to(2, 2);
+        alone.scale.moveToScale(7, 8);
         assert.deepEqual([box(alone), inside(alone)], [[7, 8, 100, 80], [7, 8]]);
     });
 });

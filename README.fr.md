@@ -124,7 +124,8 @@ La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
 ## Organisation
 
 - Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces
-  remplaçables : souris, clavier, dessin, déplacement, thème…
+  remplaçables : souris, clavier, dessin, déplacement, thème… Elles se lisent sur le contrôle : `control.mouse`,
+  `control.size`, `control.drawing`, `control.paint`.
 - `dispatcher.js` contient la logique et ne connaît pas le navigateur.
 - `core.js` contient les bureaux : ce que les fenêtres partagent.
 - `browser.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.

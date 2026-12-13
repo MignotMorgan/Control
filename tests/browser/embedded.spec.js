@@ -14,7 +14,7 @@ test.afterEach(() => expect(errors, 'the errors of the page').toEqual([]));
 // The inner corner of each container in the page: its place, plus its border of 3.
 const corner = { a: [23, 63], b: [423, 63] };
 const at = (id, x, y) => [corner[id][0] + x, corner[id][1] + y];
-const place = (page, id) => page.evaluate(id => [window.apps[id].box.Absolute.x, window.apps[id].box.Absolute.y], id);
+const place = (page, id) => page.evaluate(id => [window.apps[id].box.absolute.x, window.apps[id].box.absolute.y], id);
 const textOf = (page, id) => page.evaluate(id => window.apps[id].text.text, id);
 const tap = (page, hasTouch, [x, y]) => hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
 async function moveBox(page, [x, y], [dx, dy]){

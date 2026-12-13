@@ -19,7 +19,7 @@ describe('Rectangle', () => {
     });
     it('rectangleBackground is the inside, borders excluded', () => {
         const a = createControl(createForm(), 'a', 20, 30, 100, 80);
-        assert.deepEqual(a.Rectangle.rectangleBackground(), { x: 40, y: 50, width: 80, height: 60 });
+        assert.deepEqual(a.rectangle.rectangleBackground(), { x: 40, y: 50, width: 80, height: 60 });
     });
     it('right and bottom are the edges in the window', () => {
         const a = createControl(createForm(), 'a', 20, 30, 100, 80);
@@ -53,7 +53,7 @@ describe('Survol', () => {
     it('position gives the mouse inside the control', () => {
         const a = createControl(createForm(), 'a', 20, 30, 200, 150);
         hovered(150, 110);
-        assert.deepEqual(a.Mouse.position(), { x: 20, y: 20 });
+        assert.deepEqual(a.mouse.position(), { x: 20, y: 20 });
     });
 });
 
@@ -78,7 +78,7 @@ describe('Core.reset', () => {
     it('forgets the windows without destroying them', () => {
         const form = createForm();
         Core.reset();
-        assert.deepEqual([Core.controls.length, form.Paint.named('dispose').length], [0, 0]);
+        assert.deepEqual([Core.controls.length, form.paint.named('dispose').length], [0, 0]);
     });
     it('two resets do not share the data of the drop', () => {
         Core.reset();

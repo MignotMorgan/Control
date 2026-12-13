@@ -57,7 +57,7 @@ export class ControlScrollBar extends Control {
         const length = Math.min(track, Math.max(THUMB_MIN, track * page / (this.max + page)));
         return { start: (track - length) * this.value / this.max, length };
     }
-    #track(){ return this.horizontal ? this.Size.width : this.Size.height; }
+    #track(){ return this.horizontal ? this.size.width : this.size.height; }
 
     get dragging(){ return this.#dragging; }
     /** The press: grabs the thumb, or brings it under the mouse. */
@@ -80,7 +80,7 @@ export class ControlScrollBar extends Control {
         if(free > 0) this.scrollTo((this.#mouse() - this.#grab) / free * this.max);
     }
     #mouse(){
-        const position = this.Mouse.position();
+        const position = this.mouse.position();
         return this.horizontal ? position.x : position.y;
     }
     tick(){
@@ -132,19 +132,19 @@ export class KeyboardScrollBar extends Keyboard {
 
 export class DrawScrollBar extends DrawFlat {
     drawFace(){
-        const { x, y } = this.control.Absolute;
-        const { width, height } = this.control.Size;
-        this.Paint.fillRectangle(x, y, width, height, this.Theme.control.color);
+        const { x, y } = this.control.absolute;
+        const { width, height } = this.control.size;
+        this.paint.fillRectangle(x, y, width, height, this.theme.control.color);
     }
     drawContent(){
         const control = this.control;
         const thumb = control.thumb();
         if(thumb === null) return;
-        const { x, y } = control.Absolute;
-        const { width, height } = control.Size;
+        const { x, y } = control.absolute;
+        const { width, height } = control.size;
         // The thumb leaves two pixels of the bar visible on each side.
         const box = control.horizontal ? [x + thumb.start, y + 2, thumb.length, height - 4] : [x + 2, y + thumb.start, width - 4, thumb.length];
-        this.Paint.fillRectangle(...box, this.Theme.control.rectangle.color);
+        this.paint.fillRectangle(...box, this.theme.control.rectangle.color);
         const hovered = control.usable && control.desktop.mousehover.control === control;
         if(hovered || control.dragging) this.drawTint(...box, control.dragging);
     }

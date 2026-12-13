@@ -1,9 +1,9 @@
 export class Control {
     constructor(){
-        this.Geometric = null;
-        this.Draw = null;
-        this.Lineage = null;
-        this.Input = null;
+        this.geometric = null;
+        this.drawing = null;
+        this.lineage = null;
+        this.input = null;
         this.id = "";
         // Two independent settings, for the controls placed in a window:
         //   enabled: can it be used? When false, the mouse goes through it (input.js), but it is still drawn.
@@ -20,77 +20,77 @@ export class Control {
     initialize(){}
     update(){ 
         this.tick();
-        this.Lineage.updateChildren();
+        this.lineage.updateChildren();
     }
     tick(){}
     
-    get Paint(){ return this.Draw.Paint; }
-    get Rectangle(){ return this.Geometric.Rectangle; }
-    get Absolute(){ return this.Geometric.Rectangle.Absolute; }
-    get Inside(){ return this.Geometric.Rectangle.Inside; }
-    get Size(){ return this.Geometric.Rectangle.Size; }
-    get Border(){ return this.Geometric.Rectangle.Border; }
-    get Transformation(){ return this.Geometric.Transformation; }
-    get Move(){ return this.Geometric.Transformation.Move; }
-    get Resize(){ return this.Geometric.Transformation.Resize; }
-    get Scale(){ return this.Geometric.Transformation.Scale; }
-    get Drag(){ return this.Lineage.Drag; }
-    get Drop(){ return this.Lineage.Drop; }
-    get Mouse(){ return this.Input.Mouse; }
-    get Keyboard(){ return this.Input.Keyboard; }
-    get Theme(){ return this.Draw.Theme; }
+    get paint(){ return this.drawing.paint; }
+    get rectangle(){ return this.geometric.rectangle; }
+    get absolute(){ return this.geometric.rectangle.absolute; }
+    get inside(){ return this.geometric.rectangle.inside; }
+    get size(){ return this.geometric.rectangle.size; }
+    get border(){ return this.geometric.rectangle.border; }
+    get transformation(){ return this.geometric.transformation; }
+    get move(){ return this.geometric.transformation.move; }
+    get resize(){ return this.geometric.transformation.resize; }
+    get scale(){ return this.geometric.transformation.scale; }
+    get drag(){ return this.lineage.drag; }
+    get drop(){ return this.lineage.drop; }
+    get mouse(){ return this.input.mouse; }
+    get keyboard(){ return this.input.keyboard; }
+    get theme(){ return this.drawing.theme; }
     /** The theme of this control alone, created on the first call: control.customTheme().background.color = "red". */
-    customTheme(){ return this.Draw.customTheme(); }
-    setTheme(theme){ this.Draw.setTheme(theme); }
+    customTheme(){ return this.drawing.customTheme(); }
+    setTheme(theme){ this.drawing.setTheme(theme); }
 
-    get canMove(){ return this.Geometric.Transformation.Move.active; }
-    set canMove(value){ this.Geometric.Transformation.Move.active = value; }
-    get canResize(){ return this.Geometric.Transformation.Resize.active; }
-    set canResize(value){ this.Geometric.Transformation.Resize.active = value; }
-    get canScale(){ return this.Geometric.Transformation.Scale.active; }
-    set canScale(value){ this.Geometric.Transformation.Scale.active = value; }
+    get canMove(){ return this.geometric.transformation.move.active; }
+    set canMove(value){ this.geometric.transformation.move.active = value; }
+    get canResize(){ return this.geometric.transformation.resize.active; }
+    set canResize(value){ this.geometric.transformation.resize.active = value; }
+    get canScale(){ return this.geometric.transformation.scale.active; }
+    set canScale(value){ this.geometric.transformation.scale.active = value; }
 
-    get canDrag(){ return this.Lineage.Drag.active; }
-    set canDrag(value){ this.Lineage.Drag.active = value; }
-    get canDrop(){ return this.Lineage.Drop.active; }
-    set canDrop(value){ this.Lineage.Drop.active = value; }
+    get canDrag(){ return this.lineage.drag.active; }
+    set canDrag(value){ this.lineage.drag.active = value; }
+    get canDrop(){ return this.lineage.drop.active; }
+    set canDrop(value){ this.lineage.drop.active = value; }
 
     /** The desktop (Desktop, core.js) of this control's window: the mouse, the focus…; null outside any window. */
     get desktop(){ return this.form === null ? null : this.form.desktop; }
-    get form(){ return this.Lineage.form; }
-    get parent(){ return this.Lineage.parent; }
-    get children(){ return this.Lineage.children; }   
-    get right(){ return this.Absolute.x + this.Size.width; }
-    get bottom(){ return this.Absolute.y + this.Size.height; }
+    get form(){ return this.lineage.form; }
+    get parent(){ return this.lineage.parent; }
+    get children(){ return this.lineage.children; }   
+    get right(){ return this.absolute.x + this.size.width; }
+    get bottom(){ return this.absolute.y + this.size.height; }
 
-    get clip(){ return this.Draw.clip; }
-    set clip(value){ this.Draw.clip = value; }
+    get clip(){ return this.drawing.clip; }
+    set clip(value){ this.drawing.clip = value; }
 
     /** Can it be used? False if it is disabled (enabled), or inside a control that is. A window always can. */
     get usable(){ return this.isForm() || (this.enabled && (this.parent === null || this.parent.usable)); }
 
-    isForm(){ return this.Lineage.form === this; }
+    isForm(){ return this.lineage.form === this; }
 
-    containsMouse(){ return this.Geometric.Rectangle.containsMouse(); }
-    contains(x, y){ return this.Geometric.Rectangle.contains(x, y); }
-    add(control){ return this.Lineage.add(control); }
+    containsMouse(){ return this.geometric.rectangle.containsMouse(); }
+    contains(x, y){ return this.geometric.rectangle.contains(x, y); }
+    add(control){ return this.lineage.add(control); }
     /** Removes a child from the list: a mere move in the tree, which releases nothing. To delete it, dispose(). */
-    remove(control){ return this.Lineage.remove(control); }
+    remove(control){ return this.lineage.remove(control); }
     /**
      * Deletes the control: everything that points to it or to its descendants is
      * released (focus, hover, middle button, transformation, drag and drop),
      * then it leaves its parent.
      */
     dispose(){
-        this.Lineage.release();
-        if(this.parent !== null) this.parent.Lineage.remove(this);
+        this.lineage.release();
+        if(this.parent !== null) this.parent.lineage.remove(this);
     }
-    draw(){ this.Draw.execute(); }
+    draw(){ this.drawing.execute(); }
 
     focus(){
         if( this.canFocus ){ 
             if(this.desktop !== null) this.desktop.focus = this;
-            if(this.parent !== null){ this.parent.Lineage.bringToFront(this); }
+            if(this.parent !== null){ this.parent.lineage.bringToFront(this); }
         } else if( this.parent !== null ){
             this.parent.focus();
         }

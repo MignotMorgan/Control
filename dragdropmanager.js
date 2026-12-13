@@ -12,13 +12,13 @@ export class DragDropManager {
         dnd.parent = control.parent || null;
         dnd.startX = mouse.x;
         dnd.startY = mouse.y;
-        dnd.offsetX = mouse.x - control.form.Inside.x - control.Absolute.x;
-        dnd.offsetY = mouse.y - control.form.Inside.y - control.Absolute.y;
-        dnd.srcX = control.Absolute.x;
-        dnd.srcY = control.Absolute.y;
+        dnd.offsetX = mouse.x - control.form.inside.x - control.absolute.x;
+        dnd.offsetY = mouse.y - control.form.inside.y - control.absolute.y;
+        dnd.srcX = control.absolute.x;
+        dnd.srcY = control.absolute.y;
         dnd.armed = true;
         dnd.dragging = false;
-        control.Drag.start();
+        control.drag.start();
     }
     move(){
         const mouse = this.#desktop.mouse;
@@ -34,9 +34,9 @@ export class DragDropManager {
             }
         }
         if(!dnd.dragging){ return; }
-        const xForm = mouse.x - control.form.Inside.x - dnd.offsetX;
-        const yForm = mouse.y - control.form.Inside.y - dnd.offsetY;
-        control.Move.to(xForm, yForm);
+        const xForm = mouse.x - control.form.inside.x - dnd.offsetX;
+        const yForm = mouse.y - control.form.inside.y - dnd.offsetY;
+        control.move.to(xForm, yForm);
         this.retarget();
         this.over();
         if(dnd.target && dnd.target.clip){ this.autoScroll(dnd.target, mouse.x, mouse.y); }
@@ -49,24 +49,24 @@ export class DragDropManager {
         if(!control || control.form === null){ this.reset(); return; }
         if(dnd.armed && !dnd.dragging){ this.reset(); return; }
         if(target === null){ this.restore(); return; }
-        let valid = control.Drag.validate(target) && target.Drop.validate(control);
+        let valid = control.drag.validate(target) && target.drop.validate(control);
         // The target must also have room: otherwise the control, already removed from
         // its parent, would be nowhere any more. When refused, it goes back to its place.
-        if(valid && target.Lineage.accepts(control)){
-            const mouseFormX = mouse.x - target.form.Inside.x;
-            const mouseFormY = mouse.y - target.form.Inside.y;
+        if(valid && target.lineage.accepts(control)){
+            const mouseFormX = mouse.x - target.form.inside.x;
+            const mouseFormY = mouse.y - target.form.inside.y;
             const desiredFormX = mouseFormX - dnd.offsetX;
             const desiredFormY = mouseFormY - dnd.offsetY;
-            const relX = desiredFormX - target.Absolute.x - target.Border.left;
-            const relY = desiredFormY - target.Absolute.y - target.Border.top;
-            if(control.parent) control.parent.Lineage.remove(control);
-            control.Inside.x = relX;
-            control.Inside.y = relY;
+            const relX = desiredFormX - target.absolute.x - target.border.left;
+            const relY = desiredFormY - target.absolute.y - target.border.top;
+            if(control.parent) control.parent.lineage.remove(control);
+            control.inside.x = relX;
+            control.inside.y = relY;
             target.add(control);
-            control.Drag.drop();
-            target.Drop.drop();
+            control.drag.drop();
+            target.drop.drop();
         } else {
-            control.Move.to(dnd.srcX, dnd.srcY);
+            control.move.to(dnd.srcX, dnd.srcY);
             this.leaveTarget();
         }
         this.reset();
@@ -74,13 +74,13 @@ export class DragDropManager {
 
     autoScroll(container, mouseX, mouseY){
         if(!container || !container.clip) return;
-        const innerW = container.Size.width - container.Border.left - container.Border.right;
-        const innerH = container.Size.height - container.Border.top - container.Border.bottom;
+        const innerW = container.size.width - container.border.left - container.border.right;
+        const innerH = container.size.height - container.border.top - container.border.bottom;
         if(innerW <= 0 || innerH <= 0) return;
         const threshold = this.#desktop.AUTOSCROLL;
         const speed = this.#desktop.AUTOSCROLL_SPEED;
-        const localX = mouseX - container.form.Inside.x - container.Absolute.x - container.Border.left;
-        const localY = mouseY - container.form.Inside.y - container.Absolute.y - container.Border.top;
+        const localX = mouseX - container.form.inside.x - container.absolute.x - container.border.left;
+        const localY = mouseY - container.form.inside.y - container.absolute.y - container.border.top;
         let stepV = 0, stepH = 0;
         if(localY < threshold){ stepV = (threshold - localY) * speed; }
         else if(localY > innerH - threshold){ stepV = -(localY - (innerH - threshold)) * speed; }
@@ -88,13 +88,13 @@ export class DragDropManager {
         else if(localX > innerW - threshold){ stepH = -(localX - (innerW - threshold)) * speed; }
         if(stepV === 0 && stepH === 0) return;
 
-        container.Move.scroll(stepH, stepV);
+        container.move.scroll(stepH, stepV);
     }
     restore(){
         const dnd = this.#desktop.dragdrop;
         const control = dnd.control;
         if(!control){ this.reset(); return; }
-        control.Move.to(dnd.srcX, dnd.srcY);
+        control.move.to(dnd.srcX, dnd.srcY);
         this.leaveTarget();
         this.reset();
     }
@@ -122,13 +122,13 @@ export class DragDropManager {
     retarget(){
         const dnd = this.#desktop.dragdrop;
         const hovered = this.#desktop.mousehover.control;
-        const target = hovered ? hovered.Drop.target() : null;
+        const target = hovered ? hovered.drop.target() : null;
         if(target === dnd.target) return;
         this.leaveTarget();
         dnd.target = target;
         if(target === null) return;
-        if(dnd.control){ dnd.control.Drag.enter(); }
-        target.Drop.enter();
+        if(dnd.control){ dnd.control.drag.enter(); }
+        target.drop.enter();
     }
     /** The target is no longer aimed at: the mouse left it, or the drag is abandoned. */
     leaveTarget(){
@@ -136,20 +136,20 @@ export class DragDropManager {
         const target = dnd.target;
         if(target === null) return;
         dnd.target = null;
-        if(dnd.control){ dnd.control.Drag.leave(); }
-        target.Drop.leave();
+        if(dnd.control){ dnd.control.drag.leave(); }
+        target.drop.leave();
     }
     /** A move over the target. */
     over(){
         const dnd = this.#desktop.dragdrop;
         if(dnd.target === null) return;
-        if(dnd.control){ dnd.control.Drag.over(); }
-        dnd.target.Drop.over();
+        if(dnd.control){ dnd.control.drag.over(); }
+        dnd.target.drop.over();
     }
     /** A drop coming from the host: the target reads it in this.#desktop.dragdrop.data, which is emptied afterwards. */
     dropData(){
         const dnd = this.#desktop.dragdrop;
-        if(dnd.target !== null){ dnd.target.Drop.drop(); }
+        if(dnd.target !== null){ dnd.target.drop.drop(); }
         this.reset();
     }
 }

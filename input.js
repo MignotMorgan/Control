@@ -16,17 +16,17 @@ export class Mouse {
 
         mousehover.candidate = control;
 
-        if(!control.clip || (mouse.x >= form.Inside.x + control.Absolute.x+control.Border.left 
-            && mouse.x < form.Inside.x + control.right-control.Border.right 
-            && mouse.y >= form.Inside.y + control.Absolute.y+control.Border.top 
-            && mouse.y < form.Inside.y + control.bottom-control.Border.bottom
+        if(!control.clip || (mouse.x >= form.inside.x + control.absolute.x+control.border.left 
+            && mouse.x < form.inside.x + control.right-control.border.right 
+            && mouse.y >= form.inside.y + control.absolute.y+control.border.top 
+            && mouse.y < form.inside.y + control.bottom-control.border.bottom
         ))
         {
             for(let i = children.length - 1; i >= 0; i--){
                 const child = children[i];
                 if ( child && child.enabled && child.containsMouse() ){
                     if(dnd.dragging && dnd.control === child)continue;
-                    child.Mouse.hover();
+                    child.mouse.hover();
                     return;
                 }
             }
@@ -37,8 +37,8 @@ export class Mouse {
         const form = control.form;
         const mouse = this.control.desktop.mouse;
         return  {
-            x: mouse.x - form.Inside.x - control.Absolute.x,
-            y: mouse.y - form.Inside.y - control.Absolute.y
+            x: mouse.x - form.inside.x - control.absolute.x,
+            y: mouse.y - form.inside.y - control.absolute.y
         }
     }
     enter(){}
@@ -90,8 +90,8 @@ export class Input {
     #control;
     constructor(control){
         this.#control = control;
-        this.Mouse = null;
-        this.Keyboard = null;
+        this.mouse = null;
+        this.keyboard = null;
     }
     get control(){ return this.#control; }
 }

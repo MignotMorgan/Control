@@ -15,7 +15,7 @@ function scene(){
     form = createForm();
     c = createControl(form, 'c', 100, 100, 200, 160);
     calls = [];
-    for(const name of ['leftDown', 'leftUp', 'rightDown', 'rightUp', 'leave']) c.Mouse[name] = () => calls.push(name);
+    for(const name of ['leftDown', 'leftUp', 'rightDown', 'rightUp', 'leave']) c.mouse[name] = () => calls.push(name);
     dispatcher = new Dispatcher();
 }
 const it = (name, fn) => nodeIt(name, () => { scene(); fn(); });
@@ -38,7 +38,7 @@ describe('Long press: moving', () => {
     it('a control that cannot be moved has its window moved', () => {
         form.canMove = true;
         hold(310, 240); slide(330, 250);
-        assert.deepEqual([form.Inside.x, form.Inside.y], [120, 60]);
+        assert.deepEqual([form.inside.x, form.inside.y], [120, 60]);
     });
 
     it('a drag and drop control receives neither click nor drop, and moves', () => {
@@ -84,10 +84,10 @@ describe('Long press: resizing', () => {
     it('the window too, by a corner', () => {
         form.canResize = true;
         hold(112, 62); slide(102, 57);
-        assert.deepEqual([form.Inside.x, form.Inside.y, form.Size.width, form.Size.height], [90, 45, 610, 405]);
+        assert.deepEqual([form.inside.x, form.inside.y, form.size.width, form.size.height], [90, 45, 610, 405]);
         scene(); form.canResize = true;
         hold(688, 438); slide(698, 443);
-        assert.deepEqual([form.Inside.x, form.Inside.y, form.Size.width, form.Size.height], [100, 50, 610, 405]);
+        assert.deepEqual([form.inside.x, form.inside.y, form.size.width, form.size.height], [100, 50, 610, 405]);
     });
 
     it('a small control keeps a middle to be moved by', () => {
@@ -116,7 +116,7 @@ describe('Interrupted gesture and lifted finger', () => {
     it('a control removed while it is dragged does not come back', () => {
         c.canDrag = true;
         dispatcher.pointerDown('left', 310, 240); dispatcher.pointerMove(330, 240, 1);
-        form.Lineage.remove(c);
+        form.lineage.remove(c);
         dispatcher.pointerCancel();
         assert.deepEqual([c.form, Core.dragdrop.control, Core.mouse.left], [null, null, false]);
     });

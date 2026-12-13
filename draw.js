@@ -1,28 +1,28 @@
 import { ThemeImages } from './theme.js';
 
 export class Draw {
-    #Paint;
+    #paint;
     #clip;
     #control;
     constructor(control){
         this.#control = control;
-        this.#Paint = null;
+        this.#paint = null;
         this.#clip = false;
-        this.Theme = null;
+        this.theme = null;
     }
     get control(){ return this.#control; }
     get clip(){ return this.#clip; }
     set clip(value){ this.#clip = value; }
 
-    get Paint(){
-        if(this.#Paint !== null) return this.#Paint;
+    get paint(){
+        if(this.#paint !== null) return this.#paint;
         const control = this.control;
         const form = control && control.form;
-        if(form && form.Paint !== null) return form.Paint;
-        if (control && control.parent && control.parent.Paint !== null) return control.parent.Paint;
+        if(form && form.paint !== null) return form.paint;
+        if (control && control.parent && control.parent.paint !== null) return control.parent.paint;
         return null;
     }
-    set Paint(value){ this.#Paint = value; }    
+    set paint(value){ this.#paint = value; }    
     execute(){
         const dnd = this.control.desktop.dragdrop;
         // Tinted only while being dragged: a press without a move changes nothing.
@@ -40,7 +40,7 @@ export class Draw {
         // The dragged control is not drawn here: its window draws it last, over everything (DrawForm).
         for(let i = 0; i < children.length; i++)
             if ( children[i].visible && !(dnd.dragging && dnd.control === children[i]) )
-                children[i].Draw.execute();
+                children[i].drawing.execute();
     }
     draw(){
         this.drawBackground();
@@ -50,10 +50,10 @@ export class Draw {
     /** The resize handles, then the children, clipped to the frame if clip is set. */
     drawInside(){
         const control = this.control;
-        const paint = this.Paint;
+        const paint = this.paint;
         const mousehover = this.control.desktop.mousehover;
         const transformation = this.control.desktop.transformation;
-        const rect = control.Rectangle.rectangleBackground();
+        const rect = control.rectangle.rectangleBackground();
         if ( control.canResize && ( mousehover.control === control || transformation.control === control))
             this.drawResize();
 
@@ -65,18 +65,18 @@ export class Draw {
     }
     drawDrag(){
         const control = this.control;
-        const paint = this.Paint;
-        const theme = this.Theme.drag;
+        const paint = this.paint;
+        const theme = this.theme.drag;
         paint.withAlpha(theme.alpha, () => {
             this.draw();
-            paint.fillRectangle(control.Absolute.x, control.Absolute.y, control.Size.width, control.Size.height, theme.color);
+            paint.fillRectangle(control.absolute.x, control.absolute.y, control.size.width, control.size.height, theme.color);
         });
     }
     drawBackground(){
         const control = this.control;
-        const paint = this.Paint;
-        const rect = control.Rectangle.rectangleBackground();
-        const theme = this.Theme.background;
+        const paint = this.paint;
+        const rect = control.rectangle.rectangleBackground();
+        const theme = this.theme.background;
 
         paint.fillRectangle(rect.x, rect.y, rect.width, rect.height, theme.color);
         if(theme.image.url !== ""){
@@ -87,7 +87,7 @@ export class Draw {
         }
     }
     drawBackgroundImage(x, y, w, h, image, mode = 'stretch'){
-        const paint = this.Paint;
+        const paint = this.paint;
         const imgW = image.naturalWidth || image.width;
         const imgH = image.naturalHeight || image.height;
         if(!imgW || !imgH) return;
@@ -115,13 +115,13 @@ export class Draw {
     }
     drawBorder(){
         const control = this.control;
-        const paint = this.Paint;
-        const border = control.Border;
-        const x = control.Absolute.x;
-        const y = control.Absolute.y;   
-        const width = control.Size.width;
-        const height = control.Size.height;
-        const theme = this.Theme.background;
+        const paint = this.paint;
+        const border = control.border;
+        const x = control.absolute.x;
+        const y = control.absolute.y;   
+        const width = control.size.width;
+        const height = control.size.height;
+        const theme = this.theme.background;
         paint.fillRectangle(x, y, width, border.top, theme.border.color);
         paint.fillRectangle(x, y, border.left, height, theme.border.color);
         paint.fillRectangle(x+width-border.right, y, border.right, height, theme.border.color);
@@ -131,11 +131,11 @@ export class Draw {
     }
     drawResize(){
         const control = this.control;
-        const paint = this.Paint;
-        const x = control.Absolute.x;
-        const y = control.Absolute.y;
-        const width = control.Size.width;
-        const height = control.Size.height;
+        const paint = this.paint;
+        const x = control.absolute.x;
+        const y = control.absolute.y;
+        const width = control.size.width;
+        const height = control.size.height;
 
         const hs = 8;
         const half = Math.floor(hs/2);
@@ -168,18 +168,18 @@ export class Draw {
     /** Gives this control a shared theme. If it has its own theme, its changes stay, laid on top of this one. */
     setTheme(theme){
         if(theme.customized) throw new Error('Draw.setTheme(theme): this theme belongs to another control');
-        if(this.Theme.customized) this.Theme.setBase(theme);
-        else this.Theme = theme;
+        if(this.theme.customized) this.theme.setBase(theme);
+        else this.theme = theme;
     }
     /**
      * The theme of this control alone: on the first call, a blank theme laid on the shared one.
      * Changing it only changes this control.
      */
     customTheme(){
-        if(this.Theme.customized){ return this.Theme; }
-        this.Theme = this.Theme.derive();
-        this.Theme.customized = true;
-        return this.Theme;
+        if(this.theme.customized){ return this.theme; }
+        this.theme = this.theme.derive();
+        this.theme.customized = true;
+        return this.theme;
     }
 
 }
@@ -191,10 +191,10 @@ export class Draw {
 export class DrawFlat extends Draw {
     draw(){
         const control = this.control;
-        const theme = this.Theme.control;
+        const theme = this.theme.control;
         const face = () => { this.drawFace(); this.drawContent(); };
         if(control.usable) face();
-        else this.Paint.withAlpha(theme.disabled.alpha, face);
+        else this.paint.withAlpha(theme.disabled.alpha, face);
         if(control.usable && control.desktop.focus === control) this.drawFocus();
         this.drawInside();
     }
@@ -204,32 +204,32 @@ export class DrawFlat extends Draw {
     drawContent(){}
     /** A filled rectangle, outlined with Theme.control.rectangle. */
     drawPanel(x, y, width, height, color){
-        const line = this.Theme.control.rectangle;
-        this.Paint.fillRectangle(x, y, width, height, color);
+        const line = this.theme.control.rectangle;
+        this.paint.fillRectangle(x, y, width, height, color);
         // The line is drawn inside, so as not to spill over the neighbours.
         if(line.lineWidth > 0)
-            this.Paint.strokeRectangle(x + line.lineWidth / 2, y + line.lineWidth / 2, width - line.lineWidth, height - line.lineWidth, line.color, line.lineWidth);
+            this.paint.strokeRectangle(x + line.lineWidth / 2, y + line.lineWidth / 2, width - line.lineWidth, height - line.lineWidth, line.color, line.lineWidth);
     }
     /** The tint of Theme.control.hover or pressed, over this rectangle. */
     drawTint(x, y, width, height, pressed = false){
-        const tint = pressed ? this.Theme.control.pressed : this.Theme.control.hover;
-        this.Paint.withAlpha(tint.alpha, () => { this.Paint.fillRectangle(x, y, width, height, tint.color); });
+        const tint = pressed ? this.theme.control.pressed : this.theme.control.hover;
+        this.paint.withAlpha(tint.alpha, () => { this.paint.fillRectangle(x, y, width, height, tint.color); });
     }
     drawFocus(){
-        const { x, y } = this.control.Absolute;
-        const { width, height } = this.control.Size;
-        const { color, lineWidth } = this.Theme.control.focus;
-        if(lineWidth > 0) this.Paint.strokeRectangle(x + lineWidth / 2, y + lineWidth / 2, width - lineWidth, height - lineWidth, color, lineWidth);
+        const { x, y } = this.control.absolute;
+        const { width, height } = this.control.size;
+        const { color, lineWidth } = this.theme.control.focus;
+        if(lineWidth > 0) this.paint.strokeRectangle(x + lineWidth / 2, y + lineWidth / 2, width - lineWidth, height - lineWidth, color, lineWidth);
     }
     /**
      * Writes text in the rectangle, which clips it, in the font of the theme. align: 'left', 'center' or 'right';
      * it is centred vertically. A text on several lines keeps its line breaks; it is never wrapped.
      */
-    drawLabel(text, x, y, width, height, align = 'left', color = this.Theme.text.font.color){
+    drawLabel(text, x, y, width, height, align = 'left', color = this.theme.text.font.color){
         const lines = String(text).split('\n');
         if(width <= 0 || height <= 0 || (lines.length === 1 && lines[0] === '')) return;
-        const paint = this.Paint;
-        const { family, size, style } = this.Theme.text.font;
+        const paint = this.paint;
+        const { family, size, style } = this.theme.text.font;
         const font = { family, size, style, color };
         const lineHeight = Math.round(size * 1.2);
         const top = y + (height - lines.length * lineHeight) / 2;

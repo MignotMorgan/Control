@@ -15,9 +15,9 @@ const down = (x, y) => dispatcher.pointerDown('left', x, y);
 const move = (x, y) => dispatcher.pointerMove(x, y, 1);
 const up = (x, y) => dispatcher.pointerUp('left', x, y);
 function drawn(){
-    form.Paint.calls = [];
+    form.paint.calls = [];
     dispatcher.frame();
-    return form.Paint;
+    return form.paint;
 }
 
 describe('ControlScrollBar', () => {
@@ -192,11 +192,11 @@ describe('ControlList', () => {
         dispatcher.frame();
         assert.deepEqual([l.scrollBar.visible, l.scrollBar.max, l.scrollBar.page, l.rowsRectangle().width], [true, 8, 5, 182]);
         assert.deepEqual(box(l.scrollBar), [194, 12, 14, 100]);
-        l.Resize.to(150, 64); l.Move.to(50, 40);
+        l.resize.to(150, 64); l.move.to(50, 40);
         l.customTheme().control.color = '#123456';
         dispatcher.frame();
         assert.deepEqual(box(l.scrollBar), [184, 42, 14, 60]);
-        assert.equal(l.scrollBar.Theme, l.Theme);
+        assert.equal(l.scrollBar.theme, l.theme);
     });
     it('the wheel and the bar scroll; the focus stays on the list; the row shown is the one chosen', () => {
         const l = list(20);
@@ -224,7 +224,7 @@ describe('ControlList', () => {
     });
     it('the chosen row and the hovered row can be seen', () => {
         const l = list(3);
-        const theme = l.Theme.control;
+        const theme = l.theme.control;
         l.selectedIndex = 0;
         dispatcher.pointerMove(130, rowY(2), 0);
         const paint = drawn();

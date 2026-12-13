@@ -28,7 +28,7 @@ export class Form extends Control {
     get desktop(){ return this.#desktop; }
     initialize(){
         super.initialize();
-        this.Lineage.becomeForm();
+        this.lineage.becomeForm();
         // Last: the window has all its parts, it can be drawn.
         this.desktop.controls.push(this);
     }    
@@ -48,7 +48,7 @@ export class Form extends Control {
         if(this.#disposed) throw new Error('Form.open(): the form has been disposed');
         if(this.desktop.controls.includes(this)) return;
         this.desktop.controls.push(this);
-        this.Paint.open();
+        this.paint.open();
     }
     /**
      * Destroys the window: it is closed, its surface is released, it can no longer be opened again.
@@ -58,7 +58,7 @@ export class Form extends Control {
         if(this.#disposed) return;
         this.#disposed = true;
         try{ this.#close(false); }
-        finally{ this.Paint.dispose(); }
+        finally{ this.paint.dispose(); }
     }
 
     /**
@@ -77,11 +77,11 @@ export class Form extends Control {
             if(!accepted) return false;
             if(!this.desktop.controls.includes(this)) return false;
         }
-        this.Lineage.release();
+        this.lineage.release();
         const controls = this.desktop.controls;
         const i = controls.indexOf(this);
         if(i !== -1) controls.splice(i, 1);
-        this.Paint.close();
+        this.paint.close();
         this.onClosed();
         return true;
     }
@@ -92,7 +92,7 @@ export class DrawForm extends Draw {
         super.drawChildren();
         const dnd = this.control.desktop.dragdrop;
         const dragged = dnd.control;
-        if(dnd.dragging && dragged !== null && dragged.form === this.control && dragged.visible) dragged.Draw.execute();
+        if(dnd.dragging && dragged !== null && dragged.form === this.control && dragged.visible) dragged.drawing.execute();
     }
 }
 
@@ -106,11 +106,11 @@ export class MoveForm extends Move {
     }
     to(x, y){
         const control = this.control;
-        control.Paint.move(x, y);
-        control.Inside.x = x;
-        control.Inside.y = y;
-        control.Absolute.x = 0;
-        control.Absolute.y = 0;
+        control.paint.move(x, y);
+        control.inside.x = x;
+        control.inside.y = y;
+        control.absolute.x = 0;
+        control.absolute.y = 0;
     }
 }
 
@@ -119,11 +119,11 @@ export class ResizeForm extends Resize {
         const mouse = this.control.desktop.mouse;
         const transformation = this.control.desktop.transformation;
         const control = this.control;
-        const border = control.Border;
-        let left = control.Inside.x;
-        let top = control.Inside.y;
-        let right = control.Inside.x + control.Size.width;
-        let bottom = control.Inside.y + control.Size.height;
+        const border = control.border;
+        let left = control.inside.x;
+        let top = control.inside.y;
+        let right = control.inside.x + control.size.width;
+        let bottom = control.inside.y + control.size.height;
 
         // Same minimum as Resize.toMouse: a window that is too small could no longer be grabbed.
         const minWidth = Math.max(border.left + border.right + 1, transformation.grip * 2);
@@ -137,42 +137,42 @@ export class ResizeForm extends Resize {
         if(control.canScale){
             const width = right - left;
             const height = bottom - top;
-            const ratioWidth = width / control.Size.width;
-            const ratioHeight = height / control.Size.height;
+            const ratioWidth = width / control.size.width;
+            const ratioHeight = height / control.size.height;
 
-            const ratioSize = control.Scale.minimumScale( {width:ratioWidth, height:ratioHeight} );
-            if(transformation.left && ratioSize.width === 1)left = control.Inside.x;
-            if(transformation.top && ratioSize.height === 1)top = control.Inside.y;
+            const ratioSize = control.scale.minimumScale( {width:ratioWidth, height:ratioHeight} );
+            if(transformation.left && ratioSize.width === 1)left = control.inside.x;
+            if(transformation.top && ratioSize.height === 1)top = control.inside.y;
             if(transformation.left || transformation.top)
-                control.Scale.moveToScale(left, top);
-            control.Scale.to(ratioSize.width, ratioSize.height);
+                control.scale.moveToScale(left, top);
+            control.scale.to(ratioSize.width, ratioSize.height);
         }
         else{
             if(transformation.left || transformation.top)
-                control.Move.to(left, top);
+                control.move.to(left, top);
             this.to(right - left, bottom - top);
         }
     }
     to(width, height){
         const control = this.control;
-        control.Paint.resize(width, height);
+        control.paint.resize(width, height);
 
-        control.Size.width = width;
-        control.Size.height = height;
+        control.size.width = width;
+        control.size.height = height;
 
         for(let i = 0; i < control.children.length; i++)
-            control.children[i].Resize.parentResize();
+            control.children[i].resize.parentResize();
     }
 }
 
 export class ScaleForm extends Scale {
     to(ratioWidth, ratioHeight){
         const control = this.control;
-        const border = control.Border;
-        control.Paint.resize(control.Size.width*ratioWidth, control.Size.height*ratioHeight);
+        const border = control.border;
+        control.paint.resize(control.size.width*ratioWidth, control.size.height*ratioHeight);
 
-        control.Size.width = control.Size.width * ratioWidth;
-        control.Size.height = control.Size.height * ratioHeight;
+        control.size.width = control.size.width * ratioWidth;
+        control.size.height = control.size.height * ratioHeight;
 
         border.left = border.left * ratioWidth;
         border.right = border.right * ratioWidth;
@@ -180,15 +180,15 @@ export class ScaleForm extends Scale {
         border.bottom = border.bottom * ratioHeight;
 
         for(let i = 0; i < control.children.length; i++)
-            control.children[i].Scale.parentScale(ratioWidth, ratioHeight);
+            control.children[i].scale.parentScale(ratioWidth, ratioHeight);
     }
 
     moveToScale(x, y){
         const control = this.control;
         const parent = control.parent;
-        control.Inside.x = parent === null ? x : x - parent.Absolute.x - parent.Border.left;
-        control.Inside.y = parent === null ? y : y - parent.Absolute.y - parent.Border.top;
-        control.Paint.move(x, y);
+        control.inside.x = parent === null ? x : x - parent.absolute.x - parent.border.left;
+        control.inside.y = parent === null ? y : y - parent.absolute.y - parent.border.top;
+        control.paint.move(x, y);
     }
 
 }

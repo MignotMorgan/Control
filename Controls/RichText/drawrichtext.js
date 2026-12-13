@@ -12,7 +12,7 @@ export class DrawRichText extends Draw {
     draw(){
         super.draw();
         const control = this.control;
-        const paint = control.Paint;
+        const paint = control.paint;
         if(!paint) return;
         control.layout();
         const rect = control.rectangleText();
@@ -43,7 +43,7 @@ export class DrawRichText extends Draw {
     }
     /** The images of a line, standing on its baseline; a grey frame while the image is not loaded. */
     drawImages(line, x, top){
-        const paint = this.control.Paint;
+        const paint = this.control.paint;
         for(const segment of line.segments){
             if(segment.image === null) continue;
             const left = x + segment.x;
@@ -60,7 +60,7 @@ export class DrawRichText extends Draw {
     drawSelection(lines, visible, x, top){
         const control = this.control;
         if(!control.hasSelection()) return;
-        const paint = control.Paint;
+        const paint = control.paint;
         const text = control.text;
         const start = control.selectionStart;
         const end = control.selectionEnd;
@@ -81,7 +81,7 @@ export class DrawRichText extends Draw {
     drawLineText(lines, index, x, top){
         const line = lines[index];
         const control = this.control;
-        const paint = control.Paint;
+        const paint = control.paint;
         const baseline = top + line.top + line.ascent;
         if(line.marker !== null){
             const document = control.document;
@@ -114,9 +114,9 @@ export class DrawRichText extends Draw {
         if(control.readonly) return;
         if(control !== this.control.desktop.focus) return;
         if(!control.caretVisible()) return;
-        const paint = control.Paint;
+        const paint = control.paint;
         const caret = control.caret();
-        const cursor = control.Theme.text.cursor;
+        const cursor = control.theme.text.cursor;
         const left = Math.round(x + caret.x) + 0.5;
         paint.drawLine(left, top + caret.top + 1, left, top + caret.top + caret.height - 1, cursor.color, cursor.lineWidth);
     }
@@ -124,9 +124,9 @@ export class DrawRichText extends Draw {
         const control = this.control;
         const bar = control.scrollbarRectangle();
         if(bar === null) return;
-        const paint = control.Paint;
+        const paint = control.paint;
         paint.withAlpha(0.35, () => {
-            paint.fillRectangle(control.Absolute.x + bar.x, control.Absolute.y + bar.thumbY, bar.width, bar.thumbHeight, control.scrollbarColor);
+            paint.fillRectangle(control.absolute.x + bar.x, control.absolute.y + bar.thumbY, bar.width, bar.thumbHeight, control.scrollbarColor);
         });
     }
 }

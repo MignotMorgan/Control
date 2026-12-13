@@ -25,10 +25,10 @@ export class Rectangle {
     #control;
     constructor(control){
         this.#control = control;
-        this.Absolute = null;
-        this.Inside = null;
-        this.Size = null;
-        this.Border = null;
+        this.absolute = null;
+        this.inside = null;
+        this.size = null;
+        this.border = null;
     }
     get control(){ return this.#control; }
     containsMouse(){
@@ -41,17 +41,17 @@ export class Rectangle {
         const control = this.control;
         const form = control.form;
         // Outside any window (never added, or removed since): not shown, so under no point.
-        if(form === null || !control.Lineage.isWithin(form)) return false;
+        if(form === null || !control.lineage.isWithin(form)) return false;
         // The first pixel (left, top) included, the last one excluded: two adjacent controls leave no gap.
-        return ( x >= form.Inside.x +  this.Absolute.x && x < form.Inside.x + this.Absolute.x + this.Size.width 
-            && y >= form.Inside.y + this.Absolute.y && y < form.Inside.y + this.Absolute.y + this.Size.height );
+        return ( x >= form.inside.x +  this.absolute.x && x < form.inside.x + this.absolute.x + this.size.width 
+            && y >= form.inside.y + this.absolute.y && y < form.inside.y + this.absolute.y + this.size.height );
     }
     rectangleBackground(){
-        const size = this.Size;
-        const border = this.Border;
+        const size = this.size;
+        const border = this.border;
         return {
-            x: this.Absolute.x + border.left,
-            y: this.Absolute.y + border.top,
+            x: this.absolute.x + border.left,
+            y: this.absolute.y + border.top,
             width: size.width - border.left - border.right,
             height: size.height - border.top - border.bottom
         };
@@ -62,8 +62,8 @@ export class Geometric {
     #control;
     constructor(control){
         this.#control = control;
-        this.Rectangle = null;
-        this.Transformation = null;
+        this.rectangle = null;
+        this.transformation = null;
     }
     get control(){ return this.#control; }
 }

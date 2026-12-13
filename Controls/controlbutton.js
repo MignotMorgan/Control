@@ -44,9 +44,9 @@ export class KeyboardButton extends Keyboard {
 export class DrawButton extends DrawLabel {
     drawFace(){
         const control = this.control;
-        const { x, y } = control.Absolute;
-        const { width, height } = control.Size;
-        this.drawPanel(x, y, width, height, this.Theme.control.color);
+        const { x, y } = control.absolute;
+        const { width, height } = control.size;
+        this.drawPanel(x, y, width, height, this.theme.control.color);
         if(control.usable && control.hovered) this.drawTint(x, y, width, height, control.pressed);
     }
 }

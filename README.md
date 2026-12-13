@@ -122,7 +122,8 @@ The wheel and the middle button have no equivalent with a finger.
 ## How it is organised
 
 - A control is assembled by a factory (`factory.js`) from parts that can be replaced:
-  mouse, keyboard, drawing, moving, theme…
+  mouse, keyboard, drawing, moving, theme… They are read from the control: `control.mouse`, `control.size`,
+  `control.drawing`, `control.paint`.
 - `dispatcher.js` holds the logic and knows nothing about the browser.
 - `core.js` holds the desktops: what the windows share.
 - `browser.js` (events), `paint.js` (canvas) and `theme.js` (images) talk to the browser.

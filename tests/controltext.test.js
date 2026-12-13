@@ -333,7 +333,7 @@ describe('Text field: wrapped lines', () => {
         t.text = text;
         dispatcher.frame();
         assert.equal(t.lines.length, 2);
-        t.Resize.to(120, 100);
+        t.resize.to(120, 100);
         dispatcher.frame();
         assert.equal(t.lines.length, 4);
     });
@@ -698,7 +698,7 @@ describe('Text field: what the dispatcher asks it', () => {
         t.customTheme().text.margin.right = 0;
         dispatcher.frame();
         const wide = t.scrollbarRectangle();
-        assert.equal(wide.x + 1 - t.Border.left - t.margin.left < t.rectangleText().width, true, 'the bar is inside the text rectangle');
+        assert.equal(wide.x + 1 - t.border.left - t.margin.left < t.rectangleText().width, true, 'the bar is inside the text rectangle');
         assert.equal(dispatcher.pointerMove(130 + wide.x + 1, 130 + wide.y + 40, 0), 'default', 'even when the bar covers the text rectangle');
         assert.equal(dispatcher.pointerMove(160, 160, 0), 'text');
     });

@@ -77,7 +77,7 @@ function hold(){
 function spy(control){
     const calls = [];
     for(const name of ['enter', 'leave', 'leftDown', 'leftUp', 'rightDown', 'rightUp', 'middleDown', 'middleUp'])
-        control.Mouse[name] = () => calls.push(name);
+        control.mouse[name] = () => calls.push(name);
     return calls;
 }
 
@@ -196,7 +196,7 @@ describe('runtime: the keys', () => {
     it('without a text field nor a stop for Tab, all the keys go to Control and none is cancelled', () => {
         r.tabStop = plain.tabStop = false;
         let seen = 0;
-        box.Input.Keyboard.keyDown = () => seen++;
+        box.input.keyboard.keyDown = () => seen++;
         Core.focus = box; frame();
         assert.deepEqual([key('a'), key('Tab'), key('c', 'ctrl')], [false, false, false]);
         assert.equal(seen, 3);
@@ -446,7 +446,7 @@ describe('runtime: the finger', () => {
         box.canDrag = true;
         touch(180, 330); slide(200, 340);
         assert.equal(Core.dragdrop.dragging, true);
-        assert.deepEqual([box.Absolute.x, box.Absolute.y], [50, 190]);
+        assert.deepEqual([box.absolute.x, box.absolute.y], [50, 190]);
     });
 
     it('the second finger and the mouse are ignored during a touch', () => {
@@ -463,10 +463,10 @@ describe('runtime: the finger', () => {
     it('interrupted gesture: the button is released, and a dragged control goes back to its place without being dropped', () => {
         A.canDrop = true; box.canDrag = true;
         let drops = 0;
-        A.Drop.drop = () => drops++;
+        A.drop.drop = () => drops++;
         touch(180, 330); slide(200, 340);
         finger('pointercancel', 0, 0);
-        assert.deepEqual([box.Absolute.x, box.Absolute.y, drops], [30, 180, 0]);
+        assert.deepEqual([box.absolute.x, box.absolute.y, drops], [30, 180, 0]);
         assert.deepEqual([Core.mouse.left, Core.dragdrop.control, Core.mousehover.control], [false, null, null]);
     });
 
@@ -484,7 +484,7 @@ describe('runtime: the finger', () => {
     });
 
     it('a control that throws at the release does not block what follows', () => {
-        box.Mouse.leftUp = () => { throw new Error('voulue'); };
+        box.mouse.leftUp = () => { throw new Error('voulue'); };
         touch(180, 330);
         assert.throws(() => lift(180, 330), /voulue/);
         const calls = spy(plain);
@@ -493,7 +493,7 @@ describe('runtime: the finger', () => {
     });
 
     it('a control that loses the focus at the release (a dialog box) throws nothing', () => {
-        box.Mouse.leftUp = () => send('blur');
+        box.mouse.leftUp = () => send('blur');
         touch(180, 330); lift(180, 330);
         assert.equal(Core.mousehover.control, null);
     });
@@ -507,12 +507,12 @@ describe('runtime: the long press', () => {
         assert.deepEqual(hold(), [500]);
         assert.deepEqual([Core.mouse.left, Core.mouse.right], [false, true]);
         slide(200, 340); slide(210, 320);
-        assert.deepEqual([box.Absolute.x, box.Absolute.y], [60, 170]);
+        assert.deepEqual([box.absolute.x, box.absolute.y], [60, 170]);
         lift(210, 320);
         assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'rightDown', 'rightUp', 'leave']);
         assert.deepEqual([Core.mouse.right, Core.transformation.control], [false, null]);
         slide(300, 300);
-        assert.deepEqual([box.Absolute.x, box.Absolute.y], [60, 170]);
+        assert.deepEqual([box.absolute.x, box.absolute.y], [60, 170]);
     });
 
     it('a trembling finger can make a long press; a finger that slides or is lifted cannot', () => {

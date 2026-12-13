@@ -127,7 +127,7 @@ describe('Themes: toJSON and fromJSON', () => {
         Themes.fromJSON(saved);
         // Changed in place: the control follows without being given its theme again.
         assert.equal(Themes.get('json-partage'), shared);
-        assert.equal(control.Theme.background.color, '#222');
+        assert.equal(control.theme.background.color, '#222');
         assert.deepEqual(text(Themes.toJSON()), saved);
     });
 

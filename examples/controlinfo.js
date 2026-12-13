@@ -31,14 +31,14 @@ export class ControlInfo extends ControlText {
             + " target: " + (dnd.target === null ? "null" : dnd.target.id) 
             + "\n";
         this.text += "mousehover : " + (mousehover.control === null ? "null" : "id ; " + mousehover.control.id
-            + " x: " + mousehover.control.Inside.x
-            + " y: " + mousehover.control.Inside.y 
-            + " width: " + mousehover.control.Size.width 
-            + " height: " + mousehover.control.Size.height
+            + " x: " + mousehover.control.inside.x
+            + " y: " + mousehover.control.inside.y 
+            + " width: " + mousehover.control.size.width 
+            + " height: " + mousehover.control.size.height
             ) + "\n";
         if(mousehover.control !== null){
-            const mhx = mouse.x - mousehover.control.form.Inside.x - mousehover.control.Absolute.x;
-            const mhy = mouse.y - mousehover.control.form.Inside.y - mousehover.control.Absolute.y;
+            const mhx = mouse.x - mousehover.control.form.inside.x - mousehover.control.absolute.x;
+            const mhy = mouse.y - mousehover.control.form.inside.y - mousehover.control.absolute.y;
             this.text += "mousehover Inside:  x: " + mhx + " y: " + mhy + "\n";
         } else{
             this.text += "mousehover Inside: \n";

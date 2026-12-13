@@ -1,6 +1,6 @@
 export class Lineage {
-    Drag = null;
-    Drop = null;
+    drag = null;
+    drop = null;
     #control;
     #children = [];
     #parent = null;
@@ -44,14 +44,14 @@ export class Lineage {
     add(control){
         if(!this.accepts(control)) return false;
         if(control.parent === this.control) return true;
-        if(control.parent) control.parent.Lineage.remove(control);
+        if(control.parent) control.parent.lineage.remove(control);
 
         // A fixed child goes behind the movable ones, but in front of the fixed ones already there.
         const children = this.children;
         const first = control.canMove ? -1 : children.findIndex(child => child.canMove);
         if(first === -1) children.push(control);
         else children.splice(first, 0, control);
-        control.Lineage.#added(this.control);
+        control.lineage.#added(this.control);
 
         return true;
     }
@@ -61,7 +61,7 @@ export class Lineage {
         const i = children.indexOf(control);
         if(i === -1) return false;
         children.splice(i, 1);
-        control.Lineage.#removed();
+        control.lineage.#removed();
         return true;
     }
     /**
@@ -74,13 +74,13 @@ export class Lineage {
     onRemoved(){}
     /** This control has just arrived under this parent: its whole branch takes the window of the parent, then it is placed again. */
     #added(parent){
-        const form = parent.Lineage.form;
+        const form = parent.lineage.form;
         // It changes desktop: the old one must no longer point to it.
         if(form !== null && this.#desktop !== null && this.#desktop !== form.desktop) this.release();
         this.#parent = parent;
         this.#setForm(form);
         // Move.to also places the children, and those their own: a single call is enough for the whole branch.
-        this.control.Move.parentMove();
+        this.control.move.parentMove();
         this.onAdded();
     }
     /** This control has just left its parent: no more parent, nor window for its whole branch. */
@@ -94,7 +94,7 @@ export class Lineage {
         this.#form = form;
         if(form !== null) this.#desktop = form.desktop;
         for(let i = 0; i < this.children.length; i++)
-            this.children[i].Lineage.#setForm(form);
+            this.children[i].lineage.#setForm(form);
     }
 
     /**
@@ -111,7 +111,7 @@ export class Lineage {
             children.splice(i, 1);
             children.push(control);
         }
-        if(this.parent !== null) this.parent.Lineage.bringToFront(this.control);
+        if(this.parent !== null) this.parent.lineage.bringToFront(this.control);
     }
     /**
      * Releases everything that points to this control or to one of its descendants:
@@ -123,7 +123,7 @@ export class Lineage {
     release(){
         const desktop = this.#desktop;
         if(desktop === null) return; // never been in a window: nothing points to it
-        const mine = control => control !== null && control !== undefined && control.Lineage.isWithin(this.control);
+        const mine = control => control !== null && control !== undefined && control.lineage.isWithin(this.control);
         const mouse = desktop.mouse;
         const mousehover = desktop.mousehover;
         const transformation = desktop.transformation;
@@ -134,13 +134,13 @@ export class Lineage {
             const hovered = mousehover.control;
             mousehover.control = null;
             mousehover.candidate = null;
-            hovered.Mouse.leave();
+            hovered.mouse.leave();
         }
         if(mine(mouse.leftControl)) mouse.leftControl = null;
         if(mine(mouse.middleControl)){
             const pressed = mouse.middleControl;
             mouse.middleControl = null;
-            pressed.Mouse.middleUp();
+            pressed.mouse.middleUp();
         }
         if(mine(transformation.control)){
             transformation.control = null;
@@ -153,23 +153,23 @@ export class Lineage {
     /** Is this control in container? Also true if it is container itself. */
     isWithin(container){
         const parent = this.parent;
-        return this.control === container || (parent !== null && parent.Lineage.isWithin(container));
+        return this.control === container || (parent !== null && parent.lineage.isWithin(container));
     }
     /**
      * The descendants the Tab key stops on, in reading order: from top to bottom, then from left to right.
      * The order of the children will not do: bringToFront changes it on every click. Those of the same control stay together.
      */
     tabStops(){
-        const rest = this.children.filter(child => child.visible && child.enabled).sort((a, b) => a.Absolute.y - b.Absolute.y);
+        const rest = this.children.filter(child => child.visible && child.enabled).sort((a, b) => a.absolute.y - b.absolute.y);
         const stops = [];
         while(rest.length > 0){
             // A row: those that start above the middle of the first one, even a few pixels apart.
-            const middle = rest[0].Absolute.y + rest[0].Size.height / 2;
-            const count = Math.max(1, rest.filter(child => child.Absolute.y < middle).length);
-            const row = rest.splice(0, count).sort((a, b) => a.Absolute.x - b.Absolute.x);
+            const middle = rest[0].absolute.y + rest[0].size.height / 2;
+            const count = Math.max(1, rest.filter(child => child.absolute.y < middle).length);
+            const row = rest.splice(0, count).sort((a, b) => a.absolute.x - b.absolute.x);
             for(const child of row){
                 if(child.tabStop && child.canFocus) stops.push(child);
-                stops.push(...child.Lineage.tabStops());
+                stops.push(...child.lineage.tabStops());
             }
         }
         return stops;
