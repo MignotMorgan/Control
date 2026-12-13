@@ -1,3 +1,5 @@
+import { arrange } from './layout.js';
+
 export class Control {
     constructor(){
         this.geometric = null;
@@ -16,13 +18,18 @@ export class Control {
         this.canFocus = true;
         // Does the Tab key stop on this control? True for buttons, lists, text fields…
         this.tabStop = false;
+        // Its place in its parent, which then sizes it: 'none', 'top', 'bottom', 'left', 'right' or 'fill' (layout.js).
+        this.dock = 'none';
     }
     initialize(){}
     update(){ 
         this.tick();
+        this.arrange();
         this.lineage.updateChildren();
     }
     tick(){}
+    /** Places the docked children (dock). Called at each frame, before they are updated. */
+    arrange(){ arrange(this); }
     
     get paint(){ return this.drawing.paint; }
     get rectangle(){ return this.geometric.rectangle; }
