@@ -14,6 +14,7 @@ import { Factory } from '../factory.js';
  *   - maxLength (-1)        : longueur maximale du texte ; -1 : pas de limite. Ce qui dépasse est coupé.
  *   - placeholder ("")      : texte gris affiché quand le champ est vide.
  *   - tabText ("    ")      : ce que la touche Tab insère.
+ *   - acceptsTab (true)     : Tab insère tabText ; à false, Tab passe au contrôle suivant (un formulaire).
  *   - lineSpacing (1.1)     : hauteur d'une ligne, en multiple de la taille de la police (1.2 est plus aéré).
  *   - selectionColor, selectionAlpha, placeholderColor, scrollbarColor : couleurs propres au champ.
  *   La police, les marges et le curseur viennent du thème (Theme.text).
@@ -152,6 +153,8 @@ export class ControlText extends Control {
         this.maxLength = -1;
         this.placeholder = "";
         this.tabText = "    ";
+        this.acceptsTab = true;
+        this.tabStop = true;
         this.lineSpacing = 1.1;
         this.selectionColor = "#2979ff";
         this.selectionAlpha = 0.35;
@@ -717,7 +720,8 @@ export class ControlText extends Control {
         if(moves.includes(key) || key === 'Escape') return true;
         // Maj+Suppr coupe : c'est le presse-papiers.
         if(key === 'Delete') return edits && !keys.shift;
-        if(key === 'Backspace' || key === 'Tab') return edits;
+        if(key === 'Tab') return edits && this.acceptsTab;
+        if(key === 'Backspace') return edits;
         if(key === 'Enter') return edits && this.multiline;
         return edits && [...key].length === 1;
     }
@@ -1008,7 +1012,7 @@ export class KeyboardText extends Keyboard {
                 return;
             case 'Insert': if(shift) control.paste(); return;
             case 'Enter': if(control.multiline) control.insertAtCursor('\n'); return;
-            case 'Tab': if(!command && !modifiers.alt) control.insertAtCursor(control.tabText); return;
+            case 'Tab': if(!command && !modifiers.alt && control.acceptsTab) control.insertAtCursor(control.tabText); return;
         }
 
         // Un caractère : la touche elle-même. Alt seul et les raccourcis ne tapent rien.

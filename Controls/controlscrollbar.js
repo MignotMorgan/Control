@@ -27,6 +27,7 @@ export class ControlScrollBar extends Control {
     #dragging = false;
     constructor(){
         super();
+        this.tabStop = true;
         this.max = 100;
         this.page = 10;
         this.step = 1;

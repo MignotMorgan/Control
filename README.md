@@ -82,6 +82,8 @@ form.add(button);
   base pâlissent.
 - Leurs couleurs sont dans `Theme.control` : `button.customTheme().control.color = "#ffd54f"`.
 - Écrire une propriété (`checked = true`) n'appelle pas l'événement : il annonce ce que fait l'utilisateur.
+- Tab et Maj+Tab passent d'un contrôle à l'autre de la fenêtre, de haut en bas puis de gauche à droite.
+  `tabStop = false` en retire un. Dans un champ de texte, Tab écrit une tabulation ; `acceptsTab = false` le fait sortir.
 - Une liste ne dessine que ses lignes visibles. Ses éléments peuvent être des objets :
   `list.itemText = user => user.name`. Au doigt, elle défile par sa barre, pas en glissant les lignes.
 - Pour son propre contrôle, remplacer `Mouse.click()`, et hériter de `DrawFlat` (`draw.js`) pour le même dessin.

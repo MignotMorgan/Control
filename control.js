@@ -14,6 +14,8 @@ export class Control {
         this.enabled = true;
         this.visible = true;
         this.canFocus = true;
+        // La touche Tab s'arrête-t-elle sur ce contrôle ? Vrai pour les boutons, les listes, les champs de texte…
+        this.tabStop = false;
     }
     initialize(){}
     update(){ 

@@ -14,6 +14,7 @@ import { RichLayout } from './richlayout.js';
  *   - readonly (false)   : l'utilisateur ne peut rien modifier ; il peut sélectionner et copier.
  *   - placeholder ("")   : texte gris affiché quand le document est vide.
  *   - tabText ("    ")   : ce que Tab insère hors d'une liste.
+ *   - acceptsTab (true)  : à false, Tab passe au contrôle suivant, dans une liste aussi (un formulaire).
  *   - lineSpacing (1.2)  : hauteur d'une ligne, en multiple de la taille de sa plus grande police.
  *   - selectionColor, selectionAlpha, placeholderColor, scrollbarColor.
  *   La police par défaut (famille, taille, couleur) et les marges viennent du thème (Theme.text). Le gras
@@ -88,6 +89,8 @@ export class ControlRichText extends Control {
         this.selectionAlpha = 0.35;
         this.placeholderColor = "#888888";
         this.scrollbarColor = "#000000";
+        this.acceptsTab = true;
+        this.tabStop = true;
         this.#layout = new RichLayout((text, font) => this.#measure(text, font));
     }
     get document(){ return this.#document; }
@@ -673,7 +676,8 @@ export class ControlRichText extends Control {
         if(moves.includes(key) || key === 'Escape') return true;
         // Maj+Suppr coupe : c'est le presse-papiers.
         if(key === 'Delete') return edits && !keys.shift;
-        if(key === 'Backspace' || key === 'Tab' || key === 'Enter') return edits;
+        if(key === 'Tab') return edits && this.acceptsTab;
+        if(key === 'Backspace' || key === 'Enter') return edits;
         return edits && [...key].length === 1;
     }
 }

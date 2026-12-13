@@ -188,7 +188,13 @@ describe('runtime : les touches', () => {
         assert.equal(plain.text, 'a   ');
     });
 
-    it('sans champ de texte, toutes les touches vont à Control et aucune n\'est annulée', () => {
+    it('Tab passe au contrôle suivant, et son effet dans le navigateur est annulé', () => {
+        Core.focus = box; frame();
+        assert.deepEqual([key('Tab'), Core.focus], [true, r]);
+    });
+
+    it('sans champ de texte ni arrêt pour Tab, toutes les touches vont à Control et aucune n\'est annulée', () => {
+        r.tabStop = plain.tabStop = false;
         let seen = 0;
         box.Input.Keyboard.keyDown = () => seen++;
         Core.focus = box; frame();

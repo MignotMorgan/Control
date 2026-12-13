@@ -155,6 +155,25 @@ export class Lineage {
         const parent = this.parent;
         return this.control === container || (parent !== null && parent.Lineage.isWithin(container));
     }
+    /**
+     * Les descendants où s'arrête la touche Tab, dans l'ordre de lecture : de haut en bas, puis de gauche à droite.
+     * L'ordre des enfants ne convient pas : bringToFront le change à chaque clic. Ceux d'un même contrôle restent groupés.
+     */
+    tabStops(){
+        const rest = this.children.filter(child => child.visible && child.enabled).sort((a, b) => a.Absolute.y - b.Absolute.y);
+        const stops = [];
+        while(rest.length > 0){
+            // Une rangée : ceux qui commencent au-dessus du milieu du premier, même décalés de quelques pixels.
+            const middle = rest[0].Absolute.y + rest[0].Size.height / 2;
+            const count = Math.max(1, rest.filter(child => child.Absolute.y < middle).length);
+            const row = rest.splice(0, count).sort((a, b) => a.Absolute.x - b.Absolute.x);
+            for(const child of row){
+                if(child.tabStop && child.canFocus) stops.push(child);
+                stops.push(...child.Lineage.tabStops());
+            }
+        }
+        return stops;
+    }
     updateChildren(){
         // Une copie : un enfant qui se retire pendant sa mise à jour ne fait pas sauter le suivant.
         const children = this.children.slice();

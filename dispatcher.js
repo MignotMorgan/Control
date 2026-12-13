@@ -154,6 +154,7 @@ export class Dispatcher {
      * keys : { key, keyCode, shift, ctrl, alt, meta, capslock, repeat }. capslock : l'état du verrouillage des
      * majuscules, ou null si le support ne le dit pas. repeat : la touche est tenue, elle se répète.
      * Un contrôle désactivé (usable) ne reçoit aucune touche.
+     * Tab et Maj+Tab, si le contrôle ne s'en sert pas, passent au contrôle suivant ou précédent de la fenêtre.
      * Renvoie true si le contrôle qui a le focus se sert de cette touche : le support ne doit
      * pas s'en servir aussi (Tab qui quitte la page, Espace qui la fait défiler...).
      */
@@ -163,14 +164,19 @@ export class Dispatcher {
         const used = this.#usesKey(keys);
 
         this.#readKeys(keys);
+        const next = used ? null : this.#tabTarget(keys);
+        if(next !== null){
+            next.focus();
+            return true;
+        }
         if(focus !== null){
             focus.Input.Keyboard.keyDown();
         }
         return used;
     }
 
-    /** Le contrôle qui a le focus se servirait-il de cette touche ? Comme la réponse de keyDown, sans l'envoyer. */
-    acceptsKey(keys){ return this.#usesKey(keys); }
+    /** Control se servirait-il de cette touche : le contrôle qui a le focus, ou Tab pour en changer ? Comme la réponse de keyDown, sans l'envoyer. */
+    acceptsKey(keys){ return this.#usesKey(keys) || this.#tabTarget(keys) !== null; }
 
     /** keys : { key, keyCode, shift, ctrl, alt, meta, capslock }. */
     keyUp(keys){
@@ -431,6 +437,23 @@ export class Dispatcher {
         if(keys.alt && !keys.ctrl) return false;
         return [...key].length === 1
             || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', 'Backspace', 'Delete', 'Enter', 'Tab'].includes(key);
+    }
+
+    /**
+     * Le contrôle où mène Tab (ou Maj+Tab), ou null si la touche n'est pas celle-là, si rien n'a le focus, ou si la
+     * fenêtre n'a pas d'autre contrôle où s'arrêter. Après le dernier vient le premier.
+     */
+    #tabTarget(keys){
+        const focus = this.#desktop.focus;
+        if(keys.key !== 'Tab' || keys.ctrl || keys.alt || keys.meta) return null;
+        if(focus === null || focus === undefined || !focus.form) return null;
+        const stops = focus.form.Lineage.tabStops();
+        const index = stops.indexOf(focus);
+        const last = stops.length - 1;
+        let next;
+        if(keys.shift) next = index <= 0 ? last : index - 1;
+        else next = index === last ? 0 : index + 1;
+        return last < 0 || next === index ? null : stops[next];
     }
 
     /**

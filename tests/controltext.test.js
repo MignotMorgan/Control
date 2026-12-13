@@ -130,6 +130,7 @@ describe('Champ de texte : saisie et suppression', () => {
     });
 
     it('en lecture seule : aucune modification par l\'utilisateur, mais déplacement, sélection et copie', () => {
+        u.tabStop = false; // sinon, Tab y passerait
         t.text = 'abc';
         t.readonly = true;
         ControlText.clipboard.write('collé');
@@ -642,6 +643,7 @@ describe('Champ de texte : ce que le répartiteur lui demande', () => {
             for(const k of [...EDITS, ...ALWAYS, ...NEVER]){
                 if(clipboard(k)) continue;
                 scene();
+                u.tabStop = false; // sinon, Tab y passerait
                 t.multiline = multiline;
                 t.text = multiline ? 'un deux\ntrois quatre\ncinq' : 'un deux trois';
                 t.select(4, 6);

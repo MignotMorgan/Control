@@ -25,6 +25,7 @@ export class ControlList extends Control {
     #scrollBar = null;
     constructor(){
         super();
+        this.tabStop = true;
         this.items = [];
         this.rowHeight = 0;
     }

@@ -14,6 +14,7 @@ export class ControlButton extends ControlLabel {
         super();
         this.align = "center";
         this.canFocus = true;
+        this.tabStop = true;
     }
     /** À remplacer. */
     onClick(){}

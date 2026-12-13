@@ -155,6 +155,23 @@ test.describe('partout', () => {
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
     });
 
+    test('Tab passe d\'un contrôle à l\'autre, et laisse la page tranquille', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'au clavier');
+        await page.goto('/examples/basic-controls.html');
+        const focused = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const control = Core.focus;
+            return control.text ?? control.constructor.name;
+        });
+        await page.mouse.click(80, 93);
+        const seen = [await focused()];
+        for(let i = 0; i < 5; i++){ await page.keyboard.press('Tab'); seen.push(await focused()); }
+        expect(seen).toEqual(['−1', '+1', 'Boutons utilisables', 'ControlScrollBar', 'ControlList', '−1']);
+        await page.keyboard.press('Shift+Tab');
+        expect(await focused()).toBe('ControlList');
+        expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    });
+
     test('Espace va au champ de la page qui a le focus, pas au bouton de Control', async ({ page }) => {
         await page.goto('/examples/basic-controls.html');
         await page.evaluate(async () => {

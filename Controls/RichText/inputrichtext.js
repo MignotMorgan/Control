@@ -71,7 +71,7 @@ export class KeyboardRichText extends Keyboard {
             case 'Insert': if(shift) control.paste(); return;
             case 'Enter': control.insertParagraph(); return;
             case 'Tab':
-                if(command || modifiers.alt) return;
+                if(command || modifiers.alt || !control.acceptsTab) return;
                 // Dans une liste, Tab change le retrait ; ailleurs, il insère tabText.
                 if(control.currentParagraphStyle().list !== 'none'){ if(shift) control.outdent(); else control.indent(); }
                 else if(!shift) control.insertAtCursor(control.tabText);
