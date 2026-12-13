@@ -75,8 +75,8 @@ export class Theme {
     #background = {
         color: "#ffffff", 
         image:{url: "", mode: 'stretch'}, 
-        rectangle:{ color: "#000", lineWidth: 2 },
-        border: { color: "#cf2929ff", rectangle:{ color: "#000", lineWidth: 2} }
+        rectangle:{ color: "#9aa0a6", lineWidth: 1 },
+        border: { color: "#e4e7eb", rectangle:{ color: "#9aa0a6", lineWidth: 1} }
     };
     #drag = { color: "#2979ff", alpha: 0.5 };
     // The basic controls (button, check box…), drawn flat: they use neither background nor the border.
@@ -92,7 +92,7 @@ export class Theme {
         disabled: { alpha: 0.4 }
     };
     #text = { 
-        font : { family: "Arial", size: 16, style: "bold", color: "#000" },
+        font : { family: "Arial", size: 16, style: "normal", color: "#000" },
         cursor:{ color: "#000", lineWidth: 1 },
         margin: {top: 10, right: 10, bottom: 10, left: 10}
     };
