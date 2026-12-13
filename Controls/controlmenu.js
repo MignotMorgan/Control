@@ -21,7 +21,7 @@ const WIDTH_MIN = 120; // the smallest width of a menu
  *   - index (-1)   : the highlighted item.
  * With the keyboard: Up, Down, Home, End, then Enter or Space; Escape closes.
  * Create it with new FactoryMenu(desktop).create(): it is created closed. For the menu of a right click:
- * control.mouse.rightUp = () => menu.show(control.desktop.mouse.x, control.desktop.mouse.y).
+ * control.contextMenu = menu, on a desktop in use (desktop.editing = false).
  */
 export class ControlMenu extends ControlPopup {
     #mouseX = -1;

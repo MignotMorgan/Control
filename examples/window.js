@@ -3,8 +3,12 @@
  * top, a status bar at the bottom, a tree of folders on the left, a splitter to drag, and a table of files that
  * fills what is left. Resize it: everything follows. A drop-down list chooses the type of files shown, and
  * dialogue boxes ask for the name of a new file and before deleting one. The second window holds tabs.
+ *
+ * The desktop is in use, not edited: the right button opens the menu of the table of files. Check "Edit mode": the
+ * right button then moves the controls of the toolbar instead.
  */
 import '../runtime.js';
+import { Core } from '../core.js';
 import { Factory } from '../factory.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
 import { FactoryLabel } from '../Controls/controllabel.js';
@@ -13,7 +17,8 @@ import { FactoryText } from '../Controls/controltext.js';
 import { FactoryTree } from '../Controls/controltree.js';
 import { FactoryTable } from '../Controls/controltable.js';
 import { FactorySplitter } from '../Controls/controlsplitter.js';
-import { FactoryMenuBar } from '../Controls/controlmenu.js';
+import { FactoryMenuBar, FactoryMenu } from '../Controls/controlmenu.js';
+import { FactoryCheckBox } from '../Controls/controlcheckbox.js';
 import { FactoryDropDown } from '../Controls/controldropdown.js';
 import { Dialog } from '../Controls/controldialog.js';
 import { FactoryTabs } from '../Controls/controltabs.js';
@@ -29,6 +34,9 @@ const ROOTS = [
     folder("Music", [file("Song.mp3", 4096)])
 ];
 ROOTS[0].expanded = true;
+
+// In use: the right button moves nothing, and opens the menus.
+Core.editing = false;
 
 const explorer = new FactoryWindow().create(40, 40, 680, 440);
 explorer.id = 'explorer';
@@ -52,6 +60,13 @@ const add = put(toolbar, new FactoryButton(), [8, 6, 90, 32], { text: "New file"
 const remove = put(toolbar, new FactoryButton(), [106, 6, 90, 32], { text: "Delete" });
 // A drop-down list: which files the table shows.
 const kinds = put(toolbar, new FactoryDropDown(), [212, 7, 130], { id: 'kinds', items: ["All types", "TXT", "PDF", "PNG", "MP3"], selectedIndex: 0 });
+
+// The two modes: edited, the right button moves the controls of the toolbar; in use, it opens the menus.
+const edit = put(toolbar, new FactoryCheckBox(), [358, 7, 110, 30], { id: 'edit', text: "Edit mode" });
+edit.onChange = () => {
+    Core.editing = edit.checked;
+    for(const control of [add, remove, kinds, edit]) control.canMove = edit.checked;
+};
 
 const status = put(explorer, new FactoryLabel(), [0, 0, 100, 28, 0, 10], { dock: 'bottom', id: 'status' });
 const folders = put(explorer, new FactoryTree(), [0, 0, 190, 100], { dock: 'left', id: 'folders', roots: ROOTS });
@@ -111,6 +126,25 @@ files.onSort = column => {
 add.onClick = newFile;
 remove.onClick = deleteFile;
 
+// The menu of the right click on the table. Before it opens, the row under the mouse is chosen and the menu says
+// what can be done with it. With the Menu key, it serves the row already chosen.
+files.contextMenu = new FactoryMenu().create();
+files.contextMenu.id = 'fileMenu';
+files.events.on('contextMenu', (table, event) => {
+    if(!event.keyboard && event.target === files && !files.headerAtMouse()){
+        const row = files.rowAtMouse();
+        if(row === -1) files.selectedIndex = -1;
+        else files.select(row);
+        show();
+    }
+    const item = files.selectedItem;
+    event.menu.items = [
+        { text: item === null ? "Delete" : 'Delete "' + item.name + '"', enabled: item !== null, onClick: deleteFile },
+        { separator: true },
+        { text: "New file", onClick: newFile }
+    ];
+});
+
 menuBar.menus = [
     { text: "File", items: [
         { text: "New file", onClick: newFile },
@@ -139,4 +173,4 @@ tabs.addPage("Notes", text);
 const help = new FactoryLabel().create(0, 0, 100, 100, 12);
 help.text = "Left and Right change the tab\nwhen the bar has the focus.\n\nEscape cancels a move.";
 tabs.addPage("Keyboard", help);
-text.setText("Move a window by its title bar, resize it by its edges, with the left button.\n\nDouble click a title bar to maximise the window.");
+text.setText("Move a window by its title bar, resize it by its edges, with the left button.\n\nDouble click a title bar to maximise the window.\n\nRight click a file for its menu.");

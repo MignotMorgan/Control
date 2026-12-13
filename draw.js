@@ -54,7 +54,8 @@ export class Draw {
         const mousehover = this.control.desktop.mousehover;
         const transformation = this.control.desktop.transformation;
         const rect = control.rectangle.rectangleBackground();
-        if ( control.canResize && ( mousehover.control === control || transformation.control === control))
+        // The handles of the right button: only while the desktop is edited.
+        if ( control.canResize && control.desktop.editing && ( mousehover.control === control || transformation.control === control))
             this.drawResize();
 
         if(this.#clip){

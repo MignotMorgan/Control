@@ -306,6 +306,7 @@ export function start({ container = document.body } = {}){
             syncInput();
             return;
         }
+        menuKey = false;
         press(e);
         remember(e);
         dispatcher.pointerDown(buttonOf(e), localX(e), localY(e));
@@ -360,7 +361,16 @@ export function start({ container = document.body } = {}){
         release();
     }
 
+    // The Menu key, or Shift+F10, has just opened a menu of Control: the browser must not open its own as well.
+    let menuKey = false;
+    function onContextMenu(e){
+        if(!menuKey) return;
+        menuKey = false;
+        e.preventDefault();
+    }
+
     function onKeyDown(e){
+        menuKey = false;
         // A text field has the focus, and so does the input area: the browser can write for us.
         const ready = inputReady() && dispatcher.acceptsText();
         if(ready){
@@ -380,7 +390,9 @@ export function start({ container = document.body } = {}){
         // A field of the page has the focus: Space or Enter write in it, without also triggering the Control button.
         if(!free && !dispatcher.acceptsText() && dispatcher.acceptsKey(keysOf(e))) return;
         // The control used the key: the browser must not use it as well.
-        if(dispatcher.keyDown(keysOf(e)) && (ready || free)) e.preventDefault();
+        const used = dispatcher.keyDown(keysOf(e)) && (ready || free);
+        if(used) e.preventDefault();
+        menuKey = used && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey));
     }
 
     function onKeyUp(e){
@@ -452,6 +464,7 @@ export function start({ container = document.body } = {}){
     window.document.addEventListener("paste", onPaste, { signal });
     window.addEventListener("keydown", onKeyDown, { signal });
     window.addEventListener("keyup", onKeyUp, { signal });
+    window.addEventListener("contextmenu", onContextMenu, { signal });
     // passive: false, otherwise the browser ignores preventDefault on the wheel.
     window.addEventListener("wheel", onWheel, { passive: false, signal });
     window.addEventListener("dragenter", onDragEnter, { signal });

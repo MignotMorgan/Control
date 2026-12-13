@@ -158,7 +158,7 @@ bar.menus = [{ text: "File", items: [{ text: "New", onClick: () => {} }, { separ
   The right edge of a header resizes its column. A cell shows `item[column.key]`, or `column.text(item)`.
 - The splitter resizes the docked control placed just before it, on the same side.
 - A menu opens over everything and can go past its window. A press elsewhere or Escape closes it, and that
-  press does nothing else. For the menu of a right click: `menu.show(desktop.mouse.x, desktop.mouse.y)`.
+  press does nothing else. For the menu of a right click, see "Editing or in use" below.
 - Not there yet: sub-menus, icons, shortcut keys shown in the menus.
 
 ## Dialogue boxes, modal windows and a drop-down list
@@ -230,8 +230,9 @@ can live in the same page. Without a desktop, `new FactoryForm()` creates the wi
 |---|---|---|
 | Click, write, select | left button | touch, drag |
 | Drag and drop (`canDrag`) | left button | drag |
-| Move (`canMove`) | right button | long press (half a second), then drag |
-| Resize (`canResize`) | right button, on an edge | long press near an edge, then drag |
+| Move (`canMove`), while editing | right button | long press (half a second), then drag |
+| Resize (`canResize`), while editing | right button, on an edge | long press near an edge, then drag |
+| Open the menu of a control (`contextMenu`), in use | right button, or the Menu key, or Shift+F10 | long press, then lift |
 | Move or resize a standard window | left button, on its title bar or an edge | drag its title bar; long press near an edge |
 
 A finger on a Control window neither scrolls nor zooms the page. Only one finger is followed at a time.
@@ -254,6 +255,40 @@ control.maxWidth = 600;                                                   // no 
 - A window cannot be dragged where it could no longer be grabbed: its top stays in the page, and 40 pixels of it
   stay inside (`desktop.transformation.keep`; 0 for no limit). When the page shrinks, a window left outside comes back.
 
+### Editing or in use: the right button
+
+A desktop has two modes, because the right button cannot do both things at once:
+
+| `desktop.editing` | The right button (and the long press) | For whom |
+|---|---|---|
+| `true` (by default) | moves and resizes the controls that allow it (`canMove`, `canResize`) | the one who builds the screen |
+| `false` | moves nothing; opens the menu of the control | the one who uses it |
+
+In both modes, a standard window is moved by its title bar and resized by its edges, with the left button.
+
+```js
+import { Core } from './core.js';
+import { FactoryMenu } from './Controls/controlmenu.js';
+
+Core.editing = false;                              // in use
+const menu = new FactoryMenu().create();
+menu.items = [{ text: "Open", onClick: open }, { text: "Delete", onClick: remove }];
+table.contextMenu = menu;                          // serves the table and what it contains
+
+table.events.on('contextMenu', (table, event) => { // just before it opens
+    event.menu.items[1].enabled = table.selectedItem !== null;
+    // event.menu = another;  event.cancel = true;  event.x, event.y: where it opens, in the control
+});
+```
+
+- The menu of a control serves what it contains, down to a control that has its own.
+- The menu opens on a right click: pressed and released on the same control. The Menu key and Shift+F10 open the
+  menu of the control that has the focus, near its corner; `event.keyboard` is then `true`.
+- `event.target` is the control under the mouse. A control that listens to `contextMenu` needs no menu of its
+  own: its listener gives one, `event.menu`.
+- While the desktop is edited, no menu opens: the right button belongs to the move.
+- Not there yet: the menu opens when the finger is lifted, not during the long press.
+
 ## Events
 
 A control tells what the user does in two ways, which work together:
@@ -269,7 +304,7 @@ stop();                                                       // or button.event
 - The method is called first, then the listeners in the order they were added. A listener receives the control,
   then what the event tells: `table.events.on('sort', (table, column) => …)`.
 - The events of the ready-made controls: `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
-  `answer`, `closing`, `closed`. An unknown name is refused, so that a typing mistake does not stay silent.
+  `answer`, `closing`, `closed`, `contextMenu`. An unknown name is refused, so that a typing mistake does not stay silent.
 - The events of every control, told after it did its own work:
 
 | Event | What the listener receives after the control |

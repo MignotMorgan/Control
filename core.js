@@ -3,7 +3,8 @@ import { DragDropManager } from './dragdropmanager.js';
 // The initial state of a desktop: when it is created, and after reset().
 // middleControl: the control that received the press of the middle button; the drag and the release go to it.
 // leftControl: the control that received the press of the left button, null if the press is abandoned; released on it, it is a click.
-const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null, leftControl:null });
+// rightControl: the same for the right button; released on it, it asks for the menu of the control (contextMenu).
+const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null, leftControl:null, rightControl:null });
 const initialMousehover = () => ({ control:null, candidate:null });
 const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"", repeat:false });
 const initialDragdrop = () => ({ armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0, data:{ text:"", files: null } });
@@ -50,6 +51,15 @@ export class Desktop {
     }
     /** The menu open over everything (ControlMenu), or null: a press outside it closes it, and goes no further. */
     popup = null;
+    /**
+     * The two modes of a desktop, which share the right button (and the long press of a finger):
+     *   - true, editing: it moves and resizes the controls that allow it (canMove, canResize). The one who builds
+     *     the screen arranges it.
+     *   - false, use: it moves nothing, and opens the menu of the control (control.contextMenu). The Menu key and
+     *     Shift+F10 open the menu of the control that has the focus.
+     * In both, a window (ControlWindow) is moved by its title bar and resized by its edges, with the left button.
+     */
+    editing = true;
     #version = "1.0.0";
     #controls = [];
     #mouse = initialMouse();
@@ -103,6 +113,7 @@ export class Desktop {
         Object.assign(this.#transformation, initialTransformation());
         this.#focus = null;
         this.popup = null;
+        this.editing = true;
     }
 
     get DRAG_ACTIVATION(){ return this.#DRAG_ACTIVATION; }

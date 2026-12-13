@@ -160,7 +160,7 @@ bar.menus = [{ text: "Fichier", items: [{ text: "Nouveau", onClick: () => {} }, 
   Le bord droit d'un en-tête redimensionne sa colonne. Une cellule affiche `item[column.key]`, ou `column.text(item)`.
 - La séparation redimensionne le contrôle ancré placé juste avant elle, du même côté.
 - Un menu s'ouvre par-dessus tout et peut dépasser de sa fenêtre. Un appui ailleurs ou Échap le ferme, et cet
-  appui ne fait rien d'autre. Pour le menu d'un clic droit : `menu.show(desktop.mouse.x, desktop.mouse.y)`.
+  appui ne fait rien d'autre. Pour le menu d'un clic droit, voir « Édition ou utilisation » plus bas.
 - Pas encore là : les sous-menus, les icônes, les raccourcis affichés dans les menus.
 
 ## Boîtes de dialogue, fenêtres modales et liste déroulante
@@ -233,8 +233,9 @@ peuvent vivre dans la même page. Sans bureau, `new FactoryForm()` crée la fen�
 |---|---|---|
 | Cliquer, écrire, sélectionner | bouton gauche | toucher, glisser |
 | Glisser-déposer (`canDrag`) | bouton gauche | glisser |
-| Déplacer (`canMove`) | bouton droit | appui long (une demi-seconde), puis glisser |
-| Redimensionner (`canResize`) | bouton droit, sur un bord | appui long près d'un bord, puis glisser |
+| Déplacer (`canMove`), en édition | bouton droit | appui long (une demi-seconde), puis glisser |
+| Redimensionner (`canResize`), en édition | bouton droit, sur un bord | appui long près d'un bord, puis glisser |
+| Ouvrir le menu d'un contrôle (`contextMenu`), en utilisation | bouton droit, ou la touche Menu, ou Maj+F10 | appui long, puis lever le doigt |
 | Déplacer ou redimensionner une fenêtre standard | bouton gauche, sur sa barre de titre ou un bord | glisser sa barre de titre ; appui long près d'un bord |
 
 Un doigt posé sur une fenêtre de Control ne fait ni défiler ni zoomer la page. Un seul doigt est suivi à la fois.
@@ -257,6 +258,40 @@ control.maxWidth = 600;                                                   // pas
 - Une fenêtre ne peut pas être glissée là où on ne pourrait plus la saisir : son haut reste dans la page, et 40 pixels
   d'elle restent à l'intérieur (`desktop.transformation.keep` ; 0 pour aucune limite). Quand la page rétrécit, une fenêtre restée dehors revient.
 
+### Édition ou utilisation : le bouton droit
+
+Un bureau a deux modes, parce que le bouton droit ne peut pas faire les deux choses à la fois :
+
+| `desktop.editing` | Le bouton droit (et l'appui long) | Pour qui |
+|---|---|---|
+| `true` (par défaut) | déplace et redimensionne les contrôles qui le permettent (`canMove`, `canResize`) | celui qui construit l'écran |
+| `false` | ne déplace rien ; ouvre le menu du contrôle | celui qui s'en sert |
+
+Dans les deux modes, une fenêtre standard se déplace par sa barre de titre et se redimensionne par ses bords, au bouton gauche.
+
+```js
+import { Core } from './core.js';
+import { FactoryMenu } from './Controls/controlmenu.js';
+
+Core.editing = false;                              // en utilisation
+const menu = new FactoryMenu().create();
+menu.items = [{ text: "Ouvrir", onClick: open }, { text: "Supprimer", onClick: remove }];
+table.contextMenu = menu;                          // sert le tableau et ce qu'il contient
+
+table.events.on('contextMenu', (table, event) => { // juste avant qu'il s'ouvre
+    event.menu.items[1].enabled = table.selectedItem !== null;
+    // event.menu = unAutre;  event.cancel = true;  event.x, event.y : où il s'ouvre, dans le contrôle
+});
+```
+
+- Le menu d'un contrôle sert ce qu'il contient, jusqu'à un contrôle qui a le sien.
+- Le menu s'ouvre sur un clic droit : pressé et relâché sur le même contrôle. La touche Menu et Maj+F10 ouvrent le
+  menu du contrôle qui a le focus, près de son coin ; `event.keyboard` vaut alors `true`.
+- `event.target` est le contrôle sous la souris. Un contrôle qui écoute `contextMenu` n'a pas besoin d'un menu à
+  lui : son abonné en donne un, `event.menu`.
+- Tant que le bureau est en édition, aucun menu ne s'ouvre : le bouton droit appartient au déplacement.
+- Pas encore là : le menu s'ouvre quand le doigt se lève, pas pendant l'appui long.
+
 ## Les événements
 
 Un contrôle dit ce que fait l'utilisateur de deux façons, qui marchent ensemble :
@@ -272,7 +307,7 @@ stop();                                                       // ou button.event
 - La méthode est appelée en premier, puis les abonnés dans l'ordre où ils ont été ajoutés. Un abonné reçoit le contrôle,
   puis ce que dit l'événement : `table.events.on('sort', (table, column) => …)`.
 - Les événements des contrôles fournis : `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
-  `answer`, `closing`, `closed`. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
+  `answer`, `closing`, `closed`, `contextMenu`. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
 - Les événements de tout contrôle, dits après qu'il a fait son propre travail :
 
 | Événement | Ce que l'abonné reçoit après le contrôle |

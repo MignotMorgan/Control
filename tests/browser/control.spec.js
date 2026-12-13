@@ -344,6 +344,52 @@ test.describe('with the mouse', () => {
         expect(await tab()).toEqual([0, [true, false]]);
     });
 
+    test('the right click: the menu of the table when the desktop is in use, the move when it is edited', async ({ page }) => {
+        await page.goto('/examples/window.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const explorer = Core.controls.find(c => c.id === 'explorer');
+            if(explorer === undefined) return null;
+            const files = explorer.children.find(c => c.id === 'files');
+            const add = explorer.children.find(c => c.id === 'toolbar').children.find(c => c.text === 'New file');
+            return { editing: Core.editing, menu: Core.popup === null ? null : Core.popup.items.map(item => item.text ?? '-'), modal: Core.modal !== null,
+                files: files.items.map(item => item.name), chosen: files.selectedIndex, add: [add.inside.x, add.inside.y] };
+        });
+        const rightDrag = async (x, y, toX, toY) => {
+            await page.mouse.move(x, y);
+            await page.mouse.down({ button: 'right' });
+            await page.mouse.move(toX, toY, { steps: 4 });
+            await page.mouse.up({ button: 'right' });
+        };
+        await expect.poll(state).toEqual({ editing: false, menu: null, modal: false, files: ['Letter.txt', 'Report.txt', 'Budget.txt'], chosen: -1, add: [8, 6] });
+
+        // In use: the right button moves nothing. On a file, it chooses it and opens its menu.
+        await rightDrag(95, 122, 125, 126);
+        expect(await state()).toMatchObject({ menu: null, add: [8, 6] });
+        await page.mouse.click(450, 186, { button: 'right' });
+        expect(await state()).toMatchObject({ menu: ['Delete "Letter.txt"', '-', 'New file'], chosen: 0 });
+        // Its first item asks before deleting.
+        await page.mouse.click(470, 200);
+        expect(await state()).toMatchObject({ menu: null, modal: true });
+        await page.keyboard.press('Enter');
+        await expect.poll(state).toMatchObject({ modal: false, files: ['Report.txt', 'Budget.txt'], chosen: -1 });
+
+        // Shift+F10 opens the menu of the control that has the focus; Escape closes it.
+        await page.mouse.click(450, 186);
+        await page.keyboard.press('Shift+F10');
+        expect(await state()).toMatchObject({ menu: ['Delete "Report.txt"', '-', 'New file'], chosen: 0 });
+        await page.keyboard.press('Escape');
+        expect((await state()).menu).toBe(null);
+
+        // Edited: the right button moves the controls of the toolbar, and opens no menu.
+        await page.mouse.click(408, 122);
+        expect((await state()).editing).toBe(true);
+        await rightDrag(95, 122, 125, 126);
+        expect((await state()).add).toEqual([38, 10]);
+        await page.mouse.click(450, 186, { button: 'right' });
+        expect((await state()).menu).toBe(null);
+    });
+
     test('two buttons held together are followed separately', async ({ page }) => {
         const held = () => page.evaluate(() => [window.scene.Core.mouse.left, window.scene.Core.mouse.right]);
         await page.mouse.move(...inBox);

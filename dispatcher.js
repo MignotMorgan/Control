@@ -13,6 +13,8 @@ import { byUser, putBack } from './transformation.js';
  *   - x, y: position from the corner of what contains the windows: the page, or one of its elements
  *     (the adapter adds the scrolling);
  *   - a finger or a pen touching the screen acts as the left button; after a long press, as the right one (longPress);
+ *   - the right button moves and resizes while the desktop is edited (desktop.editing); otherwise it opens the menu
+ *     of the control (control.contextMenu), and so do the Menu key and Shift+F10;
  *   - button: 'left', 'middle', 'right', or 'other' for any other button, which does nothing;
  *   - buttons: the buttons held, 1 left + 2 right + 4 middle, or null if the host does not tell.
  *
@@ -89,6 +91,8 @@ export class Dispatcher {
     /**
      * The finger stayed down without moving: it lets go of the left button and holds the right one, which moves and
      * resizes. The edges are then grabbed from further away (desktop.transformation.touchGrip).
+     * When the desktop is not edited, it only moves and resizes what the left button does (the title bar and the
+     * edges of a window); elsewhere, lifting the finger opens the menu of the control.
      * Returns false if nothing changed: no control under the finger, or a control already being dragged. Otherwise true:
      * until the end of the gesture, the host reports the right button instead of the left one.
      */
@@ -166,6 +170,7 @@ export class Dispatcher {
      * A disabled control (usable) receives no key.
      * Tab and Shift+Tab, if the control does not use them, go to the next or previous control of the window.
      * Escape, while the user moves or resizes a control, cancels the gesture and goes to no control.
+     * The Menu key and Shift+F10, if the control does not use them, open its menu (contextMenu) when the desktop is not edited.
      * Returns true if the control that has the focus uses this key: the host must not
      * use it as well (Tab leaving the page, Space scrolling it...).
      */
@@ -188,6 +193,11 @@ export class Dispatcher {
             next.focus();
             return true;
         }
+        if(!used && this.#menuOwner(keys) !== null){
+            // Near the corner of the control: a listener of contextMenu can choose a better place.
+            this.#openMenu(focus, Math.min(16, focus.size.width / 2), Math.min(16, focus.size.height / 2), true);
+            return true;
+        }
         if(focus !== null){
             focus.input.keyboard.keyDown();
             if(focus.hears('keyDown')) focus.notify('keyDown', { ...keys });
@@ -196,7 +206,7 @@ export class Dispatcher {
     }
 
     /** Would Control use this key: the control that has the focus, or Tab to change it? Same answer as keyDown, without sending the key. */
-    acceptsKey(keys){ return this.#cancels(keys) || this.#usesKey(keys) || this.#tabTarget(keys) !== null; }
+    acceptsKey(keys){ return this.#cancels(keys) || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null; }
     /** Is it Escape while the user moves or resizes a control? */
     #cancels(keys){
         const transformation = this.#desktop.transformation;
@@ -374,6 +384,13 @@ export class Dispatcher {
                 if(mouse.y <= y + gripY)transformation.top = true;
                 if(mouse.x >= x + control.size.width - gripX)transformation.right = true;
                 if(mouse.y >= y + control.size.height - gripY)transformation.bottom = true;
+                // The desktop is not edited: only the edges the left button grabs (those of a window) remain.
+                if(!this.#desktop.editing && (transformation.left || transformation.top || transformation.right || transformation.bottom) && !control.mouse.grabs()){
+                    transformation.left = false;
+                    transformation.right = false;
+                    transformation.top = false;
+                    transformation.bottom = false;
+                }
             }
         }
         else if( transformation.resize ){
@@ -474,6 +491,40 @@ export class Dispatcher {
     }
 
     /**
+     * The control whose menu this key opens: the Menu key or Shift+F10, when the desktop is not edited and the control
+     * that has the focus, or one that contains it, has a menu. Otherwise null.
+     */
+    #menuOwner(keys){
+        if(this.#desktop.editing || keys.ctrl || keys.alt || keys.meta) return null;
+        if(!(keys.key === 'ContextMenu' && !keys.shift) && !(keys.key === 'F10' && keys.shift)) return null;
+        const focus = this.#focused();
+        return focus === null ? null : this.#menuOf(focus);
+    }
+
+    /** The control that answers for the menu of this one: itself or the first that contains it, with a menu or hearing contextMenu. */
+    #menuOf(control){
+        for(let owner = control; owner !== null; owner = owner.parent)
+            if(owner.contextMenu !== null || owner.hears('contextMenu')) return owner;
+        return null;
+    }
+
+    /**
+     * Opens the menu of target at (x, y) in target. The control that answers for it tells contextMenu first; its
+     * listeners fill the menu, replace it, move it or refuse it. Returns true if a menu opened.
+     */
+    #openMenu(target, x, y, keyboard){
+        const owner = this.#menuOf(target);
+        if(owner === null || owner.desktop !== this.#desktop) return false;
+        // From the corner of target to the corner of owner.
+        const event = { menu: owner.contextMenu, target, x: x + target.absolute.x - owner.absolute.x, y: y + target.absolute.y - owner.absolute.y, keyboard, cancel: false };
+        if(owner.hears('contextMenu')) owner.notify('contextMenu', event);
+        const menu = event.menu;
+        if(event.cancel === true || menu === null || menu === undefined || owner.desktop !== this.#desktop) return false;
+        menu.show(owner.form.inside.x + owner.absolute.x + event.x, owner.form.inside.y + owner.absolute.y + event.y);
+        return true;
+    }
+
+    /**
      * The control Tab (or Shift+Tab) leads to, or null if it is another key, if nothing has the focus, or if the
      * window has no other control to stop on. After the last comes the first.
      */
@@ -527,6 +578,7 @@ export class Dispatcher {
         popup.close();
         this.#desktop.popup = null;
         this.#desktop.mouse.leftControl = null;
+        this.#desktop.mouse.rightControl = null;
         return true;
     }
 
@@ -614,10 +666,14 @@ export class Dispatcher {
 
     #downRight(){
         const mousehover = this.#desktop.mousehover;
+        this.#desktop.mouse.rightControl = mousehover.control;
         if( mousehover.control !== null){
             mousehover.control.focus();
+            // The right button moves and resizes while the desktop is edited. Otherwise only a long press does, and only
+            // where the left button would: a finger cannot reach the edges of a window without it.
+            const edits = this.#desktop.editing || (this.#touching && mousehover.control.mouse.grabs());
             // A move started with the left button goes on: the right button does not take it over.
-            if(this.#desktop.transformation.button !== 'left'){
+            if(edits && this.#desktop.transformation.button !== 'left'){
                 mousehover.control.transformation.start();
                 this.#desktop.transformation.button = 'right';
             }
@@ -630,12 +686,24 @@ export class Dispatcher {
 
     #upRight(){
         const mousehover = this.#desktop.mousehover;
+        const mouse = this.#desktop.mouse;
+        const transformation = this.#desktop.transformation;
+        const pressed = mouse.rightControl;
+        // The right button was moving or resizing a control: its release is not a request for a menu.
+        const moving = transformation.control !== null && transformation.button === 'right';
+        const control = mousehover.control;
+        mouse.rightControl = null;
 
-        if( mousehover.control !== null){
-            mousehover.control.mouse.rightUp();
-            this.#tell(mousehover.control, 'mouseUp', { button: 'right' });
+        if( control !== null){
+            control.mouse.rightUp();
+            this.#tell(control, 'mouseUp', { button: 'right' });
         }
-        if(this.#desktop.transformation.button !== 'left') this.#clear();
+        if(transformation.button !== 'left') this.#clear();
+        // A right click, pressed and released on the same control: its menu, when the desktop is not edited.
+        if(!this.#desktop.editing && !moving && control !== null && control === pressed && control.desktop === this.#desktop){
+            const { x, y } = control.mouse.position();
+            this.#openMenu(control, x, y, false);
+        }
     }
 
     #downMiddle(){

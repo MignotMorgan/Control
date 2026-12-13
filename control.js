@@ -29,6 +29,11 @@ export class Control {
         // The largest size the user can give it, in the same way. Under the smallest, the smallest wins.
         this.maxWidth = Infinity;
         this.maxHeight = Infinity;
+        // The menu of the right click: a ControlMenu, or anything that has show(x, y), x and y in the page. It serves
+        // this control and what it contains, down to a control that has its own. Opened when the desktop is in use,
+        // not while it is edited (desktop.editing). A control that hears the event contextMenu needs no menu here:
+        // its listener gives one, event.menu.
+        this.contextMenu = null;
     }
     /** The user moved the control: called at each step of the move, with its place before: { x, y }. To override; nothing by default. */
     onMove(before){}

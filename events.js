@@ -24,11 +24,18 @@
  * One event can refuse: closing, asked before a window closes. Its listeners receive { cancel: false }, and any of
  * them refuses with event.cancel = true: form.events.on('closing', (form, event) => { event.cancel = unsaved; }).
  *
+ * Another can refuse and answer: contextMenu, asked before the menu of a right click opens (desktop.editing false).
+ * It is told to the control that has the menu (control.contextMenu), or to the first one, from the control under the
+ * mouse up to its window, that hears the event. Its listeners receive
+ * { menu, target, x, y, keyboard, cancel: false }: menu, the menu about to open, which a listener fills or replaces;
+ * target, the control under the mouse; x and y, where it opens, in the control, which a listener can change;
+ * keyboard, true if a key asked for it (the Menu key, Shift+F10). event.cancel = true: no menu.
+ *
  * The names are known: an unknown one is refused, so that a typing mistake does not stay silent. A control of
  * your own declares its events once: Events.register('launch'), then this.notify('launch') calls onLaunch()
  * and the listeners.
  */
-const names = new Set(['click', 'change', 'move', 'resize', 'sort', 'expand', 'collapse', 'hide', 'answer', 'closing', 'closed',
+const names = new Set(['click', 'change', 'move', 'resize', 'sort', 'expand', 'collapse', 'hide', 'answer', 'closing', 'closed', 'contextMenu',
     'mouseEnter', 'mouseLeave', 'mouseMove', 'mouseDown', 'mouseUp', 'mouseClick', 'mouseWheel', 'keyDown', 'keyUp', 'focus', 'blur']);
 
 export class Events {
