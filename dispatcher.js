@@ -296,10 +296,16 @@ export class Dispatcher {
         return this.#textTarget() !== null;
     }
 
-    /** Text written by the host. Returns true if a text field received it. */
+    /**
+     * Text written by the host. Returns true if a text field received it.
+     * A line break typed in a field of one line is the Enter key, which the field already received and does
+     * nothing with: it is not text. (Pasted line breaks become spaces: that is paste, not this.)
+     */
     text(text){
         const target = this.#textTarget();
         if(target === null) return false;
+        if(target.multiline === false) text = String(text).replace(/[\r\n]+/g, '');
+        if(text === '') return true;
         target.insertAtCursor(text);
         return true;
     }

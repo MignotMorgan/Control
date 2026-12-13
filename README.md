@@ -24,7 +24,7 @@ Then open:
 - <http://localhost:5501/examples/>: the list of demos;
 - <http://localhost:5501/examples/basic-controls.html>: the basic controls;
 - <http://localhost:5501/examples/window.html>: a file explorer: standard window, menu, tree, splitter, table, dialogue boxes, drop-down list, tabs;
-- <http://localhost:5501/examples/editor.html>: the start of a screen editor: the controls of a window are selected, moved and removed;
+- <http://localhost:5501/examples/editor.html>: a screen editor: palette, selection, properties, saving in JSON;
 - <http://localhost:5501/examples/controls.html>: windows, moving, drag and drop;
 - <http://localhost:5501/examples/rich-text.html>: the rich text;
 - <http://localhost:5501/examples/embedded.html>: two Controls in an ordinary page.
@@ -441,6 +441,24 @@ Core.selection = screen.find('play');          // the code selects too, any cont
 - The control tells `select` and `deselect`; the desktop tells `select` and `remove` through `Core.events`.
 - `selecting` and the selection are not written in JSON.
 - In use (`editing` false), the mouse selects nothing.
+
+### The editor of the demos
+
+`examples/editor.js` is a small screen editor built on this, in one file and without anything added to the engine:
+
+| Part | What it does | What it relies on |
+|---|---|---|
+| Palette | lists every type; a type is dragged onto the screen, or added by a button | `Controls.types`, `list.dragRows`, `Controls.fromJSON` |
+| Screen | the window being designed | `selecting`, `Core.selection` |
+| Properties | one line for each value of the selected control: text, number, check box, list of texts | `writeState()` to show, `readState()` to apply |
+| Save, Open | the screen in the browser, opened again when the page comes back | `Controls.toJSON`, `storage` |
+| Try the screen | the controls work instead of being selected | `Core.editing = false` |
+
+- **Your own controls enter it by themselves**: once `Controls.register(FactoryGauge)` is called, the type is in the
+  palette, and the panel shows what its `writeState()` gives. Nothing in the editor names a type.
+- A value the control refuses (a text where a number is expected) changes nothing.
+- What is not there: undo, copy and paste, several controls selected at once, and the actions. Functions are not
+  written in JSON: a saved button does nothing until the program finds it by its id and connects it.
 
 ## How it is organised
 

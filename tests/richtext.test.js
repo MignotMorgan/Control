@@ -1047,6 +1047,18 @@ describe('Dispatcher: text and clipboard coming from the host', () => {
         assert.equal(r.text, 'ê日本');
     });
 
+    it('text: in a field of one line, the line break the Enter key wrote is not typed', () => {
+        r.multiline = false;
+        r.setText('ab');
+        r.select(2, 2);
+        assert.equal(dispatcher.text('\n'), true);
+        assert.equal(dispatcher.text('c\r\n'), true);
+        assert.equal(r.text, 'abc');
+        r.multiline = true;
+        dispatcher.text('\n');
+        assert.equal(r.text, 'abc\n');
+    });
+
     it('copy and cut return the text for the clipboard of the host, "" if there is nothing', () => {
         r.setText('un deux'); r.select(3, 7);
         assert.equal(dispatcher.copy(), 'deux');

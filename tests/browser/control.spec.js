@@ -366,32 +366,145 @@ test.describe('with the mouse', () => {
         const state = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const screen = Core.controls.find(c => c.id === 'screen');
-            const panel = Core.controls.find(c => c.id === 'selection');
+            const panel = Core.controls.find(c => c.id === 'properties');
             if(screen === undefined || panel === undefined) return null;
             const play = screen.find('play');
+            const first = panel.find('p-id');
             return { selected: Core.selection === null ? null : Core.selection.id, focus: Core.focus === null,
-                play: play === null ? null : [play.inside.x, play.inside.y], shown: panel.find('details').text.split('\n')[0] };
+                play: play === null ? null : [play.inside.x, play.inside.y], shown: first === null ? null : first.text };
         });
-        await expect.poll(state).toEqual({ selected: null, focus: true, play: [20, 60], shown: 'Nothing is selected.' });
-        // The button is at (61, 132) in the page, 120 × 32.
-        await page.mouse.click(120, 150);
-        await expect.poll(state).toEqual({ selected: 'play', focus: true, play: [20, 60], shown: 'id: play' });
+        await expect.poll(state).toEqual({ selected: null, focus: true, play: [20, 60], shown: null });
+        // The button is at (291, 112) in the page, 120 × 32.
+        await page.mouse.click(350, 130);
+        await expect.poll(state).toEqual({ selected: 'play', focus: true, play: [20, 60], shown: 'play' });
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('Shift+ArrowDown');
         expect((await state()).play).toEqual([21, 70]);
         // The right button moves the selected control.
-        await page.mouse.move(120, 160);
+        await page.mouse.move(350, 140);
         await page.mouse.down({ button: 'right' });
-        await page.mouse.move(150, 200, { steps: 4 });
+        await page.mouse.move(380, 180, { steps: 4 });
         await page.mouse.up({ button: 'right' });
         expect((await state()).play).toEqual([51, 110]);
         await page.keyboard.press('Escape');
         expect((await state()).selected).toBe(null);
         // The check box covers the top of the button now: the click is on the part of the button that shows under it.
-        await page.mouse.click(200, 210);
+        await page.mouse.click(430, 190);
         expect((await state()).selected).toBe('play');
         await page.keyboard.press('Delete');
-        expect(await state()).toEqual({ selected: null, focus: true, play: null, shown: 'Nothing is selected.' });
+        expect(await state()).toEqual({ selected: null, focus: true, play: null, shown: null });
+    });
+
+    test('the editor: the palette adds every type, a type is dragged onto the screen, a property is typed', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined || tools === undefined) return null;
+            const selected = Core.selection;
+            return { children: screen.children.map(c => c.id), selected: selected === null ? null : selected.id,
+                place: selected === null ? null : [selected.inside.x, selected.inside.y, selected.size.width], text: selected === null ? null : selected.text,
+                palette: tools.find('palette').items.length, dragging: Core.dragdrop.dragging };
+        });
+        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels']);
+        const types = (await state()).palette;
+        expect(types).toBeGreaterThan(10);
+
+        // A row of the palette is dragged onto the screen: the control is created where it is dropped, and selected.
+        // 'button' is the third row, at (100, 234); the screen's inside starts at (271, 52).
+        await page.mouse.move(100, 234);
+        await page.mouse.down();
+        await page.mouse.move(300, 300, { steps: 4 });
+        await page.mouse.move(471, 302, { steps: 4 });
+        expect((await state()).dragging).toBe(true);
+        await page.mouse.up();
+        expect(await state()).toMatchObject({ children: ['title', 'play', 'sound', 'levels', 'button1'], selected: 'button1', place: [200, 250, 140], text: 'Button' });
+
+        // Its properties: the text and the width are typed; Enter applies, a text that is not a number changes nothing.
+        const field = id => page.evaluate(async id => {
+            const { Core } = await import('/core.js');
+            const editor = Core.controls.find(c => c.id === 'properties').find(id);
+            return [editor.absolute.x + editor.form.inside.x + 20, editor.absolute.y + editor.form.inside.y + 10];
+        }, id);
+        const type = async (id, text) => {
+            await page.mouse.click(...await field(id));
+            await page.keyboard.press('Control+A');
+            await page.keyboard.type(text);
+            await page.keyboard.press('Enter');
+        };
+        await type('p-text', 'Start');
+        await type('p-width', '90');
+        await type('p-x', 'far');
+        await type('p-id', 'start');
+        expect(await state()).toMatchObject({ selected: 'start', place: [200, 250, 90], text: 'Start' });
+
+        // The "Add to the screen" button, for each type of the palette: none fails.
+        const [addX, addY] = await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const add = Core.controls.find(c => c.id === 'tools').find('add');
+            return [add.absolute.x + add.form.inside.x + 30, add.absolute.y + add.form.inside.y + 10];
+        });
+        for(let index = 0; index < types; index++){
+            await page.evaluate(async index => {
+                const { Core } = await import('/core.js');
+                Core.controls.find(c => c.id === 'tools').find('palette').selectedIndex = index;
+            }, index);
+            await page.mouse.click(addX, addY);
+        }
+        expect((await state()).children.length).toBe(5 + types);
+        expect(errors).toEqual([]);
+    });
+
+    test('the editor: the screen is saved, opened again when the page comes back, and tried', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const { storage } = await import('/browser.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined || tools === undefined) return null;
+            const play = screen.find('play'), sound = screen.find('sound');
+            const saved = storage.get('control-demo-screen');
+            return { children: screen.children.map(c => c.id), play: play === null ? null : [play.inside.x, play.inside.y, play.canMove],
+                sound: sound === null ? null : sound.checked, selected: Core.selection === null ? null : Core.selection.id, editing: Core.editing,
+                selecting: screen.selecting, saved: saved === null ? null : JSON.stringify(saved).includes('canMove') };
+        });
+        const tool = id => page.evaluate(async id => {
+            const { Core } = await import('/core.js');
+            const button = Core.controls.find(c => c.id === 'tools').find(id);
+            return [button.absolute.x + button.form.inside.x + 12, button.absolute.y + button.form.inside.y + 12];
+        }, id);
+        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels']);
+        // The first frame has docked the tools.
+        await expect.poll(async () => (await tool('save'))[1]).toBeGreaterThan(100);
+
+        // The button is moved, then the screen is saved: what the editor set to design is not in the file.
+        await page.mouse.click(350, 130);
+        await page.keyboard.press('Shift+ArrowRight');
+        await page.mouse.click(...await tool('save'));
+        expect(await state()).toMatchObject({ play: [30, 60, true], saved: false });
+
+        // "New" empties the screen; the page loaded again opens what was saved.
+        await page.mouse.click(...await tool('new'));
+        expect(await state()).toMatchObject({ children: [], selected: null, selecting: true });
+        await page.reload();
+        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels']);
+        expect(await state()).toMatchObject({ play: [30, 60, true], selecting: true, selected: null });
+        await expect.poll(async () => (await tool('try'))[1]).toBeGreaterThan(100);
+
+        // Tried: a click uses the check box instead of selecting it. Back to editing: it selects again.
+        await page.mouse.click(...await tool('try'));
+        expect((await state()).editing).toBe(false);
+        await page.mouse.click(302, 174);
+        expect(await state()).toMatchObject({ sound: false, selected: null });
+        await page.mouse.click(...await tool('try'));
+        await page.mouse.click(302, 174);
+        expect(await state()).toMatchObject({ sound: false, selected: 'sound', editing: true });
     });
 
     test('the right click: the menu of the table when the desktop is in use, the move when it is edited', async ({ page }) => {

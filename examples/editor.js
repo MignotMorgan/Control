@@ -1,21 +1,36 @@
 /**
- * The start of a screen editor: the controls of the "Screen" window are designed, not used.
+ * A screen editor: compose a window with the mouse, set its controls, save it, open it again.
  *
- * The window has selecting = true, and the desktop is edited: a click on one of its controls selects it instead of
- * using it. The selected control is outlined. The arrows move it (ten pixels with Shift), the right button moves it
- * and resizes it by its edges, the Delete key removes it, Escape selects nothing. A second click uses the control.
+ *   - "Tools": the palette lists every type known to Controls (serialize.js), yours included once registered.
+ *     Drag a type onto the screen, or choose it and press "Add to the screen".
+ *   - "Screen": the window being designed (selecting = true). A click selects a control; the arrows move it, the
+ *     right button moves and resizes it, the Delete key removes it, Escape selects nothing.
+ *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
+ *     box. Enter, or leaving the field, applies it (readState). Nothing here knows the types: a control of your own
+ *     shows what its writeState gives.
+ *   - "Save" writes the screen in the browser as JSON; "Open" reads it; the page opens what was saved.
+ *   - "Try the screen" puts the desktop in use: the controls work, nothing is selected.
  *
- * The "Selection" window is an ordinary window: it follows desktop.events ('select') and shows what is selected.
+ * What is not saved: the functions (what a button does). After reading, the program finds each control by its id
+ * and connects it.
  */
 import '../runtime.js';
 import { Core } from '../core.js';
+import { storage } from '../browser.js';
+import { Controls } from '../serialize.js';
+import { Factory } from '../factory.js';
+import { byUser, nudge } from '../transformation.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
 import { FactoryLabel } from '../Controls/controllabel.js';
 import { FactoryButton } from '../Controls/controlbutton.js';
 import { FactoryCheckBox } from '../Controls/controlcheckbox.js';
 import { FactoryList } from '../Controls/controllist.js';
+import { FactoryText } from '../Controls/controltext.js';
+import { FactoryScrollBar } from '../Controls/controlscrollbar.js';
 
 Core.editing = true;
+
+const SAVED = 'control-demo-screen';
 
 /** Creates a control with this factory, sets its properties and places it in its parent. */
 function put(parent, factory, place, properties = {}){
@@ -24,41 +39,285 @@ function put(parent, factory, place, properties = {}){
     return control;
 }
 
-// The screen being designed. Everything in it can be moved and resized.
-const screen = new FactoryWindow().create(40, 40, 460, 340);
-screen.id = 'screen';
-screen.title = "Screen";
-screen.selecting = true;
-const designed = { canMove: true, canResize: true };
-put(screen, new FactoryLabel(), [20, 20, 200, 24], { ...designed, id: 'title', text: "Name of the player" });
-put(screen, new FactoryButton(), [20, 60, 120, 32], { ...designed, id: 'play', text: "Play" });
-put(screen, new FactoryCheckBox(), [20, 110, 160, 24], { ...designed, id: 'sound', text: "Sound", checked: true });
-put(screen, new FactoryList(), [240, 20, 180, 160], { ...designed, id: 'levels', items: ["Forest", "Desert", "Mountain", "Island"] });
+// ---------------------------------------------------------------------------------------------------------------
+// The screen being designed
+// ---------------------------------------------------------------------------------------------------------------
 
-// What is selected: an ordinary window, which is used and not designed.
-const panel = new FactoryWindow().create(540, 40, 280, 220);
-panel.id = 'selection';
-panel.title = "Selection";
-const details = put(panel, new FactoryLabel(), [0, 0, 100, 100, 12], { dock: 'fill', id: 'details' });
+// What a new control starts with, beside its type: a size that suits it and something to show. A type that is
+// not here (one of yours) starts at 140 × 32.
+const START = {
+    control: { height: 100 },
+    label: { height: 24, text: "Label" },
+    button: { text: "Button" },
+    checkBox: { height: 24, text: "Check box" },
+    scrollBar: { width: 16, height: 120 },
+    list: { height: 100, items: ["One", "Two", "Three"] },
+    tree: { width: 180, height: 120 },
+    table: { width: 220, height: 120 },
+    splitter: { width: 6, height: 120 },
+    dropDown: { items: ["One", "Two", "Three"], selectedIndex: 0 },
+    tabs: { width: 220, height: 120 },
+    text: { height: 80 },
+    richText: { width: 220, height: 120 },
+    menuBar: { width: 220, height: 28 }
+};
+// Windows are not placed inside a window.
+const TYPES = Controls.types.filter(type => type !== 'form' && type !== 'window');
+// What the editor sets on the controls to design them, and takes out of what it saves.
+const EDITOR_ONLY = ['canMove', 'canResize', 'canDrop'];
 
-const HELP = "Click a control of the screen.";
-function show(){
-    const control = Core.selection;
-    if(control === null){ details.text = "Nothing is selected.\n\n" + HELP; return; }
-    details.text = [
-        "id: " + (control.id ?? "(none)"),
-        "type: " + (control.type ?? "(none)"),
-        "x: " + control.inside.x + "   y: " + control.inside.y,
-        "width: " + control.size.width + "   height: " + control.size.height,
-        "",
-        "Arrows move it, Delete removes it,",
-        "Escape selects nothing."
-    ].join("\n");
+let screen = null;
+
+/** Makes a control of the screen, and what it contains, ready to be designed. */
+function prepare(control){
+    if(control !== screen){
+        control.canMove = true;
+        control.canResize = true;
+    }
+    // The screen and the plain controls hold others: a type dropped on them is created there.
+    if(control === screen || control.type === 'control'){
+        control.canDrop = true;
+        control.events.on('dragOver', (target, event) => { if(event.source !== palette) event.cancel = true; });
+        control.events.on('drop', (target, event) => { if(event.source === palette) create(target, event.data, event.x - target.border.left, event.y - target.border.top); });
+    }
+    for(const child of control.children) if(!child.owned) prepare(child);
+}
+/** Shows this window as the screen being designed; the one before is closed. */
+function show(next){
+    if(screen !== null) screen.dispose();
+    screen = next;
+    screen.id = 'screen';
+    screen.selecting = true;
+    prepare(screen);
+    Core.selection = null;
+}
+/** A first id that no control of the screen has: button1, button2… */
+function freeId(type){
+    for(let n = 1; ; n++) if(screen.find(type + n) === null) return type + n;
+}
+/** Creates a control of this type at (x, y) in parent, and selects it. The JSON is the way that works for every type. */
+function create(parent, type, x, y){
+    if(!TYPES.includes(type)) return null;
+    let control;
+    try{
+        control = Controls.fromJSON({ type, x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)), width: 140, height: 32, ...START[type], id: freeId(type) });
+    } catch(error){
+        say("Cannot create " + type + ": " + error.message);
+        return null;
+    }
+    // Movable before it is added: a fixed control would go behind the movable ones.
+    control.canMove = true;
+    if(!parent.add(control)){ control.dispose(); return null; }
+    prepare(control);
+    Core.focus = null;
+    Core.selection = control;
+    say("Added " + control.id + ".");
+    return control;
+}
+/** An empty screen. */
+function blank(){
+    const window = new FactoryWindow().create(270, 20, 460, 340);
+    window.title = "Screen";
+    return window;
+}
+/** The screen of the first visit. */
+function starter(){
+    const window = blank();
+    put(window, new FactoryLabel(), [20, 20, 200, 24], { id: 'title', text: "Name of the player" });
+    put(window, new FactoryButton(), [20, 60, 120, 32], { id: 'play', text: "Play" });
+    put(window, new FactoryCheckBox(), [20, 110, 160, 24], { id: 'sound', text: "Sound", checked: true });
+    put(window, new FactoryList(), [240, 20, 180, 160], { id: 'levels', items: ["Forest", "Desert", "Mountain", "Island"] });
+    return window;
+}
+/** The JSON of the screen, without what the editor set to design it. */
+function written(){
+    const json = Controls.toJSON(screen);
+    const clean = control => {
+        for(const name of EDITOR_ONLY) delete control[name];
+        (control.children ?? []).forEach(clean);
+    };
+    clean(json.control);
+    return json;
+}
+function save(){
+    say(storage.set(SAVED, written()) ? "Saved in this browser." : "The browser refused to save.");
+}
+/** Opens what was saved. Returns false, and keeps the screen, if there is nothing or if it cannot be read. */
+function open(){
+    const json = storage.get(SAVED);
+    if(json === null){ say("Nothing is saved yet."); return false; }
+    let window;
+    try{ window = Controls.fromJSON(json); }
+    catch(error){ say("Cannot open: " + error.message); return false; }
+    if(!window.isForm()){ window.dispose(); say("What is saved is not a window."); return false; }
+    show(window);
+    say("Opened.");
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The tools: the file, the palette
+// ---------------------------------------------------------------------------------------------------------------
+
+const tools = new FactoryWindow().create(20, 20, 230, 560);
+tools.id = 'tools';
+tools.title = "Tools";
+tools.closable = false;
+const tool = (text, id, action) => Object.assign(put(tools, new FactoryButton(), [0, 0, 100, 30], { dock: 'top', id, text }), { onClick: action });
+tool("New", 'new', () => { show(blank()); say("A new screen."); });
+tool("Open", 'open', open);
+tool("Save", 'save', save);
+const trial = put(tools, new FactoryCheckBox(), [0, 0, 100, 30], { dock: 'top', id: 'try', text: "Try the screen" });
+trial.onChange = () => {
+    Core.editing = !trial.checked;
+    if(trial.checked) Core.selection = null;
+    say(trial.checked ? "In use: the controls work." : "Edited: a click selects.");
+};
+const status = put(tools, new FactoryLabel(), [0, 0, 100, 40, 4], { dock: 'bottom', id: 'status' });
+function say(text){ status.text = text; }
+Object.assign(put(tools, new FactoryButton(), [0, 0, 100, 30], { dock: 'bottom', id: 'add', text: "Add to the screen" }), {
+    onClick: () => {
+        if(palette.selectedIndex === -1){ say("Choose a type first."); return; }
+        // Each new control a little lower than the one before, so that they do not hide each other.
+        const step = (screen.children.length % 8) * 16;
+        create(screen, TYPES[palette.selectedIndex], 20 + step, 20 + step);
+    }
+});
+const palette = put(tools, new FactoryList(), [0, 0, 100, 100], { dock: 'fill', id: 'palette', items: TYPES, dragRows: true });
+
+// ---------------------------------------------------------------------------------------------------------------
+// The properties of the selected control
+// ---------------------------------------------------------------------------------------------------------------
+
+const panel = new FactoryWindow().create(750, 20, 340, 560);
+panel.id = 'properties';
+panel.title = "Properties";
+panel.closable = false;
+const ROW = 28, NAME = 136, FIELD = 160;
+const bar = put(panel, new FactoryScrollBar(), [0, 0, 14, 100], { dock: 'right', id: 'scroll', canFocus: false });
+// The lines are on a sheet as tall as needed, which slides behind the opening of holder.
+const holder = put(panel, new Factory(), [0, 0, 100, 100, 0], { dock: 'fill', id: 'holder', canFocus: false, clip: true });
+holder.customTheme().background.rectangle.lineWidth = 0;
+let sheet = null;
+let rows = [];
+const place = () => {
+    if(sheet === null) return;
+    const hidden = Math.max(0, sheet.size.height - holder.size.height);
+    bar.max = hidden;
+    bar.page = Math.max(1, holder.size.height);
+    bar.step = ROW;
+    bar.visible = hidden > 0;
+    if(sheet.size.width !== holder.size.width) sheet.resize.to(holder.size.width, sheet.size.height);
+    sheet.move.to(holder.absolute.x, holder.absolute.y - Math.round(bar.value));
+};
+holder.tick = place;
+
+// The values every control writes: those a class adds come first in the panel.
+const plain = new Factory().create(0, 0, 10);
+const COMMON = new Set(Object.keys(plain.writeState()));
+plain.dispose();
+const PLACE = ['x', 'y', 'width', 'height'];
+// The numbers that can be left empty, for "no limit": those seen empty once.
+const emptiable = new Set();
+
+/** What the panel can show of a value: 'boolean', 'number', 'string', 'list' (texts, numbers), or null. */
+function kindOf(key, value){
+    if(value === null){ emptiable.add(key); return 'number'; }
+    if(typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') return typeof value;
+    if(Array.isArray(value) && value.every(item => typeof item === 'string' || typeof item === 'number')) return 'list';
+    return null;
+}
+const read = (control, key) => PLACE.includes(key) ? control.writePlace()[key] : control.writeState()[key];
+/** A value as the text of its field. */
+function shown(kind, value){
+    if(value === null || value === undefined) return "";
+    if(kind === 'list') return value.join(", ");
+    return String(value).replaceAll("\n", "\\n");
+}
+/** The value a field's text stands for; undefined if it is not one. */
+function parsed(key, kind, text){
+    if(kind === 'string') return text.replaceAll("\\n", "\n");
+    if(kind === 'list') return text.split(",").map(item => item.trim()).filter(item => item !== "");
+    if(text.trim() === "") return emptiable.has(key) ? null : undefined;
+    const number = Number(text);
+    return Number.isFinite(number) ? number : undefined;
+}
+/** Writes the value in the control, as the user would; a value the control refuses changes nothing. */
+function apply(control, key, value){
+    if(value === undefined || control.desktop === null) return;
+    try{
+        if(key === 'x') nudge(control, value - control.inside.x, 0);
+        else if(key === 'y') nudge(control, 0, value - control.inside.y);
+        else if(key === 'width' && value !== null) byUser(control, () => control.resize.to(Math.max(1, value), control.size.height));
+        else if(key === 'height' && value !== null) byUser(control, () => control.resize.to(control.size.width, Math.max(1, value)));
+        else if(!PLACE.includes(key)) control.readState({ [key]: value }, json => Controls.fromJSON(json));
+    } catch(error){
+        say(key + ": " + error.message);
+    }
+}
+/** Shows in each line the value the control has now; not in the field being typed in, unless all is true. */
+function refresh(all = false){
+    for(const row of rows){
+        const value = read(row.control, row.key);
+        if(row.kind === 'boolean') row.editor.checked = value === true;
+        else if((all || Core.focus !== row.editor) && row.editor.text !== shown(row.kind, value)) row.editor.setText(shown(row.kind, value));
+    }
+}
+const follow = () => refresh();
+/** Builds the lines of the panel for this control, or its help if nothing is selected. */
+function build(control){
+    if(sheet !== null) sheet.dispose();
+    rows = [];
+    bar.value = 0;
+    const keys = [];
+    if(control !== null){
+        const state = control.writeState();
+        const names = Object.keys(state).filter(key => !EDITOR_ONLY.includes(key) && key !== 'id');
+        for(const key of ['id', ...PLACE, ...names.filter(key => !COMMON.has(key)), ...names.filter(key => COMMON.has(key))]){
+            const kind = PLACE.includes(key) ? 'number' : kindOf(key, state[key]);
+            if(kind !== null) keys.push({ key, kind });
+        }
+    }
+    sheet = put(holder, new Factory(), [0, 0, NAME + FIELD + 12, Math.max(ROW, keys.length * ROW + 6), 0], { id: 'sheet', canFocus: false });
+    sheet.customTheme().background.rectangle.lineWidth = 0;
+    if(control === null){
+        put(sheet, new FactoryLabel(), [8, 8, NAME + FIELD, 60], { id: 'nothing', text: "Nothing is selected.\nClick a control of the screen." });
+        sheet.resize.to(sheet.size.width, 80);
+        return;
+    }
+    keys.forEach(({ key, kind }, index) => {
+        const y = 4 + index * ROW;
+        put(sheet, new FactoryLabel(), [8, y, NAME - 8, ROW - 4], { text: key });
+        let editor;
+        if(kind === 'boolean'){
+            editor = put(sheet, new FactoryCheckBox(), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key });
+            editor.onChange = () => { apply(control, key, editor.checked); refresh(true); };
+        } else {
+            editor = put(sheet, new FactoryText(), [NAME, y, FIELD, ROW - 4, 1], { id: 'p-' + key, multiline: false, acceptsTab: false });
+            // A field of one short line: smaller margins than a text to write in.
+            Object.assign(editor.customTheme().text.margin, { top: 3, right: 4, bottom: 3, left: 4 });
+            const commit = () => {
+                if(editor.text !== shown(kind, read(control, key))) apply(control, key, parsed(key, kind, editor.text));
+                refresh(true);
+            };
+            editor.events.on('keyDown', (field, pressed) => { if(pressed.key === 'Enter') commit(); });
+            editor.events.on('blur', () => { if(control.desktop !== null) commit(); });
+        }
+        rows.push({ control, key, kind, editor });
+    });
+    refresh(true);
 }
 // The panel follows the selection, and the place of the selected control while it is moved or resized.
 Core.events.on('select', (desktop, control, before) => {
-    if(before !== null){ before.events.off('move', show); before.events.off('resize', show); }
-    if(control !== null){ control.events.on('move', show); control.events.on('resize', show); }
-    show();
+    if(before !== null){ before.events.off('move', follow); before.events.off('resize', follow); }
+    if(control !== null){ control.events.on('move', follow); control.events.on('resize', follow); }
+    build(control);
 });
-show();
+// The screen itself is not removed by the Delete key: "New" empties it.
+Core.events.on('remove', (desktop, control, event) => { if(control === screen) event.cancel = true; });
+
+build(null);
+if(!open()){
+    show(starter());
+    say("Drag a type onto the screen.");
+}

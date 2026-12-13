@@ -25,7 +25,7 @@ Puis ouvrir :
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
 - <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau, boîtes de dialogue, liste déroulante, onglets ;
-- <http://localhost:5501/examples/editor.html> : le début d'un éditeur d'écrans : les contrôles d'une fenêtre sont sélectionnés, déplacés et supprimés ;
+- <http://localhost:5501/examples/editor.html> : un éditeur d'écrans : palette, sélection, propriétés, enregistrement en JSON ;
 - <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
@@ -444,6 +444,25 @@ Core.selection = screen.find('play');          // le code sélectionne aussi, n'
 - Le contrôle annonce `select` et `deselect` ; le bureau annonce `select` et `remove` par `Core.events`.
 - `selecting` et la sélection ne sont pas écrits en JSON.
 - En utilisation (`editing` à false), la souris ne sélectionne rien.
+
+### L'éditeur des démos
+
+`examples/editor.js` est un petit éditeur d'écrans construit là-dessus, en un seul fichier et sans rien ajouter au moteur :
+
+| Partie | Ce qu'elle fait | Ce sur quoi elle s'appuie |
+|---|---|---|
+| Palette | liste tous les types ; un type se glisse sur l'écran, ou s'ajoute par un bouton | `Controls.types`, `list.dragRows`, `Controls.fromJSON` |
+| Écran | la fenêtre en cours de conception | `selecting`, `Core.selection` |
+| Propriétés | une ligne par valeur du contrôle sélectionné : texte, nombre, case à cocher, liste de textes | `writeState()` pour montrer, `readState()` pour appliquer |
+| Enregistrer, Ouvrir | l'écran dans le navigateur, rouvert au retour sur la page | `Controls.toJSON`, `storage` |
+| Essayer l'écran | les contrôles servent au lieu d'être sélectionnés | `Core.editing = false` |
+
+- **Vos propres contrôles y entrent d'eux-mêmes** : une fois `Controls.register(FactoryGauge)` appelé, le type est dans
+  la palette, et le panneau montre ce que donne son `writeState()`. Rien dans l'éditeur ne nomme un type.
+- Une valeur que le contrôle refuse (un texte là où un nombre est attendu) ne change rien.
+- Ce qui n'y est pas : annuler, copier-coller, plusieurs contrôles sélectionnés à la fois, et les actions. Les fonctions
+  ne sont pas écrites en JSON : un bouton enregistré ne fait rien tant que le programme ne le retrouve pas par son id
+  pour le brancher.
 
 ## Organisation
 
