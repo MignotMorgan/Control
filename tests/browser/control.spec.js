@@ -644,6 +644,65 @@ test.describe('with the mouse', () => {
         expect((await state()).children).toEqual([...START, 'button1', 'button2']);
     });
 
+    test('the editor: a control of the program, the gauge, is added, set, saved, read again and used', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            const panel = Core.controls.find(c => c.id === 'properties');
+            if(screen === undefined || tools === undefined || panel === undefined) return null;
+            const gauge = screen.find('gauge1');
+            return { palette: tools.find('palette').items.includes('gauge'), index: tools.find('palette').items.indexOf('gauge'),
+                gauge: gauge === null ? null : [gauge.type, gauge.value, gauge.max, gauge.size.width, gauge.size.height, gauge.actions],
+                lines: ['p-value', 'p-max', 'p-on-change'].map(id => panel.find(id) !== null), title: screen.title,
+                selected: Core.selection === null ? null : Core.selection.id };
+        });
+        const at = (window, id, dx = 12, dy = 10) => page.evaluate(async ([window, id, dx, dy]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === window).find(id);
+            return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
+        }, [window, id, dx, dy]);
+        await expect.poll(async () => (await state())?.palette).toBe(true);
+        await expect.poll(async () => (await at('tools', 'add'))[1]).toBeGreaterThan(100);
+
+        // The gauge is chosen in the palette and added: the panel shows what it writes, and the line of its event.
+        await page.evaluate(async index => {
+            const { Core } = await import('/core.js');
+            Core.controls.find(c => c.id === 'tools').find('palette').selectedIndex = index;
+        }, (await state()).index);
+        await page.mouse.click(...await at('tools', 'add'));
+        expect(await state()).toMatchObject({ gauge: ['gauge', 30, 100, 160, 20, {}], lines: [true, true, true], selected: 'gauge1' });
+
+        // Its maximum is typed; its action is chosen: the third row of the list is showInTitle.
+        await page.mouse.click(...await at('properties', 'p-max', 20));
+        await page.keyboard.press('Control+A');
+        await page.keyboard.type('200');
+        await page.keyboard.press('Enter');
+        await page.mouse.click(...await at('properties', 'p-on-change'));
+        const row = await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const list = Core.popup.children.find(child => Array.isArray(child.items));
+            const height = list.rowHeight > 0 ? list.rowHeight : (list.size.height - list.border.top - list.border.bottom) / list.items.length;
+            return [list.absolute.x + Core.popup.inside.x + 20, list.absolute.y + Core.popup.inside.y + list.border.top + height * 2.5];
+        });
+        await page.mouse.click(...row);
+        await expect.poll(async () => (await state()).gauge).toEqual(['gauge', 30, 200, 160, 20, { change: 'showInTitle' }]);
+
+        // Saved, the page loaded again: the gauge is back. Tried: a press in its middle sets its value and calls its action.
+        await page.mouse.click(...await at('tools', 'save'));
+        await page.reload();
+        await expect.poll(async () => (await state())?.gauge).toEqual(['gauge', 30, 200, 160, 20, { change: 'showInTitle' }]);
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        await page.mouse.click(...await at('tools', 'try'));
+        await page.mouse.click(...await at('screen', 'gauge1', 80, 10));
+        expect(await state()).toMatchObject({ gauge: ['gauge', 100, 200, 160, 20, { change: 'showInTitle' }], title: 'gauge1: 100' });
+        expect(errors).toEqual([]);
+    });
+
     test('the right click: the menu of the table when the desktop is in use, the move when it is edited', async ({ page }) => {
         await openWindowDemo(page);
         const state = () => page.evaluate(async () => {

@@ -466,9 +466,26 @@ Core.selection = screen.find('play');          // the code selects too, any cont
 - `Core.shortcut = keys => …` gives the program its own shortcuts (undo, copy): a function that returns what to do
   for a key, or null. It is asked for the keys that the control with the focus and the menus do not use.
 
-### The editor of the demos
+### The screen editor
 
-`examples/editor.js` is a small screen editor built on this, in one file and without anything added to the engine:
+`Editor/screeneditor.js` is a screen editor built on this, to open in a program. The engine does not import it:
+a program that does not use it does not load it.
+
+```js
+import { ScreenEditor } from './Editor/screeneditor.js';
+
+Controls.register(FactoryGauge);                       // your own controls, before the editor is created
+Actions.register('startGame', control => game.start()); // your actions: the editor offers their names
+const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
+```
+
+- Options, all optional: `desktop`, `storageKey`, `storage` (an object with `get` and `set`; the browser by
+  default), `types` (those of the palette), `starts` (what a new control of a type starts with), `screen` (a
+  function that gives the window of the first visit), `windowFactory`.
+- What the program can call: `newScreen()`, `open()`, `save()`, `undo()`, `redo()`, `copy()`, `paste()`,
+  `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (the JSON of the screen), `dispose()`; and read:
+  `screen`, `selection`, `trying`, `canUndo`, `canRedo`.
+- `examples/editor.js` is what a program writes: a gauge of its own, three actions, and the editor.
 
 | Part | What it does | What it relies on |
 |---|---|---|
@@ -480,11 +497,13 @@ Core.selection = screen.find('play');          // the code selects too, any cont
 | Try the screen | the controls work instead of being selected | `Core.editing = false` |
 
 - **Your own controls enter it by themselves**: once `Controls.register(FactoryGauge)` is called, the type is in the
-  palette, and the panel shows what its `writeState()` gives. Nothing in the editor names a type.
+  palette, the panel shows what its `writeState()` gives, and a line appears for each event its class has a
+  method for (`onChange`). Nothing in the editor names a type; the gauge of the demo is tested that way.
 - A value the control refuses (a text where a number is expected) changes nothing.
 - The three actions of the demo (`showMessage`, `showInTitle`, `emptyTitle`) are examples: a game declares its own.
 - Undo and redo (Ctrl+Z, Ctrl+Y) keep up to 50 states of the screen, as JSON; copy, paste and duplicate (Ctrl+C,
-  Ctrl+V, Ctrl+D) go through the JSON of the control; "To front" and "To back" change the order.
+  Ctrl+V, Ctrl+D) go through the JSON of the control; "To front" and "To back" change the order. On a Mac, Cmd
+  does what Ctrl does.
 - What is not there: several controls selected at once, the content of tables, tabs and menus.
 
 ## How it is organised
@@ -496,7 +515,7 @@ Core.selection = screen.find('play');          // the code selects too, any cont
 - `core.js` holds the desktops: what the windows share.
 - `events.js` holds the listeners of a control.
 - `browser.js` (events), `paint.js` (canvas) and `theme.js` (images) talk to the browser.
-- `Controls/` holds the ready-made controls, `examples/` the demos, `tests/` the tests.
+- `Controls/` holds the ready-made controls, `Editor/` the screen editor, `examples/` the demos, `tests/` the tests.
 - A window is only repainted if its image changes: the painter (`Paint`) records the drawing orders of each
   frame and compares them with those of the previous one. There is nothing to call after a change. Code that
   paints on `paint.context` itself is painted on every frame.
