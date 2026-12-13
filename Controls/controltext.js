@@ -603,7 +603,7 @@ export class ControlText extends Control {
         this.#lastEdit = { kind, time: Date.now(), caret };
         this.layout();
         this.#cursor.lastX = this.#cursor.x + this.#scrollX;
-        this.onChange();
+        this.notify('change');
         return true;
     }
     #snapshot(){ return { text: this.#text, anchor: this.#selection.anchor, focus: this.#cursor.position }; }
@@ -625,7 +625,7 @@ export class ControlText extends Control {
         this.#known = state.text;
         this.#selection.anchor = state.anchor;
         this.#moveTo(state.focus, true);
-        this.onChange();
+        this.notify('change');
     }
     canUndo(){ this.#sync(); return this.#undo.length > 0; }
     canRedo(){ this.#sync(); return this.#redo.length > 0; }

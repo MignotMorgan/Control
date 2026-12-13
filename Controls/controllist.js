@@ -58,7 +58,7 @@ export class ControlList extends Control {
         if(!this.#valid(index)) return;
         const changed = index !== this.selectedIndex;
         this.selectedIndex = index;
-        if(changed) this.onChange();
+        if(changed) this.notify('change');
     }
     #valid(index){ return Number.isInteger(index) && index >= 0 && index < this.items.length; }
 

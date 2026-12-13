@@ -1,6 +1,8 @@
 import { arrange } from './layout.js';
+import { Events } from './events.js';
 
 export class Control {
+    #events = null; // created when first asked for
     constructor(){
         this.geometric = null;
         this.drawing = null;
@@ -25,10 +27,30 @@ export class Control {
         this.minWidth = 0;
         this.minHeight = 0;
     }
-    /** The user moved the control: called at each step of the move. To override; nothing by default. */
-    onMove(){}
-    /** The user resized the control: called at each step. To override; nothing by default. */
-    onResize(){}
+    /** The user moved the control: called at each step of the move, with its place before: { x, y }. To override; nothing by default. */
+    onMove(before){}
+    /** The user resized the control: called at each step, with its size before: { width, height }. To override; nothing by default. */
+    onResize(before){}
+
+    /** The listeners of this control (events.js): control.events.on('click', control => …). */
+    get events(){ return this.#events ??= new Events(this); }
+    /**
+     * Tells an event: calls the method of the control (notify('click') calls onClick()), then its listeners with
+     * the control and the same values. Returns what the method returned. The listeners are called even if the
+     * method throws; the first error is thrown again at the end.
+     */
+    notify(name, ...values){
+        Events.check(name);
+        const method = this[Events.method(name)];
+        if(this.#events === null || this.#events.count(name) === 0) return typeof method === 'function' ? method.apply(this, values) : undefined;
+        let result, failed = false, error = null;
+        try{ if(typeof method === 'function') result = method.apply(this, values); }
+        catch(caught){ failed = true; error = caught; }
+        try{ this.#events.emit(name, ...values); }
+        catch(caught){ if(!failed){ failed = true; error = caught; } }
+        if(failed) throw error;
+        return result;
+    }
     initialize(){}
     update(){ 
         this.tick();

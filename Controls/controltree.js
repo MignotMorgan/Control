@@ -37,7 +37,7 @@ export class ControlTree extends ControlList {
 
     expand(node){
         if(!this.canExpand(node) || node.expanded === true) return;
-        this.onExpand(node);
+        this.notify('expand', node);
         node.expanded = true;
         this.layout();
     }
@@ -46,12 +46,12 @@ export class ControlTree extends ControlList {
         this.layout();
         const hidden = this.#selected !== null && this.#selected !== node && this.#isUnder(this.#selected, node);
         node.expanded = false;
-        this.onCollapse(node);
+        this.notify('collapse', node);
         // The chosen node is hidden with the others: the closed node is chosen in its place.
         this.layout();
         if(hidden){
             this.#selected = node;
-            this.onChange();
+            this.notify('change');
         }
     }
     toggle(node){

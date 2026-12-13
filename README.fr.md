@@ -206,6 +206,28 @@ control.minHeight = 80;
   Une place ou une taille écrite par le code (`move.to`, `resize.to`, l'ancrage) n'appelle rien.
 - `minWidth` et `minHeight` retiennent l'utilisateur de la même façon, et pas le code.
 
+## Les événements
+
+Un contrôle dit ce que fait l'utilisateur de deux façons, qui marchent ensemble :
+
+```js
+button.onClick = () => save();                                // sa méthode : une seule fonction, remplacée par la suivante
+
+const stop = button.events.on('click', button => log(button.id));   // des abonnés : autant qu'il en faut
+button.events.on('click', other);
+stop();                                                       // ou button.events.off('click', listener)
+```
+
+- La méthode est appelée en premier, puis les abonnés dans l'ordre où ils ont été ajoutés. Un abonné reçoit le contrôle,
+  puis ce que dit l'événement : `table.events.on('sort', (table, column) => …)`.
+- Les événements : `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`, `closed`. Un nom
+  inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
+- `move` et `resize` donnent la place `{ x, y }` ou la taille `{ width, height }` d'avant.
+- Tous les abonnés sont appelés même si l'un lève une erreur ; la première erreur est relancée à la fin.
+- Pour un contrôle à vous : `Events.register('launch')` une fois, puis `this.notify('launch', speed)` appelle
+  `onLaunch(speed)` et les abonnés.
+- `onClosing()`, qui peut refuser, reste une méthode seule : elle n'a pas encore d'abonnés.
+
 ## Organisation
 
 - Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces
@@ -213,6 +235,7 @@ control.minHeight = 80;
   `control.size`, `control.drawing`, `control.paint`.
 - `dispatcher.js` contient la logique et ne connaît pas le navigateur.
 - `core.js` contient les bureaux : ce que les fenêtres partagent.
+- `events.js` contient les abonnés d'un contrôle.
 - `browser.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
 - `Controls/` contient les contrôles prêts à l'emploi, `examples/` les démos, `tests/` les tests.
 - Une fenêtre n'est repeinte que si son image change : le pinceau (`Paint`) note les ordres de dessin de chaque

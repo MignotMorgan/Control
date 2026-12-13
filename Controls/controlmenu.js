@@ -73,7 +73,7 @@ export class ControlMenu extends Form {
         if(desktop.popup === this) desktop.popup = null;
         // The focus goes back where it was, if that control is still shown.
         if(desktop.focus === null && previous !== null && previous.form !== null && desktop.controls.includes(previous.form)) desktop.focus = previous;
-        this.onHide();
+        this.notify('hide');
     }
     /** The item under the mouse, or -1. */
     itemAtMouse(){

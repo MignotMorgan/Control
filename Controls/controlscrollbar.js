@@ -44,7 +44,7 @@ export class ControlScrollBar extends Control {
         const before = this.value;
         this.#value = within(value, Math.max(0, this.max));
         if(this.#value === before) return false;
-        this.onChange();
+        this.notify('change');
         return true;
     }
     scrollBy(delta){ return this.scrollTo(this.value + delta); }

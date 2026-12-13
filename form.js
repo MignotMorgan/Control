@@ -97,7 +97,7 @@ export class Form extends Control {
         const i = controls.indexOf(this);
         if(i !== -1) controls.splice(i, 1);
         this.paint.close();
-        this.onClosed();
+        this.notify('closed');
         return true;
     }
 }

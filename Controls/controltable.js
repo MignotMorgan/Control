@@ -52,7 +52,7 @@ export class ControlTable extends ControlList {
         if(column.sortable === false) return;
         this.sortDescending = this.sortColumn === column ? !this.sortDescending : false;
         this.sortColumn = column;
-        this.onSort(column);
+        this.notify('sort', column);
     }
     /** The two bars depend on each other: one takes room from the other. */
     layout(){

@@ -19,7 +19,7 @@ export class ControlButton extends ControlLabel {
     /** To override. */
     onClick(){}
     click(){
-        if(this.usable) this.onClick();
+        if(this.usable) this.notify('click');
     }
     get hovered(){ return this.desktop !== null && this.desktop.mousehover.control === this; }
     get pressed(){ return this.hovered && this.desktop.mouse.left && this.desktop.mouse.leftControl === this; }

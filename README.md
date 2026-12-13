@@ -204,6 +204,28 @@ control.minHeight = 80;
   A place or a size written by the code (`move.to`, `resize.to`, the docking) calls nothing.
 - `minWidth` and `minHeight` hold the user back in the same way, and not the code.
 
+## Events
+
+A control tells what the user does in two ways, which work together:
+
+```js
+button.onClick = () => save();                                // its method: one function, replaced by the next
+
+const stop = button.events.on('click', button => log(button.id));   // listeners: as many as needed
+button.events.on('click', other);
+stop();                                                       // or button.events.off('click', listener)
+```
+
+- The method is called first, then the listeners in the order they were added. A listener receives the control,
+  then what the event tells: `table.events.on('sort', (table, column) => …)`.
+- The events: `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`, `closed`. An unknown
+  name is refused, so that a typing mistake does not stay silent.
+- `move` and `resize` give the place `{ x, y }` or the size `{ width, height }` from before.
+- Every listener is called even if one throws; the first error is thrown again at the end.
+- For a control of your own: `Events.register('launch')` once, then `this.notify('launch', speed)` calls
+  `onLaunch(speed)` and the listeners.
+- `onClosing()`, which can refuse, is a method only: it has no listeners yet.
+
 ## How it is organised
 
 - A control is assembled by a factory (`factory.js`) from parts that can be replaced:
@@ -211,6 +233,7 @@ control.minHeight = 80;
   `control.drawing`, `control.paint`.
 - `dispatcher.js` holds the logic and knows nothing about the browser.
 - `core.js` holds the desktops: what the windows share.
+- `events.js` holds the listeners of a control.
 - `browser.js` (events), `paint.js` (canvas) and `theme.js` (images) talk to the browser.
 - `Controls/` holds the ready-made controls, `examples/` the demos, `tests/` the tests.
 - A window is only repainted if its image changes: the painter (`Paint`) records the drawing orders of each

@@ -61,10 +61,11 @@ export class ControlSplitter extends Control {
         const size = Math.max(Math.min(wanted, this.max, this.#room(target)), Math.min(min, this.#room(target)));
         const current = sideways ? target.size.width : target.size.height;
         if(size === current) return;
+        const before = { width: target.size.width, height: target.size.height };
         if(sideways) target.resize.to(size, target.size.height);
         else target.resize.to(target.size.width, size);
-        target.onResize();
-        this.onChange();
+        target.notify('resize', before);
+        this.notify('change');
     }
     /** The largest size the target can take, the bar staying inside the parent. */
     #room(target){

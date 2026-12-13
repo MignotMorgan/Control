@@ -20,7 +20,7 @@ export class ControlCheckBox extends ControlButton {
     onChange(){}
     onClick(){
         this.checked = !this.checked;
-        this.onChange();
+        this.notify('change');
     }
 }
 

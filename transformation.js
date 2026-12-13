@@ -6,8 +6,8 @@ export function byUser(control, action){
     const { x, y } = control.inside;
     const { width, height } = control.size;
     action();
-    if(control.inside.x !== x || control.inside.y !== y) control.onMove();
-    if(control.size.width !== width || control.size.height !== height) control.onResize();
+    if(control.inside.x !== x || control.inside.y !== y) control.notify('move', { x, y });
+    if(control.size.width !== width || control.size.height !== height) control.notify('resize', { width, height });
 }
 
 export class Move {

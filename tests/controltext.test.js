@@ -181,12 +181,13 @@ describe('Text field: typing and deleting', () => {
     });
 
     it('onChange is called at each change by the editor, not by text = ...', () => {
-        let changes = 0;
+        let changes = 0, heard = 0;
         t.onChange = () => changes++;
+        t.events.on('change', field => { if(field === t) heard++; });
         type('ab'); press('Backspace'); t.undo(); t.setText('x');
-        assert.equal(changes, 5);
+        assert.deepEqual([changes, heard], [5, 5]);
         t.text = 'y'; press('ArrowLeft');
-        assert.equal(changes, 5);
+        assert.deepEqual([changes, heard], [5, 5]);
     });
 });
 
