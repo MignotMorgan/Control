@@ -90,7 +90,8 @@ export class Theme {
         hover: { color: "#000000", alpha: 0.08 },
         pressed: { color: "#000000", alpha: 0.2 },
         focus: { color: "#1a66d6", lineWidth: 2 },
-        disabled: { alpha: 0.4 }
+        disabled: { alpha: 0.4 },
+        shade: { color: "#000000", alpha: 0.25 } // over a window that waits behind a modal one
     };
     #text = { 
         font : { family: "Arial", size: 16, style: "normal", color: "#000" },

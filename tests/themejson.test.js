@@ -82,7 +82,7 @@ describe('Theme: toJSON and fromJSON', () => {
         const json = text(theme);
         assert.deepEqual(json, { version: 1, base: 'json-base',
             background: { image: {}, rectangle: { lineWidth: 0 }, border: { color: 'orange', rectangle: {} } },
-            drag: {}, control: { rectangle: {}, hover: {}, pressed: {}, focus: {}, disabled: {} }, text: { font: {}, cursor: {}, margin: {} } });
+            drag: {}, control: { rectangle: {}, hover: {}, pressed: {}, focus: {}, disabled: {}, shade: {} }, text: { font: {}, cursor: {}, margin: {} } });
 
         // Read by a theme laid elsewhere, with other changes: they disappear.
         const other = Themes.default.derive();

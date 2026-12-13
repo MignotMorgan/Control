@@ -29,6 +29,25 @@ export class Desktop {
      * The host replaces this method (browser.js). A maximised window fills this area.
      */
     area(){ return null; }
+    /**
+     * The modal window nearest the front (form.modal = true), or null. While it is open, the mouse and the keyboard
+     * only go to it and to the windows in front of it.
+     */
+    get modal(){
+        const controls = this.#controls;
+        for(let i = controls.length - 1; i >= 0; i--)
+            if(controls[i].modal === true) return controls[i];
+        return null;
+    }
+    /** Is this window behind a modal one? It then receives neither the mouse nor the keyboard. */
+    blocks(form){
+        const controls = this.#controls;
+        const i = controls.indexOf(form);
+        if(i === -1) return false;
+        for(let j = controls.length - 1; j > i; j--)
+            if(controls[j].modal === true) return true;
+        return false;
+    }
     /** The menu open over everything (ControlMenu), or null: a press outside it closes it, and goes no further. */
     popup = null;
     #version = "1.0.0";

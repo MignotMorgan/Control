@@ -22,6 +22,11 @@ export class Form extends Control {
     #disposed = false;
     #closing = false;
     #area = null; // the area of the host at the last frame, as a text
+    /**
+     * Does it keep the mouse and the keyboard while it is open? The windows behind it wait, shaded; those opened
+     * in front of it (a menu, another dialogue) work. False by default. See ControlDialog for a ready-made one.
+     */
+    modal = false;
     /** Does the window come in front of the others when it, or one of its controls, is clicked? */
     raise = false;
     /** desktop: the desktop where the window opens; it stays there all its life. */
@@ -136,6 +141,14 @@ export class Form extends Control {
 }
 
 export class DrawForm extends Draw {
+    execute(){
+        super.execute();
+        // Behind a modal window, it waits: it is shaded.
+        const control = this.control;
+        if(!control.desktop.blocks(control)) return;
+        const shade = this.theme.control.shade;
+        this.paint.withAlpha(shade.alpha, () => { this.paint.fillRectangle(0, 0, control.size.width, control.size.height, shade.color); });
+    }
     drawChildren(){
         super.drawChildren();
         const dnd = this.control.desktop.dragdrop;

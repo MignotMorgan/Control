@@ -28,7 +28,7 @@
  * your own declares its events once: Events.register('launch'), then this.notify('launch') calls onLaunch()
  * and the listeners.
  */
-const names = new Set(['click', 'change', 'move', 'resize', 'sort', 'expand', 'collapse', 'hide', 'closing', 'closed',
+const names = new Set(['click', 'change', 'move', 'resize', 'sort', 'expand', 'collapse', 'hide', 'answer', 'closing', 'closed',
     'mouseEnter', 'mouseLeave', 'mouseMove', 'mouseDown', 'mouseUp', 'mouseClick', 'mouseWheel', 'keyDown', 'keyUp', 'focus', 'blur']);
 
 export class Events {

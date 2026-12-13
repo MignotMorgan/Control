@@ -338,6 +338,8 @@ export class Dispatcher {
                 controls[i].mouse.hover();
                 break;
             }
+            // A modal window: the mouse does not reach those behind it.
+            else if(controls[i].modal === true) break;
 
         if( mousehover.control !== mousehover.candidate ){
             if( mousehover.control !== null ){
@@ -439,7 +441,9 @@ export class Dispatcher {
     /** The control the keys go to: the one that has the focus, or null if there is none or if it is disabled. */
     #focused(){
         const focus = this.#desktop.focus;
-        return focus === null || focus === undefined || focus.usable === false ? null : focus;
+        if(focus === null || focus === undefined || focus.usable === false) return null;
+        // Behind a modal window, a control receives no key.
+        return focus.form !== null && this.#desktop.blocks(focus.form) ? null : focus;
     }
 
     /** The text field that has the focus, or null. */
@@ -540,7 +544,8 @@ export class Dispatcher {
             }
         } else {
             // A press outside every control: no control has the focus any more, and the keys go to nobody.
-            this.#desktop.focus = null;
+            // A modal window keeps it: a press beside it changes nothing.
+            if(this.#desktop.modal === null) this.#desktop.focus = null;
         }
     }
 
@@ -619,7 +624,7 @@ export class Dispatcher {
             mousehover.control.mouse.rightDown();
             this.#tell(mousehover.control, 'mouseDown', { button: 'right' });
         } else {
-            this.#desktop.focus = null;
+            if(this.#desktop.modal === null) this.#desktop.focus = null;
         }
     }
 
