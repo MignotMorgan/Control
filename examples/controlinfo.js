@@ -1,4 +1,5 @@
-import { FactoryText, ControlText } from './controltext.js';
+/** A debugging aid for the demos: shows the mouse, the focus, the drag and drop and the frames per second. */
+import { FactoryText, ControlText } from '../Controls/controltext.js';
 
 export class ControlInfo extends ControlText {
     constructor(){

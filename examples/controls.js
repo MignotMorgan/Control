@@ -2,7 +2,7 @@ import '../runtime.js';
 import { Factory } from '../factory.js';
 import { FactoryForm } from '../form.js';
 import { FactoryText } from '../Controls/controltext.js';
-import { FactoryControlInfo } from '../Controls/controlinfo.js';
+import { FactoryControlInfo } from './controlinfo.js';
 
 window.addEventListener('load', () => {
     let factory = new Factory();
