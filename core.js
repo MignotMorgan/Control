@@ -50,7 +50,23 @@ export class Desktop {
     get dragdrop(){ return this.#dragdrop; }
     get transformation(){ return this.#transformation; }
     get focus(){ return this.#focus; }
-    set focus(value){ this.#focus = value; }
+    /** Gives the focus to this control, or to none (null). The one that loses it tells blur, the one that takes it focus. */
+    set focus(value){
+        const before = this.#focus;
+        if(before === value) return;
+        let taken = false;
+        if(before !== null && typeof before.hears === 'function' && before.hears('blur')){
+            // Nobody has the focus while blur is told: a listener may give it to another control, which then keeps it.
+            this.#focus = null;
+            try{ before.notify('blur'); }
+            finally{
+                taken = this.#focus !== null;
+                if(!taken) this.#focus = value;
+            }
+        }
+        else this.#focus = value;
+        if(!taken && value !== null && typeof value.hears === 'function' && value.hears('focus')) value.notify('focus');
+    }
 
     /**
      * Puts the whole state back to its start, as if nothing had been created or touched. Mostly for tests.

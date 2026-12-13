@@ -220,13 +220,28 @@ stop();                                                       // ou button.event
 
 - La méthode est appelée en premier, puis les abonnés dans l'ordre où ils ont été ajoutés. Un abonné reçoit le contrôle,
   puis ce que dit l'événement : `table.events.on('sort', (table, column) => …)`.
-- Les événements : `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`, `closed`. Un nom
-  inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
+- Les événements des contrôles fournis : `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
+  `closing`, `closed`. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
+- Les événements de tout contrôle, dits après qu'il a fait son propre travail :
+
+| Événement | Ce que l'abonné reçoit après le contrôle |
+|---|---|
+| `mouseEnter`, `mouseLeave` | rien |
+| `mouseMove` | `{ x, y }`, dans le contrôle |
+| `mouseDown`, `mouseUp` | `{ button, x, y }` ; `button` vaut `'left'`, `'right'` ou `'middle'` |
+| `mouseClick` | `{ button: 'left', x, y }` : pressé puis relâché sur le même contrôle |
+| `mouseWheel` | `{ deltaX, deltaY, x, y, used }` ; `used` : le contrôle a défilé avec |
+| `keyDown`, `keyUp` | `{ key, keyCode, shift, ctrl, alt, meta, capslock, repeat }`, pour le contrôle qui a le focus |
+| `focus`, `blur` | rien |
+
+- `click` est ce que dit un bouton, à la souris ou au clavier ; `mouseClick` est la souris sur n'importe quel contrôle.
+- `closing` peut refuser : `form.events.on('closing', (form, event) => { event.cancel = true; })`. Tous ses abonnés
+  sont interrogés ; `onClosing()` refuse toujours en rendant `false`.
+- Les événements de la souris, du clavier et du focus ne font que dire : un abonné ne peut pas arrêter une touche ni la molette.
 - `move` et `resize` donnent la place `{ x, y }` ou la taille `{ width, height }` d'avant.
 - Tous les abonnés sont appelés même si l'un lève une erreur ; la première erreur est relancée à la fin.
 - Pour un contrôle à vous : `Events.register('launch')` une fois, puis `this.notify('launch', speed)` appelle
   `onLaunch(speed)` et les abonnés.
-- `onClosing()`, qui peut refuser, reste une méthode seule : elle n'a pas encore d'abonnés.
 
 ## Organisation
 

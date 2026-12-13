@@ -10,11 +10,26 @@
  * which a class overrides and which an application can replace. The listeners come after it, in the order they
  * were added. They are all called even if one throws; the first error is thrown again at the end.
  *
+ * What every control tells, beside the events of each kind of control (click, change, sort…):
+ *   - mouseEnter, mouseLeave                  : the mouse comes over the control, or leaves it.
+ *   - mouseMove { x, y }                      : it moves over it; x and y are in the control.
+ *   - mouseDown, mouseUp { button, x, y }     : 'left', 'right' or 'middle'. The release goes to the control under
+ *                                               the mouse; for the middle button, to the control of the press.
+ *   - mouseClick { button: 'left', x, y }     : pressed then released on the same control.
+ *   - mouseWheel { deltaX, deltaY, x, y, used }: used: did the control scroll with it?
+ *   - keyDown, keyUp { key, keyCode, shift, ctrl, alt, meta, capslock, repeat }: for the control that has the focus.
+ *   - focus, blur                             : it takes or loses the focus.
+ * They come after the control did its own work (its Mouse and Keyboard parts), and change nothing to it.
+ *
+ * One event can refuse: closing, asked before a window closes. Its listeners receive { cancel: false }, and any of
+ * them refuses with event.cancel = true: form.events.on('closing', (form, event) => { event.cancel = unsaved; }).
+ *
  * The names are known: an unknown one is refused, so that a typing mistake does not stay silent. A control of
  * your own declares its events once: Events.register('launch'), then this.notify('launch') calls onLaunch()
  * and the listeners.
  */
-const names = new Set(['click', 'change', 'move', 'resize', 'sort', 'expand', 'collapse', 'hide', 'closed']);
+const names = new Set(['click', 'change', 'move', 'resize', 'sort', 'expand', 'collapse', 'hide', 'closing', 'closed',
+    'mouseEnter', 'mouseLeave', 'mouseMove', 'mouseDown', 'mouseUp', 'mouseClick', 'mouseWheel', 'keyDown', 'keyUp', 'focus', 'blur']);
 
 export class Events {
     #control;

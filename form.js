@@ -12,7 +12,8 @@ import { Factory } from './factory.js';
  *   open()    : opens it again, in the foreground.
  *   dispose() : destroys it; it can no longer be opened again.
  * To be told, override:
- *   onClosing() : asked by close() before closing; returning false refuses.
+ *   onClosing() : asked by close() before closing; returning false refuses. Its listeners
+ *                 (events.on('closing', (form, event) => …)) refuse with event.cancel = true.
  *                 dispose() does not ask: being destroyed cannot be refused.
  *   onClosed()  : called once the window is closed, by close() or dispose().
  */
@@ -35,8 +36,11 @@ export class Form extends Control {
         this.desktop.controls.push(this);
     }    
 
-    /** Asked before close() closes. Only an explicit false refuses: the window stays open, untouched. */
-    onClosing(){ return true; }
+    /**
+     * Asked before close() closes. Only an explicit false refuses: the window stays open, untouched.
+     * The listeners of 'closing' are asked too, with the same event: one refuses with event.cancel = true.
+     */
+    onClosing(event){ return true; }
     /** Called after closing: the window is no longer in desktop.controls nor shown. */
     onClosed(){}
 
@@ -87,7 +91,8 @@ export class Form extends Control {
             if(this.#closing) return false;
             this.#closing = true;
             let accepted;
-            try{ accepted = this.onClosing() !== false; }
+            const event = { cancel: false };
+            try{ accepted = this.notify('closing', event) !== false && event.cancel !== true; }
             finally{ this.#closing = false; }
             if(!accepted) return false;
             if(!this.desktop.controls.includes(this)) return false;

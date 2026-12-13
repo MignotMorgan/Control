@@ -216,3 +216,165 @@ describe('Events: what the controls tell', () => {
         assert.deepEqual(log, [['hide', false], ['closed', 'menu']]);
     });
 });
+
+describe('Events: the mouse, the keyboard and the focus of any control', () => {
+    // a is at (110, 60) in the page, 100 × 100; b at (310, 60).
+    let a, b;
+    const ALL = ['mouseEnter', 'mouseLeave', 'mouseMove', 'mouseDown', 'mouseUp', 'mouseClick', 'mouseWheel', 'keyDown', 'keyUp', 'focus', 'blur'];
+    function raw(){
+        scene();
+        form.remove(button);
+        a = createControl(form, 'a', 0, 0, 100, 100);
+        b = createControl(form, 'b', 200, 0, 100, 100);
+        for(const control of [a, b, form]) for(const name of ALL)
+            control.events.on(name, (heard, info) => log.push(info === undefined ? [heard.id, name] : [heard.id, name, info]));
+    }
+    const keys = key => ({ key, keyCode: 0, shift: false, ctrl: false, alt: false, meta: false, capslock: null, repeat: false });
+
+    it('enter, move and leave follow the mouse, with its place in the control', () => {
+        raw();
+        dispatcher.pointerMove(150, 100, 0);
+        dispatcher.pointerMove(160, 100, 0);
+        dispatcher.pointerMove(160, 100, 0);
+        dispatcher.pointerMove(350, 100, 0);
+        dispatcher.pointerLeave();
+        assert.deepEqual(log, [
+            ['a', 'mouseEnter'], ['a', 'mouseMove', { x: 40, y: 40 }], ['a', 'mouseMove', { x: 50, y: 40 }],
+            ['a', 'mouseLeave'], ['b', 'mouseEnter'], ['b', 'mouseMove', { x: 40, y: 40 }], ['b', 'mouseLeave']
+        ]);
+    });
+    it('a left click: focus, down, up, click, after the work of the control itself', () => {
+        raw();
+        dispatcher.pointerMove(150, 100, 0);
+        log = [];
+        for(const name of ['leftDown', 'leftUp', 'click']) a.mouse[name] = () => log.push(['part', name]);
+        click(150, 100);
+        const at = { x: 40, y: 40 };
+        assert.deepEqual(log, [['a', 'focus'], ['part', 'leftDown'], ['a', 'mouseDown', { button: 'left', ...at }],
+            ['part', 'leftUp'], ['a', 'mouseUp', { button: 'left', ...at }], ['part', 'click'], ['a', 'mouseClick', { button: 'left', ...at }]]);
+    });
+    it('released on another control: the release goes there, and there is no click', () => {
+        raw();
+        dispatcher.pointerDown('left', 150, 100);
+        dispatcher.pointerMove(350, 100, 1);
+        log = [];
+        dispatcher.pointerUp('left', 350, 100);
+        assert.deepEqual(log, [['b', 'mouseUp', { button: 'left', x: 40, y: 40 }]]);
+    });
+    it('the right and the middle buttons; the middle release goes to the control of the press', () => {
+        raw();
+        dispatcher.pointerMove(150, 100, 0);
+        log = [];
+        dispatcher.pointerDown('right', 150, 100);
+        dispatcher.pointerUp('right', 150, 100);
+        dispatcher.pointerDown('middle', 150, 100);
+        dispatcher.pointerMove(350, 100, 4);
+        dispatcher.pointerUp('middle', 350, 100);
+        assert.deepEqual(log.filter(entry => /Down|Up/.test(entry[1])), [
+            ['a', 'mouseDown', { button: 'right', x: 40, y: 40 }], ['a', 'mouseUp', { button: 'right', x: 40, y: 40 }],
+            ['a', 'mouseDown', { button: 'middle', x: 40, y: 40 }], ['a', 'mouseUp', { button: 'middle', x: 240, y: 40 }]
+        ]);
+    });
+    it('the wheel tells whether the control used it', () => {
+        raw();
+        dispatcher.pointerMove(150, 100, 0);
+        log = [];
+        assert.equal(dispatcher.wheel(0, 30), false);
+        a.mouse.wheel = () => true;
+        assert.equal(dispatcher.wheel(5, 30), true);
+        assert.deepEqual(log, [['a', 'mouseWheel', { deltaX: 0, deltaY: 30, used: false, x: 40, y: 40 }], ['a', 'mouseWheel', { deltaX: 5, deltaY: 30, used: true, x: 40, y: 40 }]]);
+    });
+    it('the keys go to the control that has the focus; changing the given keys changes nothing for the engine', () => {
+        raw();
+        a.focus();
+        log = [];
+        const down = keys('x');
+        assert.equal(dispatcher.keyDown(down), false);
+        dispatcher.keyUp(keys('x'));
+        assert.deepEqual(log.map(entry => [entry[0], entry[1], entry[2].key]), [['a', 'keyDown', 'x'], ['a', 'keyUp', 'x']]);
+        a.events.on('keyDown', (control, info) => { info.key = 'changed'; });
+        dispatcher.keyDown(down);
+        assert.equal(down.key, 'x');
+        assert.deepEqual(Object.keys(log[0][2]), ['key', 'keyCode', 'shift', 'ctrl', 'alt', 'meta', 'capslock', 'repeat']);
+    });
+    it('focus and blur: from one control to another, to none, and never twice', () => {
+        raw();
+        a.focus();
+        a.focus();
+        b.focus();
+        Core.focus = null;
+        Core.focus = null;
+        assert.deepEqual(log, [['a', 'focus'], ['a', 'blur'], ['b', 'focus'], ['b', 'blur']]);
+        log = [];
+        a.focus();
+        a.dispose();
+        assert.deepEqual(log, [['a', 'focus'], ['a', 'blur']], 'a control that is removed loses the focus');
+    });
+    it('a listener of blur that gives the focus elsewhere wins', () => {
+        raw();
+        a.focus();
+        a.events.on('blur', () => form.focus());
+        log = [];
+        b.focus();
+        assert.deepEqual([log, Core.focus], [[['a', 'blur'], ['form', 'focus']], form]);
+    });
+    it('a control removed by its own click tells nothing more; a hovered control that is removed tells mouseLeave', () => {
+        raw();
+        dispatcher.pointerMove(150, 100, 0);
+        a.mouse.leftUp = () => a.dispose();
+        log = [];
+        click(150, 100);
+        assert.deepEqual(log.map(entry => entry[1]), ['focus', 'mouseDown', 'blur', 'mouseLeave']);
+    });
+    it('nothing is prepared when nothing hears: hears tells it', () => {
+        scene();
+        assert.deepEqual([button.hears('mouseMove'), button.hears('click'), form.hears('closing')], [false, true, true]);
+        button.events.on('mouseMove', () => {});
+        button.onKeyDown = () => {};
+        assert.deepEqual([button.hears('mouseMove'), button.hears('keyDown')], [true, true]);
+        assert.throws(() => button.hears('nothing'), /unknown event/);
+    });
+    it('a method of the control hears these events too', () => {
+        raw();
+        a.onMouseDown = info => log.push(['method', info.button]);
+        dispatcher.pointerMove(150, 100, 0);
+        log = [];
+        dispatcher.pointerDown('right', 150, 100);
+        assert.deepEqual(log.slice(1).map(entry => entry.slice(0, 2)), [['method', 'right'], ['a', 'mouseDown']]);
+    });
+});
+
+describe('Events: closing, the event that can refuse', () => {
+    it('a listener refuses with event.cancel = true; all are asked; closed is not told', () => {
+        scene();
+        let refuse = true;
+        form.events.on('closing', (control, event) => { log.push(['first', event.cancel]); event.cancel = refuse; });
+        form.events.on('closing', (control, event) => log.push(['second', event.cancel]));
+        form.events.on('closed', note('closed'));
+        assert.equal(form.close(), false);
+        assert.deepEqual([log.splice(0), Core.controls.includes(form)], [[['first', false], ['second', true]], true]);
+        refuse = false;
+        assert.equal(form.close(), true);
+        assert.deepEqual(log, [['first', false], ['second', false], ['closed', 'form']]);
+    });
+    it('the method still refuses by returning false, and receives the same event', () => {
+        scene();
+        form.onClosing = event => { log.push(['method', event.cancel]); return false; };
+        form.events.on('closing', (control, event) => log.push(['heard', event.cancel]));
+        assert.equal(form.close(), false);
+        assert.deepEqual(log.splice(0), [['method', false], ['heard', false]]);
+        form.onClosing = event => { event.cancel = true; };
+        assert.equal(form.close(), false, 'or through the event');
+        form.onClosing = () => {};
+        assert.equal(form.close(), true);
+    });
+    it('dispose does not ask; a listener that throws leaves the window open', () => {
+        scene();
+        form.events.on('closing', () => { log.push('asked'); throw new Error('broken'); });
+        assert.throws(() => form.close(), /broken/);
+        assert.equal(Core.controls.includes(form), true);
+        log = [];
+        form.dispose();
+        assert.deepEqual([log, Core.controls.includes(form)], [[], false]);
+    });
+});

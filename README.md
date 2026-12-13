@@ -218,13 +218,28 @@ stop();                                                       // or button.event
 
 - The method is called first, then the listeners in the order they were added. A listener receives the control,
   then what the event tells: `table.events.on('sort', (table, column) => …)`.
-- The events: `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`, `closed`. An unknown
-  name is refused, so that a typing mistake does not stay silent.
+- The events of the ready-made controls: `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
+  `closing`, `closed`. An unknown name is refused, so that a typing mistake does not stay silent.
+- The events of every control, told after it did its own work:
+
+| Event | What the listener receives after the control |
+|---|---|
+| `mouseEnter`, `mouseLeave` | nothing |
+| `mouseMove` | `{ x, y }`, in the control |
+| `mouseDown`, `mouseUp` | `{ button, x, y }`; `button` is `'left'`, `'right'` or `'middle'` |
+| `mouseClick` | `{ button: 'left', x, y }`: pressed then released on the same control |
+| `mouseWheel` | `{ deltaX, deltaY, x, y, used }`; `used`: the control scrolled with it |
+| `keyDown`, `keyUp` | `{ key, keyCode, shift, ctrl, alt, meta, capslock, repeat }`, for the control that has the focus |
+| `focus`, `blur` | nothing |
+
+- `click` is what a button tells, with the mouse or the keyboard; `mouseClick` is the mouse on any control.
+- `closing` can refuse: `form.events.on('closing', (form, event) => { event.cancel = true; })`. All its listeners
+  are asked; `onClosing()` still refuses by returning `false`.
+- The mouse, keyboard and focus events only tell: a listener cannot stop a key or the wheel.
 - `move` and `resize` give the place `{ x, y }` or the size `{ width, height }` from before.
 - Every listener is called even if one throws; the first error is thrown again at the end.
 - For a control of your own: `Events.register('launch')` once, then `this.notify('launch', speed)` calls
   `onLaunch(speed)` and the listeners.
-- `onClosing()`, which can refuse, is a method only: it has no listeners yet.
 
 ## How it is organised
 

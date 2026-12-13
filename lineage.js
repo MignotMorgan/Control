@@ -137,6 +137,7 @@ export class Lineage {
             mousehover.control = null;
             mousehover.candidate = null;
             hovered.mouse.leave();
+            hovered.notify('mouseLeave');
         }
         if(mine(mouse.leftControl)) mouse.leftControl = null;
         if(mine(mouse.middleControl)){

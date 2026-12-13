@@ -125,7 +125,10 @@ export class Dispatcher {
         const left = mousehover.control;
         mousehover.control = null;
         mousehover.candidate = null;
-        if(left !== null) left.mouse.leave();
+        if(left !== null){
+            left.mouse.leave();
+            left.notify('mouseLeave');
+        }
     }
 
     /**
@@ -135,8 +138,11 @@ export class Dispatcher {
      */
     wheel(dx, dy){
         const target = this.#desktop.mousehover.control;
-        if(target && target.input && target.input.mouse && typeof target.input.mouse.wheel === 'function')
-            return target.input.mouse.wheel(dx, dy) === true;
+        if(target && target.input && target.input.mouse && typeof target.input.mouse.wheel === 'function'){
+            const used = target.input.mouse.wheel(dx, dy) === true;
+            this.#tell(target, 'mouseWheel', { deltaX: dx, deltaY: dy, used });
+            return used;
+        }
         return false;
     }
 
@@ -175,6 +181,7 @@ export class Dispatcher {
         }
         if(focus !== null){
             focus.input.keyboard.keyDown();
+            if(focus.hears('keyDown')) focus.notify('keyDown', { ...keys });
         }
         return used;
     }
@@ -189,6 +196,7 @@ export class Dispatcher {
         this.#readKeys(keys);
         if(focus !== null){
             focus.input.keyboard.keyUp();
+            if(focus.hears('keyUp')) focus.notify('keyUp', { ...keys });
         }
     }
 
@@ -301,6 +309,7 @@ export class Dispatcher {
     /** The move itself: hover, drag and drop, move, resize, cursor. */
     #move(x, y){
         const mouse = this.#desktop.mouse;
+        const moved = mouse.x !== x || mouse.y !== y;
         mouse.x = x;
         mouse.y = y;
 
@@ -319,12 +328,15 @@ export class Dispatcher {
         if( mousehover.control !== mousehover.candidate ){
             if( mousehover.control !== null ){
                 mousehover.control.mouse.leave();
+                mousehover.control.notify('mouseLeave');
             }
             if( mousehover.candidate !== null ){
                 mousehover.candidate.mouse.enter();
+                mousehover.candidate.notify('mouseEnter');
             }
             mousehover.control = mousehover.candidate;
         }
+        if(moved && mousehover.control !== null) this.#tell(mousehover.control, 'mouseMove');
 
         if(dnd.control){ this.#desktop.dragDropManager.move(); }
 
@@ -510,6 +522,7 @@ export class Dispatcher {
             } else {
                 this.#grabLeft(mousehover.control);
                 mousehover.control.mouse.leftDown();
+                this.#tell(mousehover.control, 'mouseDown', { button: 'left' });
             }
         } else {
             // A press outside every control: no control has the focus any more, and the keys go to nobody.
@@ -535,7 +548,9 @@ export class Dispatcher {
         if(dnd.armed && !dnd.dragging && dnd.control){
             const control = released = dnd.control;
             control.mouse.leftDown();
+            this.#tell(control, 'mouseDown', { button: 'left' });
             control.mouse.leftUp();
+            this.#tell(control, 'mouseUp', { button: 'left' });
             this.#desktop.dragDropManager.reset();
             this.#click(pressed, control);
         }
@@ -546,6 +561,7 @@ export class Dispatcher {
         else if(mousehover.control !== null){
             const control = released = mousehover.control;
             control.mouse.leftUp();
+            this.#tell(control, 'mouseUp', { button: 'left' });
             this.#click(pressed, control);
         }
         // The control of the press is told when the release goes elsewhere: a bar being dragged takes the last move.
@@ -561,7 +577,20 @@ export class Dispatcher {
     /** The left button is released on released: a click if it had been pressed on it, and if leftUp did not remove it. */
     #click(pressed, released){
         this.#desktop.mouse.leftControl = null;
-        if(pressed !== null && pressed === released && released.desktop === this.#desktop) released.mouse.click();
+        if(pressed !== null && pressed === released && released.desktop === this.#desktop){
+            released.mouse.click();
+            this.#tell(released, 'mouseClick', { button: 'left' });
+        }
+    }
+
+    /**
+     * Tells a mouse event of this control, with the place of the mouse in it, after the control did its own work.
+     * Nothing if that work removed it from the desktop, or if nothing hears the event.
+     */
+    #tell(control, name, more = {}){
+        if(control.desktop !== this.#desktop || !control.hears(name)) return;
+        const { x, y } = control.mouse.position();
+        control.notify(name, { ...more, x, y });
     }
 
     #downRight(){
@@ -574,6 +603,7 @@ export class Dispatcher {
                 this.#desktop.transformation.button = 'right';
             }
             mousehover.control.mouse.rightDown();
+            this.#tell(mousehover.control, 'mouseDown', { button: 'right' });
         } else {
             this.#desktop.focus = null;
         }
@@ -584,6 +614,7 @@ export class Dispatcher {
 
         if( mousehover.control !== null){
             mousehover.control.mouse.rightUp();
+            this.#tell(mousehover.control, 'mouseUp', { button: 'right' });
         }
         if(this.#desktop.transformation.button !== 'left') this.#clear();
     }
@@ -594,6 +625,7 @@ export class Dispatcher {
         if( mousehover.control !== null){
             mousehover.control.focus();
             mousehover.control.mouse.middleDown();
+            this.#tell(mousehover.control, 'mouseDown', { button: 'middle' });
         }
     }
 
@@ -602,6 +634,7 @@ export class Dispatcher {
         this.#desktop.mouse.middleControl = null;
         if( control !== null){
             control.mouse.middleUp();
+            this.#tell(control, 'mouseUp', { button: 'middle' });
         }
     }
 

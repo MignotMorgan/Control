@@ -39,6 +39,10 @@ export class Control {
      * the control and the same values. Returns what the method returned. The listeners are called even if the
      * method throws; the first error is thrown again at the end.
      */
+    /** Does anything hear this event: a method of the control (onClick) or a listener? Saves preparing what nobody reads. */
+    hears(name){
+        return (this.#events !== null && this.#events.count(name) > 0) || typeof this[Events.method(name)] === 'function';
+    }
     notify(name, ...values){
         Events.check(name);
         const method = this[Events.method(name)];
