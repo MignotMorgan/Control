@@ -24,7 +24,7 @@ Puis ouvrir :
 
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
-- <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau, boîtes de dialogue, liste déroulante ;
+- <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau, boîtes de dialogue, liste déroulante, onglets ;
 - <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
@@ -191,6 +191,24 @@ kinds.onChange = () => show(kinds.selectedItem);
 - `ControlPopup` (`Controls/controlpopup.js`) est la petite fenêtre qu'ouvrent le menu et la liste déroulante : utilisez-la
   pour les vôtres (un choix de couleur, un calendrier).
 - Pas encore là : un bouton par défaut d'aspect différent, une liste déroulante dans laquelle on peut écrire.
+
+## Les onglets
+
+```js
+import { FactoryTabs } from './Controls/controltabs.js';
+
+const tabs = new FactoryTabs().create(0, 0, 400, 300);
+tabs.dock = 'fill';
+tabs.addPage("Propriétés", properties);     // n'importe quel contrôle : il remplit la place sous la barre
+tabs.addPage("Calques", layers);
+tabs.onChange = () => console.log(tabs.selectedPage.title);
+```
+
+- Seule la page choisie est affichée et utilisable ; Tab parcourt la barre et cette page seulement.
+- `selectedIndex`, `selectedPage`, `select(index)`, `pages`, `removePage(index)` ; un titre se change par `page.title = "…"`.
+- Au clavier, quand la barre a le focus : Gauche, Droite, Début et Fin.
+- Trop d'onglets pour la largeur : ils se la partagent, et leurs titres sont coupés.
+- Pas encore là : une croix pour fermer un onglet, une barre qui défile, une barre en bas ou sur le côté.
 
 ## Dans une partie de la page
 

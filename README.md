@@ -23,7 +23,7 @@ Then open:
 
 - <http://localhost:5501/examples/>: the list of demos;
 - <http://localhost:5501/examples/basic-controls.html>: the basic controls;
-- <http://localhost:5501/examples/window.html>: a file explorer: standard window, menu, tree, splitter, table, dialogue boxes, drop-down list;
+- <http://localhost:5501/examples/window.html>: a file explorer: standard window, menu, tree, splitter, table, dialogue boxes, drop-down list, tabs;
 - <http://localhost:5501/examples/controls.html>: windows, moving, drag and drop;
 - <http://localhost:5501/examples/rich-text.html>: the rich text;
 - <http://localhost:5501/examples/embedded.html>: two Controls in an ordinary page.
@@ -188,6 +188,24 @@ kinds.onChange = () => show(kinds.selectedItem);
 - `ControlPopup` (`Controls/controlpopup.js`) is the small window the menu and the drop-down list open: use it for
   your own (a colour picker, a calendar).
 - Not there yet: a default button that looks different, a drop-down list in which one can type.
+
+## Tabs
+
+```js
+import { FactoryTabs } from './Controls/controltabs.js';
+
+const tabs = new FactoryTabs().create(0, 0, 400, 300);
+tabs.dock = 'fill';
+tabs.addPage("Properties", properties);     // any control: it fills the room below the bar
+tabs.addPage("Layers", layers);
+tabs.onChange = () => console.log(tabs.selectedPage.title);
+```
+
+- Only the chosen page is shown and can be used; Tab goes through the bar and that page only.
+- `selectedIndex`, `selectedPage`, `select(index)`, `pages`, `removePage(index)`; a title is changed with `page.title = "…"`.
+- With the keyboard, when the bar has the focus: Left, Right, Home and End.
+- Too many tabs for the width: they share it, and their titles are cut.
+- Not there yet: a close button on a tab, a bar that scrolls, a bar at the bottom or on a side.
 
 ## In a part of the page
 

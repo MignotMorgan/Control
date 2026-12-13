@@ -328,6 +328,20 @@ test.describe('with the mouse', () => {
         await page.keyboard.press('ArrowUp');
         await page.keyboard.press('Enter');
         await expect.poll(state).toMatchObject({ menu: false, files: ['Letter.txt', 'Budget.txt', 'Report.txt'] });
+
+        // The tabs of the second window: a press on a title shows its page, and the arrows change it.
+        const tab = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const tabs = Core.controls.find(c => c.id === 'notes').children[0];
+            return [tabs.selectedIndex, tabs.pages.map(shown => shown.control.visible)];
+        });
+        expect(await tab()).toEqual([0, [true, false]]);
+        // The explorer is in front: a click on the part of the second window that shows brings it forward.
+        await page.mouse.click(780, 500);
+        await page.mouse.click(575, 347);
+        expect(await tab()).toEqual([1, [false, true]]);
+        await page.keyboard.press('ArrowLeft');
+        expect(await tab()).toEqual([0, [true, false]]);
     });
 
     test('two buttons held together are followed separately', async ({ page }) => {

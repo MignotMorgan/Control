@@ -2,7 +2,7 @@
  * Two standard windows. The first is laid out by docking, like a file explorer: a menu bar and a toolbar at the
  * top, a status bar at the bottom, a tree of folders on the left, a splitter to drag, and a table of files that
  * fills what is left. Resize it: everything follows. A drop-down list chooses the type of files shown, and
- * dialogue boxes ask for the name of a new file and before deleting one.
+ * dialogue boxes ask for the name of a new file and before deleting one. The second window holds tabs.
  */
 import '../runtime.js';
 import { Factory } from '../factory.js';
@@ -16,6 +16,7 @@ import { FactorySplitter } from '../Controls/controlsplitter.js';
 import { FactoryMenuBar } from '../Controls/controlmenu.js';
 import { FactoryDropDown } from '../Controls/controldropdown.js';
 import { Dialog } from '../Controls/controldialog.js';
+import { FactoryTabs } from '../Controls/controltabs.js';
 
 const file = (name, size) => ({ name, size, type: name.slice(name.lastIndexOf('.') + 1).toUpperCase() });
 const folder = (text, files = [], children = []) => ({ text, files, children, expanded: false });
@@ -126,9 +127,16 @@ menuBar.menus = [
 folders.selectedNode = ROOTS[0];
 show();
 
-// A second window: a click brings it in front of the first. Its text field fills it.
+// A second window: a click brings it in front of the first.
 const notes = new FactoryWindow().create(460, 300, 360, 240);
 notes.id = 'notes';
 notes.title = "Notes";
-const text = put(notes, new FactoryText(), [0, 0, 100, 100, 0], { dock: 'fill', id: 'text' });
+// Tabs fill it: each page is an ordinary control.
+const tabs = put(notes, new FactoryTabs(), [0, 0, 100, 100], { dock: 'fill', id: 'tabs' });
+const text = new FactoryText().create(0, 0, 100, 100, 0);
+text.id = 'text';
+tabs.addPage("Notes", text);
+const help = new FactoryLabel().create(0, 0, 100, 100, 12);
+help.text = "Left and Right change the tab\nwhen the bar has the focus.\n\nEscape cancels a move.";
+tabs.addPage("Keyboard", help);
 text.setText("Move a window by its title bar, resize it by its edges, with the left button.\n\nDouble click a title bar to maximise the window.");
