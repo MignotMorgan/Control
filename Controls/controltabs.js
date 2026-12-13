@@ -29,6 +29,20 @@ export class ControlTabs extends Control {
     }
     /** To override. */
     onChange(){}
+    /** The pages are written with their titles, in their order: [{ title, control }]; they are its only children. */
+    writeState(){
+        return { ...super.writeState(), pages: this.#pages.map(page => ({ title: page.title, control: page.control.toJSON() })), selectedIndex: this.selectedIndex };
+    }
+    writeChildren(){ return []; }
+    readState(state, create){
+        const { pages, ...rest } = state;
+        if(pages !== undefined){
+            if(!Array.isArray(pages)) throw new TypeError('ControlTabs.readState: "pages" must be an array');
+            while(this.#pages.length > 0) this.removePage(0).dispose();
+            for(const page of pages) this.addPage(String(page.title ?? ""), create(page.control));
+        }
+        super.readState(rest, create);
+    }
     get pages(){ return this.#pages.slice(); }
     get selectedIndex(){ return this.#selected < this.#pages.length ? this.#selected : -1; }
     set selectedIndex(index){
@@ -204,6 +218,7 @@ export class DrawTabs extends Draw {
 }
 
 export class FactoryTabs extends Factory {
+    static type = 'tabs';
     /** top: the height of the bar of tabs. The other borders are lines. */
     create(x, y, width, height = width, top = 30, right = 1, bottom = right, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);

@@ -27,6 +27,12 @@ export class ControlSplitter extends Control {
     onChange(){}
     get dragging(){ return this.#dragging; }
     /** Does it change a width? True when it is docked on the left or on the right. */
+    /** target is not written: it is another control. */
+    writeState(){ return { ...super.writeState(), min: this.min, max: this.max === Infinity ? null : this.max }; }
+    readState(state, create){
+        super.readState(state, create);
+        if(state.max === null) this.max = Infinity;
+    }
     get sideways(){ return this.dock === 'left' || this.dock === 'right'; }
     /** The control it resizes: target, or the sibling before it docked on the same side; null if there is none. */
     resized(){
@@ -115,6 +121,7 @@ export class DrawSplitter extends Draw {
 }
 
 export class FactorySplitter extends Factory {
+    static type = 'splitter';
     /** Five pixels thick by default; docked, its other size is given by its parent. */
     create(x = 0, y = 0, width = 5, height = width, top = 0, right = top, bottom = top, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);

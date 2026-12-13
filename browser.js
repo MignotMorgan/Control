@@ -38,6 +38,36 @@ const containers = new Set();
  * or rotated with CSS (transform), or placed in a shadow DOM, is not supported.
  */
 export function start({ container = document.body } = {}){
+    return startIn(container);
+}
+
+/**
+ * What the browser keeps from one visit to the next, for this site: a screen written by Controls.toJSON, the place
+ * of the windows… The values are plain JSON values. A browser that refuses to keep anything (private browsing,
+ * no room left) loses them silently: get() then gives null.
+ *   - get(key)        : the value, or null if there is none or if it cannot be read;
+ *   - set(key, value) : keeps it; returns false if the browser refused;
+ *   - remove(key)     : forgets it.
+ */
+export const storage = {
+    get(key){
+        try{
+            const text = window.localStorage.getItem(key);
+            return text === null ? null : JSON.parse(text);
+        } catch { return null; }
+    },
+    set(key, value){
+        try{
+            window.localStorage.setItem(key, JSON.stringify(value));
+            return true;
+        } catch { return false; }
+    },
+    remove(key){
+        try{ window.localStorage.removeItem(key); } catch { /* nothing to forget */ }
+    }
+};
+
+function startIn(container){
     if(!container) throw new Error('start({ container }): the container is missing');
     if(containers.has(container)) throw new Error('start({ container }): Control is already started in this container');
     const desktop = container === document.body ? Core : new Desktop();

@@ -368,6 +368,49 @@ stop();                                                       // ou button.event
 - Pour un contrôle à vous : `Events.register('launch')` une fois, puis `this.notify('launch', speed)` appelle
   `onLaunch(speed)` et les abonnés.
 
+## Enregistrer un écran en JSON
+
+Un contrôle s'écrit lui-même, avec ce qu'il contient, en valeurs JSON simples ; `Controls` (`serialize.js`) le recrée.
+
+```js
+import { Controls } from './serialize.js';
+import { storage } from './browser.js';
+
+storage.set('screen', Controls.toJSON(window));        // { version: 1, control: { type: 'window', … } }
+
+const again = Controls.fromJSON(storage.get('screen')); // la fenêtre s'ouvre, avec ses contrôles
+again.find('save').onClick = save;                      // les fonctions ne sont pas écrites : on les rebranche par l'identifiant
+```
+
+| Écrit | Pas écrit |
+|---|---|
+| le type, la place, la taille, les bordures | les fonctions et les abonnés (`onClick`, `events.on`) |
+| les réglages qui ont changé depuis la création (`dock`, `canMove`, `text`, `title`…) | les données du programme : les lignes d'un tableau, les nœuds d'un arbre, les éléments qui ne sont pas de simples textes |
+| le thème, si ce n'est pas celui par défaut | le focus, le défilement |
+| les enfants ; les pages des onglets ; les colonnes d'un tableau ; les menus d'une barre de menus | les menus, les boîtes de dialogue : le programme les ouvre |
+
+- Un réglage resté à la valeur que sa classe lui donne n'est pas écrit : un bouton donne `{ type, x, y, width, height, border, text }`.
+- `control.find(id)` donne le premier contrôle qui a cet identifiant, parmi un contrôle et ce qu'il contient.
+- Un type inconnu, un nombre manquant, une valeur du mauvais genre ou une autre version sont refusés avec un message qui
+  dit où ; rien ne reste créé à moitié.
+- `storage` (`browser.js`) garde des valeurs JSON dans le navigateur d'une visite à l'autre : `get`, `set`, `remove`.
+- Pour un contrôle à vous, donnez un nom à sa fabrique, inscrivez-la, et dites ce qu'il écrit :
+
+```js
+class Gauge extends Control {
+    level = 0;
+    writeState(){ return { ...super.writeState(), level: this.level }; }
+}
+class FactoryGauge extends Factory {
+    static type = 'gauge';
+    createControl(){ return new Gauge(); }
+}
+Controls.register(FactoryGauge);
+```
+
+- Le format est à la version 1. Il est jeune : il peut encore changer avant la première publication.
+- Pas encore là : le texte enrichi d'un champ de texte (son texte brut est écrit), le menu du clic droit, la cible d'une séparation.
+
 ## Organisation
 
 - Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces

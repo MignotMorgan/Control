@@ -34,6 +34,7 @@ export class ControlScrollBar extends Control {
         this.horizontal = false;
     }
     // The written value is kept as is and bounded when read: the order in which value and max are written does not matter.
+    writeState(){ return { ...super.writeState(), max: this.max, page: this.page, step: this.step, horizontal: this.horizontal, value: this.value }; }
     get value(){ return within(this.#value, Math.max(0, this.max)); }
     set value(value){ this.#value = value; }
     /** To override. */
@@ -152,6 +153,7 @@ export class DrawScrollBar extends DrawFlat {
 }
 
 export class FactoryScrollBar extends Factory {
+    static type = 'scrollBar';
     create(x, y, width, height = width, top = 0, right = top, bottom = top, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);
     }

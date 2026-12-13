@@ -6,6 +6,8 @@ import { FactoryScrollBar } from './controlscrollbar.js';
 
 export const BAR = 14;    // the width of the scroll bar, in pixels
 export const MARGIN = 6;  // between the edge of a row and its text
+/** Are these items all plain texts, numbers or booleans: what a JSON can hold as it is? */
+export const plainItems = items => Array.isArray(items) && items.every(item => ['string', 'number', 'boolean'].includes(typeof item));
 
 /**
  * ControlList: rows, one of which can be chosen.
@@ -36,11 +38,21 @@ export class ControlList extends Control {
         this.dragRows = false;
     }
     dragText(index){ return String(this.itemText(this.items[index])); }
+    /**
+     * The items are written only when they are all plain texts, numbers or booleans: otherwise they are the data
+     * of the program, which gives them again after reading. The chosen row is then not written either.
+     */
+    writeState(){
+        const plain = plainItems(this.items);
+        return { ...super.writeState(), rowHeight: this.rowHeight, dragRows: this.dragRows,
+            items: plain ? this.items.slice() : undefined, selectedIndex: plain ? this.selectedIndex : undefined };
+    }
     initialize(){
         super.initialize();
         const bar = new FactoryScrollBar().create(0, 0, BAR);
         // The bar is part of the list: the focus stays on the list.
         bar.canFocus = false;
+        bar.owned = true;
         this.add(bar);
         this.#scrollBar = bar;
     }
@@ -206,6 +218,7 @@ export class DrawList extends DrawFlat {
 }
 
 export class FactoryList extends Factory {
+    static type = 'list';
     create(x, y, width, height = width, top = 2, right = top, bottom = top, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);
     }

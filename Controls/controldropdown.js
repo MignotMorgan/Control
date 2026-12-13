@@ -2,7 +2,7 @@ import { Control } from '../control.js';
 import { DrawFlat } from '../draw.js';
 import { Factory } from '../factory.js';
 import { Mouse, Keyboard } from '../input.js';
-import { FactoryList, MARGIN } from './controllist.js';
+import { FactoryList, MARGIN, plainItems } from './controllist.js';
 import { FactoryPopup } from './controlpopup.js';
 
 const ARROW = 24; // the width kept for the arrow, on the right
@@ -35,6 +35,11 @@ export class ControlDropDown extends Control {
     /** To override. */
     onChange(){}
     itemText(item){ return String(item); }
+    /** Like a list: the items are written only when they are plain texts, numbers or booleans. */
+    writeState(){
+        const plain = plainItems(this.items);
+        return { ...super.writeState(), maxRows: this.maxRows, items: plain ? this.items.slice() : undefined, selectedIndex: plain ? this.selectedIndex : undefined };
+    }
 
     get selectedIndex(){ return this.#selected < this.items.length ? this.#selected : -1; }
     set selectedIndex(index){ this.#selected = this.#valid(index) ? index : -1; }
@@ -165,6 +170,7 @@ export class DrawDropDown extends DrawFlat {
 }
 
 export class FactoryDropDown extends Factory {
+    static type = 'dropDown';
     create(x, y, width, height = 30, top = 2, right = top, bottom = top, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);
     }

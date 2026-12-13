@@ -52,6 +52,7 @@ export class DrawButton extends DrawLabel {
 }
 
 export class FactoryButton extends FactoryLabel {
+    static type = 'button';
     create(x, y, width, height = width, top = 4, right = top, bottom = top, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);
     }

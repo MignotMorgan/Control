@@ -33,9 +33,30 @@ export class ControlTable extends ControlList {
         bar.horizontal = true;
         bar.step = 20;
         bar.canFocus = false;
+        bar.owned = true;
         this.add(bar);
         this.#bar = bar;
     }
+    /**
+     * The columns are written without their functions (text): the program gives those again. The sorted column is
+     * written by its place in the columns. The rows are the data of the program: see ControlList.
+     */
+    writeState(){
+        const columns = this.columns.map(column => Object.fromEntries(Object.entries(column).filter(([, value]) => typeof value !== 'function')));
+        const sorted = this.columns.indexOf(this.sortColumn);
+        return { ...super.writeState(), columns, sortIndex: sorted, sortDescending: this.sortDescending };
+    }
+    readState(state, create){
+        const { sortIndex, columns, ...rest } = state;
+        // The columns first: the chosen row and the sorted column are read against them.
+        if(columns !== undefined){
+            if(!Array.isArray(columns)) throw new TypeError('ControlTable.readState: "columns" must be an array');
+            this.columns = columns.map(column => ({ ...column }));
+        }
+        super.readState(rest, create);
+        if(sortIndex !== undefined) this.sortColumn = this.columns[sortIndex] ?? null;
+    }
+    get sortIndex(){ return this.columns.indexOf(this.sortColumn); }
     get horizontalBar(){ return this.#bar; }
     /** To override. */
     onSort(column){}
@@ -211,6 +232,7 @@ export class DrawTable extends DrawList {
 }
 
 export class FactoryTable extends FactoryList {
+    static type = 'table';
     createControl(){ return new ControlTable(); }
     createMouse(control){ return new MouseTable(control); }
     createDraw(control){ return new DrawTable(control); }

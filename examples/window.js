@@ -5,6 +5,8 @@
  * dialogue boxes ask for the name of a new file and before deleting one. The second window holds tabs.
  *
  * The menus show their shortcuts, which work (Alt+N, Del, Alt+M), and "View" has a sub-menu.
+ * The toolbar can be saved in the browser ("View", "Save the toolbar"): arranged in edit mode, it comes back as it
+ * was when the page is loaded again.
  * A file of the table can be dragged onto a folder of the tree: it moves there.
  *
  * The desktop is in use, not edited: the right button opens the menu of the table of files. Check "Edit mode": the
@@ -12,6 +14,8 @@
  */
 import '../runtime.js';
 import { Core } from '../core.js';
+import { storage } from '../browser.js';
+import { Controls } from '../serialize.js';
 import { Factory } from '../factory.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
 import { FactoryLabel } from '../Controls/controllabel.js';
@@ -59,17 +63,40 @@ const menuBar = put(explorer, new FactoryMenuBar(), [], { dock: 'top', id: 'menu
 const toolbar = put(explorer, new Factory(), [0, 0, 680, 44, 0], { dock: 'top', id: 'toolbar', canFocus: false, clip: true });
 toolbar.customTheme().background.color = "#f6f7f9";
 toolbar.customTheme().background.rectangle.lineWidth = 0;
-const add = put(toolbar, new FactoryButton(), [8, 6, 90, 32], { text: "New file" });
-const remove = put(toolbar, new FactoryButton(), [106, 6, 90, 32], { text: "Delete" });
-// A drop-down list: which files the table shows.
-const kinds = put(toolbar, new FactoryDropDown(), [212, 7, 130], { id: 'kinds', items: ["All types", "TXT", "PDF", "PNG", "MP3"], selectedIndex: 0 });
-
-// The two modes: edited, the right button moves the controls of the toolbar; in use, it opens the menus.
-const edit = put(toolbar, new FactoryCheckBox(), [358, 7, 110, 30], { id: 'edit', text: "Edit mode" });
-edit.onChange = () => {
+// What the toolbar holds: two buttons, a drop-down list that chooses which files the table shows, and the check
+// box of the two modes. They are written in the browser by "Save the toolbar", and created again from there.
+const SAVED = 'control-demo-toolbar';
+let add, remove, kinds, edit;
+/** Fills the toolbar from what was saved (the JSON of its controls), or with its controls of the start (null). */
+function fillToolbar(saved){
+    for(const child of toolbar.children.slice()) child.dispose();
+    if(saved === null){
+        put(toolbar, new FactoryButton(), [8, 6, 90, 32], { id: 'add', text: "New file" });
+        put(toolbar, new FactoryButton(), [106, 6, 90, 32], { id: 'remove', text: "Delete" });
+        put(toolbar, new FactoryDropDown(), [212, 7, 130], { id: 'kinds', items: ["All types", "TXT", "PDF", "PNG", "MP3"], selectedIndex: 0 });
+        put(toolbar, new FactoryCheckBox(), [358, 7, 110, 30], { id: 'edit', text: "Edit mode" });
+    }
+    else for(const json of saved) toolbar.add(Controls.fromJSON(json));
+    // Functions are not written in JSON: each control is found by its id and connected again.
+    [add, remove, kinds, edit] = ['add', 'remove', 'kinds', 'edit'].map(id => toolbar.find(id));
+    add.onClick = newFile;
+    remove.onClick = deleteFile;
+    kinds.onChange = show;
+    // The two modes: edited, the right button moves the controls of the toolbar; in use, it opens the menus.
+    edit.onChange = () => {
+        Core.editing = edit.checked;
+        for(const control of [add, remove, kinds, edit]) control.canMove = edit.checked;
+    };
     Core.editing = edit.checked;
-    for(const control of [add, remove, kinds, edit]) control.canMove = edit.checked;
-};
+}
+try{
+    const saved = storage.get(SAVED);
+    fillToolbar(saved === null ? null : saved.control.children);
+} catch {
+    // What was saved cannot be read any more: the toolbar of the start, and nothing is kept.
+    storage.remove(SAVED);
+    fillToolbar(null);
+}
 
 const status = put(explorer, new FactoryLabel(), [0, 0, 100, 28, 0, 10], { dock: 'bottom', id: 'status' });
 const folders = put(explorer, new FactoryTree(), [0, 0, 190, 100], { dock: 'left', id: 'folders', roots: ROOTS });
@@ -118,7 +145,6 @@ async function deleteFile(){
 }
 folders.onChange = () => { files.selectedIndex = -1; show(); };
 files.onChange = show;
-kinds.onChange = show;
 // The table does not sort by itself: the items are sorted here, by the value of the clicked column.
 files.onSort = column => {
     const order = files.sortDescending ? -1 : 1;
@@ -126,8 +152,6 @@ files.onSort = column => {
     files.items.sort((a, b) => order * (typeof a[column.key] === 'number' ? a[column.key] - b[column.key] : String(a[column.key]).localeCompare(b[column.key])));
     files.selectedIndex = files.items.indexOf(chosen);
 };
-add.onClick = newFile;
-remove.onClick = deleteFile;
 
 // Drag and drop: a row of the table is carried as data, and a folder of the tree takes it. The tree refuses
 // anything else, the folder the file is already in, and the room under its rows: the cursor then forbids.
@@ -184,7 +208,17 @@ menuBar.menus = [
         { text: "Folders", items: [
             { text: "Open every folder", onClick: () => { const open = nodes => nodes.forEach(node => { folders.expand(node); open(node.children); }); open(ROOTS); } },
             { text: "Close every folder", onClick: () => { const shut = nodes => nodes.forEach(node => { shut(node.children); folders.collapse(node); }); shut(ROOTS); } }
-        ] }
+        ] },
+        { separator: true },
+        // The toolbar is written in JSON with what it contains, and kept by the browser.
+        { text: "Save the toolbar", onClick: () => {
+            status.text = storage.set(SAVED, Controls.toJSON(toolbar)) ? "Toolbar saved: it will come back when the page is loaded again" : "The browser refused to save";
+        } },
+        { text: "Reset the toolbar", onClick: () => {
+            storage.remove(SAVED);
+            fillToolbar(null);
+            show();
+        } }
     ] }
 ];
 folders.selectedNode = ROOTS[0];

@@ -405,9 +405,9 @@ test.describe('with the mouse', () => {
 
         // 'View', then the mouse over 'Folders': its sub-menu opens beside the menu.
         await page.mouse.click(110, 86);
-        expect((await state()).menus).toEqual([['Maximise or restore', 'Folders']]);
+        expect((await state()).menus).toEqual([['Maximise or restore', 'Folders', '-', 'Save the toolbar', 'Reset the toolbar']]);
         await page.mouse.move(120, 101 + 28 + 14, { steps: 3 });
-        await expect.poll(async () => (await state()).menus).toEqual([['Maximise or restore', 'Folders'], ['Open every folder', 'Close every folder']]);
+        await expect.poll(async () => (await state()).menus).toEqual([['Maximise or restore', 'Folders', '-', 'Save the toolbar', 'Reset the toolbar'], ['Open every folder', 'Close every folder']]);
         // Its first item opens every folder, and closes both menus.
         const menu = await page.evaluate(async () => {
             const { Core } = await import('/core.js');
@@ -432,6 +432,48 @@ test.describe('with the mouse', () => {
         expect((await state()).modal).toBe(true);
         await page.keyboard.press('Enter');
         await expect.poll(state).toMatchObject({ modal: false, files: 3 });
+    });
+
+    test('the toolbar is saved in JSON by the browser, and comes back when the page is loaded again', async ({ page }) => {
+        await page.goto('/examples/window.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const explorer = Core.controls.find(c => c.id === 'explorer');
+            if(explorer === undefined) return null;
+            const toolbar = explorer.find('toolbar');
+            const add = toolbar.find('add');
+            const saved = localStorage.getItem('control-demo-toolbar');
+            return { editing: Core.editing, add: [add.inside.x, add.inside.y], ids: toolbar.children.map(c => c.id).sort(), checked: toolbar.find('edit').checked,
+                saved: saved === null ? null : JSON.parse(saved).control.children.length, modal: Core.modal !== null };
+        });
+        const start = { editing: false, add: [8, 6], ids: ['add', 'edit', 'kinds', 'remove'], checked: false, saved: null, modal: false };
+        await expect.poll(state).toEqual(start);
+        // In edit mode, the right button moves 'New file' in the toolbar.
+        await page.mouse.click(408, 122);
+        await page.mouse.move(95, 122);
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.move(125, 126, { steps: 4 });
+        await page.mouse.up({ button: 'right' });
+        expect(await state()).toMatchObject({ editing: true, add: [38, 10], saved: null });
+        // 'View', 'Save the toolbar': it is written in the browser.
+        await page.mouse.click(110, 86);
+        await page.mouse.click(140, 101 + 28 * 2 + 9 + 14);
+        expect((await state()).saved).toBe(4);
+
+        // The page is loaded again: the toolbar is created from what was saved, and its controls work.
+        await page.reload();
+        await expect.poll(state).toEqual({ editing: true, add: [38, 10], ids: ['add', 'edit', 'kinds', 'remove'], checked: true, saved: 4, modal: false });
+        await page.mouse.click(125, 126);
+        expect((await state()).modal).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect.poll(async () => (await state()).modal).toBe(false);
+
+        // 'Reset the toolbar' forgets it.
+        await page.mouse.click(110, 86);
+        await page.mouse.click(140, 101 + 28 * 2 + 9 + 28 + 14);
+        expect(await state()).toEqual(start);
+        await page.reload();
+        await expect.poll(state).toEqual(start);
     });
 
     test('drag and drop: a file of the table is carried to a folder of the tree', async ({ page }) => {

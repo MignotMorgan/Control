@@ -365,6 +365,49 @@ stop();                                                       // or button.event
 - For a control of your own: `Events.register('launch')` once, then `this.notify('launch', speed)` calls
   `onLaunch(speed)` and the listeners.
 
+## Saving a screen in JSON
+
+A control writes itself, with what it contains, in plain JSON values; `Controls` (`serialize.js`) creates it again.
+
+```js
+import { Controls } from './serialize.js';
+import { storage } from './browser.js';
+
+storage.set('screen', Controls.toJSON(window));        // { version: 1, control: { type: 'window', … } }
+
+const again = Controls.fromJSON(storage.get('screen')); // the window opens, with its controls
+again.find('save').onClick = save;                      // functions are not written: connect them again by id
+```
+
+| Written | Not written |
+|---|---|
+| the type, the place, the size, the borders | functions and listeners (`onClick`, `events.on`) |
+| the settings that changed since the creation (`dock`, `canMove`, `text`, `title`…) | the data of the program: the rows of a table, the nodes of a tree, items that are not plain texts |
+| the theme, if it is not the default one | the focus, the scrolling |
+| the children; the pages of tabs; the columns of a table; the menus of a menu bar | menus, dialogue boxes: the program opens them |
+
+- A setting left at the value its class gives it is not written: a button is `{ type, x, y, width, height, border, text }`.
+- `control.find(id)` gives the first control with this id among a control and what it contains.
+- An unknown type, a missing number, a value of the wrong kind or another version is refused with a message that
+  says where; nothing is left half created.
+- `storage` (`browser.js`) keeps JSON values in the browser from one visit to the next: `get`, `set`, `remove`.
+- For a control of your own, give its factory a name and register it, and say what it writes:
+
+```js
+class Gauge extends Control {
+    level = 0;
+    writeState(){ return { ...super.writeState(), level: this.level }; }
+}
+class FactoryGauge extends Factory {
+    static type = 'gauge';
+    createControl(){ return new Gauge(); }
+}
+Controls.register(FactoryGauge);
+```
+
+- The format is at version 1. It is young: it may still change before the first release.
+- Not there yet: the rich text of a text field (its plain text is written), a menu of the right click, the target of a splitter.
+
 ## How it is organised
 
 - A control is assembled by a factory (`factory.js`) from parts that can be replaced:

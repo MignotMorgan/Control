@@ -32,6 +32,8 @@ export class ControlTree extends ControlList {
     onExpand(node){}
     onCollapse(node){}
     itemText(node){ return String(node.text); }
+    /** The nodes are the data of the program, and the rows come from them: neither is written. */
+    writeState(){ return { ...super.writeState(), items: undefined, selectedIndex: undefined, indent: this.indent }; }
     canExpand(node){ return Array.isArray(node.children) && node.children.length > 0; }
     isExpanded(node){ return node.expanded === true && this.canExpand(node); }
 
@@ -177,6 +179,7 @@ export class DrawTree extends DrawList {
 }
 
 export class FactoryTree extends FactoryList {
+    static type = 'tree';
     createControl(){ return new ControlTree(); }
     createMouse(control){ return new MouseTree(control); }
     createKeyboard(control){ return new KeyboardTree(control); }

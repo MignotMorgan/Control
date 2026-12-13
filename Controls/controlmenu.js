@@ -271,6 +271,7 @@ export class DrawMenu extends DrawForm {
 }
 
 export class FactoryMenu extends FactoryForm {
+    static type = null;
     /** The menu is created closed, with a line for border; show(x, y) places and sizes it. */
     create(){
         const control = super.create(0, 0, WIDTH_MIN, 10, 1);
@@ -300,6 +301,15 @@ export class ControlMenuBar extends Control {
         super();
         this.canFocus = false;
         this.menus = [];
+    }
+    /** The menus are written without their functions (onClick): the program gives those again after reading. */
+    writeState(){
+        const plain = items => (items ?? []).map(item => {
+            const copy = Object.fromEntries(Object.entries(item).filter(([, value]) => typeof value !== 'function'));
+            if(Array.isArray(item.items)) copy.items = plain(item.items);
+            return copy;
+        });
+        return { ...super.writeState(), menus: plain(this.menus) };
     }
     /** The menu the bar opens, created the first time it is needed. To override for another kind of menu. */
     createMenu(){ return new FactoryMenu(this.desktop).create(); }
@@ -401,6 +411,7 @@ export class DrawMenuBar extends Draw {
 }
 
 export class FactoryMenuBar extends Factory {
+    static type = 'menuBar';
     /** 28 pixels high by default; docked at the top, its width is given by its parent. */
     create(x = 0, y = 0, width = 100, height = 28, top = 0, right = top, bottom = top, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);

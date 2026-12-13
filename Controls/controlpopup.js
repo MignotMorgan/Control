@@ -65,6 +65,7 @@ export class ControlPopup extends Form {
 }
 
 export class FactoryPopup extends FactoryForm {
+    static type = null;
     /** Created closed, with a line for border; show() places and sizes it. */
     create(){
         const control = super.create(0, 0, 120, 10, 1);

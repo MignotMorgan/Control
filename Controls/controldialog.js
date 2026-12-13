@@ -182,6 +182,7 @@ export class ControlDialog extends ControlWindow {
 }
 
 export class FactoryDialog extends FactoryWindow {
+    static type = null;
     /** Created closed; show() sizes and centres it. */
     create(){
         const control = super.create(0, 0, WIDTH_MIN, 120);

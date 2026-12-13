@@ -47,6 +47,13 @@ export class Form extends Control {
      * Asked before close() closes. Only an explicit false refuses: the window stays open, untouched.
      * The listeners of 'closing' are asked too, with the same event: one refuses with event.cancel = true.
      */
+    writeState(){ return { ...super.writeState(), modal: this.modal, raise: this.raise, closed: !this.desktop.controls.includes(this) }; }
+    readState(state, create){
+        const { closed, ...rest } = state;
+        super.readState(rest, create);
+        if(closed === true) this.close();
+        else if(closed === false) this.open();
+    }
     onClosing(event){ return true; }
     /** Called after closing: the window is no longer in desktop.controls nor shown. */
     onClosed(){}
@@ -267,6 +274,7 @@ export class ScaleForm extends Scale {
 }
 
 export class FactoryForm extends Factory {  
+    static type = 'form';
     #desktop;
     /** desktop: the desktop of the windows created by this factory. */
     constructor(desktop = Core){
@@ -329,6 +337,7 @@ export class DrawDragLabel extends DrawForm {
 }
 
 export class FactoryDragLabel extends FactoryForm {
+    static type = null;
     /** Created closed, with a line for border; place() shows and sizes it. */
     create(){
         const control = super.create(0, 0, 40, 20, 1);

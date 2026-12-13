@@ -8,6 +8,13 @@ import { Drag, Drop } from './dragdrop.js';
 import { Input, Mouse, Keyboard } from './input.js';
 
 export class Factory {
+    /**
+     * The name of the kind of control this factory makes, written in the JSON of a control (control.toJSON) and
+     * read back by Controls.fromJSON (serialize.js). A factory of your own gives its name and is registered:
+     * static type = 'gauge', then Controls.register(FactoryGauge). Without a name of its own, a factory keeps the
+     * one it inherits. null: its controls are not written (a menu, a dialogue box: the program opens them).
+     */
+    static type = 'control';
     create(x, y, width, height=width, top=10, right=top, bottom=top, left=right){
 
         const control = this.createControl();
@@ -32,6 +39,9 @@ export class Factory {
         control.drawing.theme = this.createTheme();
         control.drawing.paint = this.createPaint(control.inside.x, control.inside.y, control.size.width, control.size.height);
         control.initialize();
+        control.type = this.constructor.type;
+        // What it is at its creation: toJSON only writes what changed since.
+        control.noteDefaults();
 
         return control;
     }

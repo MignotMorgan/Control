@@ -42,6 +42,22 @@ export class ControlWindow extends Form {
         if(this.#restore !== null) this.#fill();
     }
 
+    /** A maximised window is written with the place, the size and the settings it will take back. */
+    writeState(){
+        const state = { ...super.writeState(), title: this.title, closable: this.closable, maximizable: this.maximizable, maximized: this.maximized };
+        if(this.#restore !== null) Object.assign(state, { canMove: this.#restore.canMove, canResize: this.#restore.canResize });
+        return state;
+    }
+    writePlace(){
+        const place = this.#restore;
+        return place === null ? super.writePlace() : { x: place.x, y: place.y, width: place.width, height: place.height };
+    }
+    readState(state, create){
+        const { maximized, ...rest } = state;
+        if(maximized === false) this.restore();
+        super.readState(rest, create);
+        if(maximized === true) this.maximize();
+    }
     get maximized(){ return this.#restore !== null; }
     /** Fills the area given by the host. Returns false if the host gives none: nothing changes. */
     maximize(){
@@ -240,6 +256,7 @@ export class DrawWindow extends DrawForm {
 }
 
 export class FactoryWindow extends FactoryForm {
+    static type = 'window';
     /** top: the height of the title bar. The other borders are lines. */
     create(x, y, width, height = width, top = 32, right = 1, bottom = right, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);

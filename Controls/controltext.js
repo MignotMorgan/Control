@@ -646,6 +646,20 @@ export class ControlText extends Control {
 
     // For the program: readonly is ignored.
     setText(text){ return this.#edit(0, this.#text.length, text, 'set'); }
+    writeState(){
+        return { ...super.writeState(), multiline: this.multiline, wrap: this.wrap, readonly: this.readonly, maxLength: this.maxLength,
+            placeholder: this.placeholder, tabText: this.tabText, acceptsTab: this.acceptsTab, lineSpacing: this.lineSpacing,
+            selectionColor: this.selectionColor, selectionAlpha: this.selectionAlpha, placeholderColor: this.placeholderColor,
+            scrollbarColor: this.scrollbarColor, text: this.text };
+    }
+    readState(state, create){
+        const { text, ...rest } = state;
+        super.readState(rest, create);
+        if(text !== undefined){
+            if(typeof text !== 'string') throw new TypeError('ControlText.readState: "text" must be a string');
+            this.setText(text);
+        }
+    }
     clear(){ return this.#edit(0, this.#text.length, "", 'set'); }
     /** Inserts text at position; without a position: at the cursor, without touching the selection. */
     insertText(text, position = this.#cursor.position){ return this.#edit(position, position, text, 'insert'); }
@@ -1036,6 +1050,7 @@ export class ScaleText extends Scale {
 }
 
 export class FactoryText extends Factory{
+    static type = 'text';
     create(x, y, width, height=width, top=10, right=top, bottom=top, left=right){
         const control = super.create(x, y, width, height, top, right, bottom, left);
         control.cursor = this.createCursor(control);

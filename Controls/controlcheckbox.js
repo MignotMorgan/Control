@@ -16,6 +16,7 @@ export class ControlCheckBox extends ControlButton {
         this.align = "left";
         this.checked = false;
     }
+    writeState(){ return { ...super.writeState(), checked: this.checked }; }
     /** To override. */
     onChange(){}
     onClick(){
@@ -44,6 +45,7 @@ export class DrawCheckBox extends DrawButton {
 }
 
 export class FactoryCheckBox extends FactoryButton {
+    static type = 'checkBox';
     createControl(){ return new ControlCheckBox(); }
     createDraw(control){ return new DrawCheckBox(control); }
 }

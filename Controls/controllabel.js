@@ -15,6 +15,7 @@ export class ControlLabel extends Control {
         this.align = "left";
         this.canFocus = false;
     }
+    writeState(){ return { ...super.writeState(), text: this.text, align: this.align }; }
 }
 
 export class DrawLabel extends DrawFlat {
@@ -26,6 +27,7 @@ export class DrawLabel extends DrawFlat {
 }
 
 export class FactoryLabel extends Factory {
+    static type = 'label';
     /** Without a border, unless one is asked for: it serves as a margin around the text. */
     create(x, y, width, height = width, top = 0, right = top, bottom = top, left = right){
         return super.create(x, y, width, height, top, right, bottom, left);
