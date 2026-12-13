@@ -414,6 +414,28 @@ Controls.register(FactoryGauge);
   dont `toJSON()` est son document seul, comme avant.
 - Pas encore là : le menu du clic droit, la cible d'une séparation.
 
+### Ce que fait un bouton enregistré : les actions
+
+Une fonction ne s'écrit pas en JSON ; un nom, si. Le programme déclare ses actions une fois, et un contrôle dit
+laquelle chacun de ses événements appelle :
+
+```js
+import { Actions } from './actions.js';
+
+Actions.register('startGame', (control, ...values) => game.start());   // le programme : ce qui peut être fait
+button.actions = { click: 'startGame' };                               // l'écran : qui le fait, écrit en JSON
+```
+
+- Quand le bouton annonce `click`, sa méthode est appelée (`onClick`), puis ses abonnés, puis l'action, avec le
+  contrôle et ce que l'événement donne.
+- Tout événement peut avoir une action : `{ change: 'setSound' }` sur une case à cocher, `{ closed: 'backToMenu' }`
+  sur une fenêtre.
+- Un nom qui n'est pas déclaré ne fait rien : un écran dessiné avant le programme s'ouvre quand même ;
+  `Actions.has(name)` dit ce qui manque. Déclarez les actions avant que l'utilisateur puisse cliquer.
+- `actions` est vide par défaut, et rien n'est alors écrit. Un événement qui n'existe pas est refusé à la lecture.
+- Pas encore là : des valeurs données à l'action par l'écran (« ouvrir l'écran X »). L'action reçoit le contrôle,
+  donc elle peut lire son id.
+
 ## Concevoir un écran : la sélection
 
 Un éditeur doit pouvoir désigner un contrôle sans s'en servir. Un contrôle dont `selecting` vaut true est en cours de
@@ -454,15 +476,15 @@ Core.selection = screen.find('play');          // le code sélectionne aussi, n'
 | Palette | liste tous les types ; un type se glisse sur l'écran, ou s'ajoute par un bouton | `Controls.types`, `list.dragRows`, `Controls.fromJSON` |
 | Écran | la fenêtre en cours de conception | `selecting`, `Core.selection` |
 | Propriétés | une ligne par valeur du contrôle sélectionné : texte, nombre, case à cocher, liste de textes | `writeState()` pour montrer, `readState()` pour appliquer |
+| Actions | une ligne « on click », « on change »… par événement du contrôle : une liste des actions déclarées | `control.actions`, `Actions.names` |
 | Enregistrer, Ouvrir | l'écran dans le navigateur, rouvert au retour sur la page | `Controls.toJSON`, `storage` |
 | Essayer l'écran | les contrôles servent au lieu d'être sélectionnés | `Core.editing = false` |
 
 - **Vos propres contrôles y entrent d'eux-mêmes** : une fois `Controls.register(FactoryGauge)` appelé, le type est dans
   la palette, et le panneau montre ce que donne son `writeState()`. Rien dans l'éditeur ne nomme un type.
 - Une valeur que le contrôle refuse (un texte là où un nombre est attendu) ne change rien.
-- Ce qui n'y est pas : annuler, copier-coller, plusieurs contrôles sélectionnés à la fois, et les actions. Les fonctions
-  ne sont pas écrites en JSON : un bouton enregistré ne fait rien tant que le programme ne le retrouve pas par son id
-  pour le brancher.
+- Les trois actions de la démo (`showMessage`, `showInTitle`, `emptyTitle`) sont des exemples : un jeu déclare les siennes.
+- Ce qui n'y est pas : annuler, copier-coller, plusieurs contrôles sélectionnés à la fois.
 
 ## Organisation
 

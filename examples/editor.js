@@ -8,16 +8,22 @@
  *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
  *     box. Enter, or leaving the field, applies it (readState). Nothing here knows the types: a control of your own
  *     shows what its writeState gives.
+ *   - The lines "on click", "on change"… name the action an event calls (control.actions, actions.js). The
+ *     program declares its actions (Actions.register); the editor only writes their names, which are saved.
  *   - "Save" writes the screen in the browser as JSON; "Open" reads it; the page opens what was saved.
  *   - "Try the screen" puts the desktop in use: the controls work, nothing is selected.
  *
- * What is not saved: the functions (what a button does). After reading, the program finds each control by its id
- * and connects it.
+ * Functions are not saved: an action is, by its name. The three actions declared here are examples; a game
+ * declares its own before it reads the screen.
  */
 import '../runtime.js';
 import { Core } from '../core.js';
 import { storage } from '../browser.js';
 import { Controls } from '../serialize.js';
+import { Actions } from '../actions.js';
+import { Events } from '../events.js';
+import { Dialog } from '../Controls/controldialog.js';
+import { FactoryDropDown } from '../Controls/controldropdown.js';
 import { Factory } from '../factory.js';
 import { byUser, nudge } from '../transformation.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
@@ -67,6 +73,14 @@ const TYPES = Controls.types.filter(type => type !== 'form' && type !== 'window'
 const EDITOR_ONLY = ['canMove', 'canResize', 'canDrop'];
 
 let screen = null;
+
+// The actions of this program: what the controls of a screen can call, by name.
+Actions.register('showMessage', control => { Dialog.message('The control "' + control.id + '" called its action.', { title: "Action" }); });
+Actions.register('showInTitle', control => {
+    const value = 'checked' in control ? (control.checked ? "on" : "off") : 'selectedIndex' in control ? String(control.selectedIndex) : "done";
+    screen.title = control.id + ": " + value;
+});
+Actions.register('emptyTitle', () => { screen.title = ""; });
 
 /** Makes a control of the screen, and what it contains, ready to be designed. */
 function prepare(control){
@@ -124,8 +138,8 @@ function blank(){
 function starter(){
     const window = blank();
     put(window, new FactoryLabel(), [20, 20, 200, 24], { id: 'title', text: "Name of the player" });
-    put(window, new FactoryButton(), [20, 60, 120, 32], { id: 'play', text: "Play" });
-    put(window, new FactoryCheckBox(), [20, 110, 160, 24], { id: 'sound', text: "Sound", checked: true });
+    put(window, new FactoryButton(), [20, 60, 120, 32], { id: 'play', text: "Play", actions: { click: 'showMessage' } });
+    put(window, new FactoryCheckBox(), [20, 110, 160, 24], { id: 'sound', text: "Sound", checked: true, actions: { change: 'showInTitle' } });
     put(window, new FactoryList(), [240, 20, 180, 160], { id: 'levels', items: ["Forest", "Desert", "Mountain", "Island"] });
     return window;
 }
@@ -215,10 +229,23 @@ holder.tick = place;
 // The values every control writes: those a class adds come first in the panel.
 const plain = new Factory().create(0, 0, 10);
 const COMMON = new Set(Object.keys(plain.writeState()));
-plain.dispose();
 const PLACE = ['x', 'y', 'width', 'height'];
+// The events a plain control has a method for (onMove, onResize): the others are those its class adds.
+const PLAIN_EVENTS = new Set(Events.names.filter(name => typeof plain[Events.method(name)] === 'function'));
+/** The events this control is made to tell: those its class has a method for (onClick, onChange…), and those that already have an action. */
+function eventsOf(control){
+    const named = Object.keys(control.actions ?? {});
+    return Events.names.filter(name => named.includes(name) || (!PLAIN_EVENTS.has(name) && typeof control[Events.method(name)] === 'function'));
+}
+/** The choices of an action line: none, the declared actions, and the one the control names if it is not declared. */
+function choices(control, event){
+    const current = control.actions[event] ?? "";
+    const names = Actions.names;
+    return ["(none)", ...names, ...(current !== "" && !names.includes(current) ? [current + " (not declared)"] : [])];
+}
 // The numbers that can be left empty, for "no limit": those seen empty once.
 const emptiable = new Set();
+plain.dispose();
 
 /** What the panel can show of a value: 'boolean', 'number', 'string', 'list' (texts, numbers), or null. */
 function kindOf(key, value){
@@ -258,6 +285,12 @@ function apply(control, key, value){
 /** Shows in each line the value the control has now; not in the field being typed in, unless all is true. */
 function refresh(all = false){
     for(const row of rows){
+        if(row.kind === 'action'){
+            const current = row.control.actions[row.event] ?? "";
+            row.editor.items = choices(row.control, row.event);
+            row.editor.selectedIndex = current === "" ? 0 : Actions.names.includes(current) ? 1 + Actions.names.indexOf(current) : row.editor.items.length - 1;
+            continue;
+        }
         const value = read(row.control, row.key);
         if(row.kind === 'boolean') row.editor.checked = value === true;
         else if((all || Core.focus !== row.editor) && row.editor.text !== shown(row.kind, value)) row.editor.setText(shown(row.kind, value));
@@ -277,6 +310,8 @@ function build(control){
             const kind = PLACE.includes(key) ? 'number' : kindOf(key, state[key]);
             if(kind !== null) keys.push({ key, kind });
         }
+        // After the id and the place: what its events do.
+        keys.splice(5, 0, ...eventsOf(control).map(event => ({ key: 'on ' + event, kind: 'action', event })));
     }
     sheet = put(holder, new Factory(), [0, 0, NAME + FIELD + 12, Math.max(ROW, keys.length * ROW + 6), 0], { id: 'sheet', canFocus: false });
     sheet.customTheme().background.rectangle.lineWidth = 0;
@@ -285,11 +320,20 @@ function build(control){
         sheet.resize.to(sheet.size.width, 80);
         return;
     }
-    keys.forEach(({ key, kind }, index) => {
+    keys.forEach(({ key, kind, event }, index) => {
         const y = 4 + index * ROW;
         put(sheet, new FactoryLabel(), [8, y, NAME - 8, ROW - 4], { text: key });
         let editor;
-        if(kind === 'boolean'){
+        if(kind === 'action'){
+            editor = put(sheet, new FactoryDropDown(), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key.replace(' ', '-'), items: choices(control, event) });
+            editor.onChange = () => {
+                const actions = { ...control.actions };
+                if(editor.selectedIndex === 0) delete actions[event];
+                else if(editor.selectedIndex <= Actions.names.length) actions[event] = Actions.names[editor.selectedIndex - 1];
+                apply(control, 'actions', actions);
+                refresh(true);
+            };
+        } else if(kind === 'boolean'){
             editor = put(sheet, new FactoryCheckBox(), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key });
             editor.onChange = () => { apply(control, key, editor.checked); refresh(true); };
         } else {
@@ -303,7 +347,7 @@ function build(control){
             editor.events.on('keyDown', (field, pressed) => { if(pressed.key === 'Enter') commit(); });
             editor.events.on('blur', () => { if(control.desktop !== null) commit(); });
         }
-        rows.push({ control, key, kind, editor });
+        rows.push({ control, key, kind, event, editor });
     });
     refresh(true);
 }

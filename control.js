@@ -1,5 +1,6 @@
 import { arrange } from './layout.js';
 import { Events } from './events.js';
+import { Actions } from './actions.js';
 import { Themes } from './theme.js';
 
 /** Do these two values write the same JSON? */
@@ -49,6 +50,16 @@ export class Control {
         // it selects that control (desktop.selection) instead of using it; a click on the control already selected
         // uses it. False by default; an editor sets it on the window it builds. Not written in JSON.
         this.selecting = false;
+        // The action each of its events calls, by its name: { click: 'startGame' } (actions.js). Called after the
+        // method of the control and its listeners. Written in JSON, which is what it is for: a function is not.
+        this.actions = {};
+    }
+    /** The name of the action this event calls, or null. */
+    #action(name){
+        const actions = this.actions;
+        if(actions === null || typeof actions !== 'object') return null;
+        const action = actions[name];
+        return typeof action === 'string' && action !== '' ? action : null;
     }
     /** The user moved the control: called at each step of the move, with its place before: { x, y }. To override; nothing by default. */
     onMove(before){}
@@ -59,21 +70,26 @@ export class Control {
     get events(){ return this.#events ??= new Events(this); }
     /**
      * Tells an event: calls the method of the control (notify('click') calls onClick()), then its listeners with
-     * the control and the same values. Returns what the method returned. The listeners are called even if the
-     * method throws; the first error is thrown again at the end.
+     * the control and the same values, then the action named for this event (actions). Returns what the method
+     * returned. The listeners and the action are called even if the method throws; the first error is thrown again
+     * at the end.
      */
-    /** Does anything hear this event: a method of the control (onClick) or a listener? Saves preparing what nobody reads. */
+    /** Does anything hear this event: a method of the control (onClick), a listener or an action? Saves preparing what nobody reads. */
     hears(name){
-        return (this.#events !== null && this.#events.count(name) > 0) || typeof this[Events.method(name)] === 'function';
+        return (this.#events !== null && this.#events.count(name) > 0) || typeof this[Events.method(name)] === 'function' || this.#action(name) !== null;
     }
     notify(name, ...values){
         Events.check(name);
         const method = this[Events.method(name)];
-        if(this.#events === null || this.#events.count(name) === 0) return typeof method === 'function' ? method.apply(this, values) : undefined;
+        const action = this.#action(name);
+        const listened = this.#events !== null && this.#events.count(name) > 0;
+        if(!listened && action === null) return typeof method === 'function' ? method.apply(this, values) : undefined;
         let result, failed = false, error = null;
         try{ if(typeof method === 'function') result = method.apply(this, values); }
         catch(caught){ failed = true; error = caught; }
-        try{ this.#events.emit(name, ...values); }
+        try{ if(listened) this.#events.emit(name, ...values); }
+        catch(caught){ if(!failed){ failed = true; error = caught; } }
+        try{ if(action !== null) Actions.run(action, this, ...values); }
         catch(caught){ if(!failed){ failed = true; error = caught; } }
         if(failed) throw error;
         return result;
@@ -95,7 +111,8 @@ export class Control {
             minWidth: this.minWidth, minHeight: this.minHeight,
             // JSON has no infinity: null stands for "no limit".
             maxWidth: this.maxWidth === Infinity ? null : this.maxWidth, maxHeight: this.maxHeight === Infinity ? null : this.maxHeight,
-            canMove: this.canMove, canResize: this.canResize, canScale: this.canScale, canDrag: this.canDrag, canDrop: this.canDrop, clip: this.clip
+            canMove: this.canMove, canResize: this.canResize, canScale: this.canScale, canDrag: this.canDrag, canDrop: this.canDrop, clip: this.clip,
+            actions: { ...this.actions }
         };
     }
     /**
@@ -105,6 +122,16 @@ export class Control {
      * its JSON: for those a class keeps elsewhere than in its children (the pages of tabs).
      */
     readState(state, create){
+        // The actions: an event that exists, and the name of an action. The control keeps its own copy.
+        if('actions' in state && state.actions !== undefined){
+            const actions = state.actions;
+            if(kind(actions) !== 'object') throw new TypeError('Control.readState: "actions" must be an object: { click: "name of the action" }');
+            for(const [name, action] of Object.entries(actions)){
+                if(!Events.has(name)) throw new TypeError(`Control.readState: "actions" names the unknown event "${name}"`);
+                if(typeof action !== 'string') throw new TypeError(`Control.readState: the action of "${name}" must be a text, the name of the action`);
+            }
+            state = { ...state, actions: { ...actions } };
+        }
         const current = this.writeState();
         for(const key of Object.keys(current)){
             if(!(key in state)) continue;

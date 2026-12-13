@@ -507,6 +507,67 @@ test.describe('with the mouse', () => {
         expect(await state()).toMatchObject({ sound: false, selected: 'sound', editing: true });
     });
 
+    test('the editor: an action is chosen for an event, saved with the screen, and called when the screen is tried', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const { storage } = await import('/browser.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined || tools === undefined) return null;
+            const saved = storage.get('control-demo-screen');
+            // A click brings a control in front of the others: the order of the children is not looked at.
+            return { children: screen.children.map(c => c.id).sort(), play: screen.find('play')?.actions, sound: screen.find('sound')?.actions, title: screen.title,
+                modal: Core.modal !== null, popup: Core.popup !== null,
+                saved: saved === null ? null : Object.fromEntries(saved.control.children.filter(child => child.actions !== undefined).map(child => [child.id, child.actions])) };
+        });
+        const at = (window, id) => page.evaluate(async ([window, id]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === window).find(id);
+            return [control.absolute.x + control.form.inside.x + 12, control.absolute.y + control.form.inside.y + 12];
+        }, [window, id]);
+        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'play', 'sound', 'title']);
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        expect(await state()).toMatchObject({ play: { click: 'showMessage' }, sound: { change: 'showInTitle' }, title: 'Screen' });
+
+        // Tried: the button calls its action, a dialogue box; the check box calls its own, which writes in the title.
+        await page.mouse.click(...await at('tools', 'try'));
+        await page.mouse.click(350, 130);
+        await expect.poll(async () => (await state()).modal).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => (await state()).modal).toBe(false);
+        await page.mouse.click(302, 174);
+        expect((await state()).title).toBe('sound: off');
+        await page.mouse.click(...await at('tools', 'try'));
+
+        // Edited: the button is selected, and the line "on click" of the panel chooses another action.
+        await page.mouse.click(350, 130);
+        expect((await state()).modal).toBe(false);
+        const line = await at('properties', 'p-on-click');
+        await page.mouse.click(...line);
+        await expect.poll(async () => (await state()).popup).toBe(true);
+        // The rows of the list that opened: (none), showMessage, showInTitle, emptyTitle. The third is chosen.
+        const row = await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const list = Core.popup.children.find(child => Array.isArray(child.items));
+            const height = list.rowHeight > 0 ? list.rowHeight : (list.size.height - list.border.top - list.border.bottom) / list.items.length;
+            return [list.absolute.x + Core.popup.inside.x + 20, list.absolute.y + Core.popup.inside.y + list.border.top + height * 2.5];
+        });
+        await page.mouse.click(...row);
+        await expect.poll(async () => (await state()).play).toEqual({ click: 'showInTitle' });
+
+        // Saved: the names of the actions are in the file. The page loaded again acts the same.
+        await page.mouse.click(...await at('tools', 'save'));
+        expect((await state()).saved).toEqual({ play: { click: 'showInTitle' }, sound: { change: 'showInTitle' } });
+        await page.reload();
+        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'play', 'sound', 'title']);
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        await page.mouse.click(...await at('tools', 'try'));
+        await page.mouse.click(350, 130);
+        expect(await state()).toMatchObject({ title: 'play: done', modal: false, play: { click: 'showInTitle' } });
+    });
+
     test('the right click: the menu of the table when the desktop is in use, the move when it is edited', async ({ page }) => {
         await openWindowDemo(page);
         const state = () => page.evaluate(async () => {

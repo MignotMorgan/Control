@@ -411,6 +411,27 @@ Controls.register(FactoryGauge);
   whose `toJSON()` is its document alone, as before.
 - Not there yet: a menu of the right click, the target of a splitter.
 
+### What a saved button does: the actions
+
+A function is not written in JSON; a name is. The program declares its actions once, and a control says which one
+each of its events calls:
+
+```js
+import { Actions } from './actions.js';
+
+Actions.register('startGame', (control, ...values) => game.start());   // the program: what can be done
+button.actions = { click: 'startGame' };                               // the screen: who does it, written in JSON
+```
+
+- When the button tells `click`, its method is called (`onClick`), then its listeners, then the action, with the
+  control and what the event tells.
+- Any event can have an action: `{ change: 'setSound' }` on a check box, `{ closed: 'backToMenu' }` on a window.
+- A name that is not declared does nothing, so a screen drawn before the program still opens; `Actions.has(name)`
+  says what is missing. Declare the actions before the user can click.
+- `actions` is empty by default, and then nothing is written. An event that does not exist is refused when read.
+- Not there yet: values given to the action by the screen (« open the screen X »). The action receives the control,
+  so it can read its id.
+
 ## Designing a screen: the selection
 
 An editor needs to point at a control without using it. A control whose `selecting` is true is being designed: while
@@ -451,14 +472,15 @@ Core.selection = screen.find('play');          // the code selects too, any cont
 | Palette | lists every type; a type is dragged onto the screen, or added by a button | `Controls.types`, `list.dragRows`, `Controls.fromJSON` |
 | Screen | the window being designed | `selecting`, `Core.selection` |
 | Properties | one line for each value of the selected control: text, number, check box, list of texts | `writeState()` to show, `readState()` to apply |
+| Actions | a line "on click", "on change"… for each event of the control: a list of the declared actions | `control.actions`, `Actions.names` |
 | Save, Open | the screen in the browser, opened again when the page comes back | `Controls.toJSON`, `storage` |
 | Try the screen | the controls work instead of being selected | `Core.editing = false` |
 
 - **Your own controls enter it by themselves**: once `Controls.register(FactoryGauge)` is called, the type is in the
   palette, and the panel shows what its `writeState()` gives. Nothing in the editor names a type.
 - A value the control refuses (a text where a number is expected) changes nothing.
-- What is not there: undo, copy and paste, several controls selected at once, and the actions. Functions are not
-  written in JSON: a saved button does nothing until the program finds it by its id and connects it.
+- The three actions of the demo (`showMessage`, `showInTitle`, `emptyTitle`) are examples: a game declares its own.
+- What is not there: undo, copy and paste, several controls selected at once.
 
 ## How it is organised
 
