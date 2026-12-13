@@ -23,7 +23,7 @@ Then open:
 
 - <http://localhost:5501/examples/>: the list of demos;
 - <http://localhost:5501/examples/basic-controls.html>: the basic controls;
-- <http://localhost:5501/examples/window.html>: a file explorer: standard window, menu, tree, splitter, table;
+- <http://localhost:5501/examples/window.html>: a file explorer: standard window, menu, tree, splitter, table, dialogue boxes, drop-down list;
 - <http://localhost:5501/examples/controls.html>: windows, moving, drag and drop;
 - <http://localhost:5501/examples/rich-text.html>: the rich text;
 - <http://localhost:5501/examples/embedded.html>: two Controls in an ordinary page.
@@ -161,6 +161,34 @@ bar.menus = [{ text: "File", items: [{ text: "New", onClick: () => {} }, { separ
   press does nothing else. For the menu of a right click: `menu.show(desktop.mouse.x, desktop.mouse.y)`.
 - Not there yet: sub-menus, icons, shortcut keys shown in the menus.
 
+## Dialogue boxes, modal windows and a drop-down list
+
+```js
+import { Dialog } from './Controls/controldialog.js';
+import { FactoryDropDown } from './Controls/controldropdown.js';
+
+await Dialog.message("Saved.");
+if(await Dialog.confirm("Delete this file?", { title: "Delete" })) remove();    // true or false
+const name = await Dialog.prompt("Its name:", { value: "New file" });           // the text, or null if cancelled
+
+const kinds = new FactoryDropDown().create(20, 20, 150);
+kinds.items = ["All types", "Text", "Pictures"];
+kinds.selectedIndex = 0;
+kinds.onChange = () => show(kinds.selectedItem);
+```
+
+- A dialogue box is a standard window that is **modal**: while it is open, the mouse and the keyboard only go to
+  it, and the windows behind it wait, shaded. Enter chooses its default button, Escape its cancel button.
+- `Dialog.labels` holds the texts of the buttons (`ok`, `cancel`, `yes`, `no`): change them for another language.
+- For your own box: `new FactoryDialog().create()`, then `title`, `text`, `buttons` (`[{ text, value, default, cancel }]`),
+  `prompt`, `show()`, and `onAnswer(value)` or the `answer` event.
+- Any window can be modal: `form.modal = true`. Windows opened in front of it (a menu, another box) still work.
+- The drop-down list opens a list over everything, which can go past its window and scrolls beyond `maxRows` (8).
+  Closed, the arrows choose; Enter, Space or Alt+Down open it. `itemText` serves objects, as for the list.
+- `ControlPopup` (`Controls/controlpopup.js`) is the small window the menu and the drop-down list open: use it for
+  your own (a colour picker, a calendar).
+- Not there yet: a default button that looks different, a drop-down list in which one can type.
+
 ## In a part of the page
 
 Importing `runtime.js` gives the whole page to Control. To put it in an element, and to be able to stop it,
@@ -223,7 +251,7 @@ stop();                                                       // or button.event
 - The method is called first, then the listeners in the order they were added. A listener receives the control,
   then what the event tells: `table.events.on('sort', (table, column) => …)`.
 - The events of the ready-made controls: `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
-  `closing`, `closed`. An unknown name is refused, so that a typing mistake does not stay silent.
+  `answer`, `closing`, `closed`. An unknown name is refused, so that a typing mistake does not stay silent.
 - The events of every control, told after it did its own work:
 
 | Event | What the listener receives after the control |

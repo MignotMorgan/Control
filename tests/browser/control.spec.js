@@ -264,23 +264,30 @@ test.describe('with the mouse', () => {
         await expect.poll(explorer).toEqual([0, 0, width - 100, height, true]);
     });
 
-    test('the explorer: a menu, a tree, a splitter and a table with columns', async ({ page }) => {
+    test('the explorer: a menu, a dialogue box, a tree, a splitter, a table and a drop-down list', async ({ page }) => {
         await page.goto('/examples/window.html');
         const state = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const explorer = Core.controls.find(c => c.id === 'explorer');
             if(explorer === undefined) return null;
             const [folders, files] = ['folders', 'files'].map(id => explorer.children.find(c => c.id === id));
-            return { menu: Core.popup !== null, folders: folders.items.length, width: folders.size.width,
+            return { menu: Core.popup !== null, modal: Core.modal !== null, folders: folders.items.length, width: folders.size.width,
                 files: files.items.map(item => item.name), sort: files.sortColumn === null ? null : files.sortColumn.key };
         });
-        await expect.poll(state).toEqual({ menu: false, folders: 5, width: 190, files: ['Letter.txt', 'Report.txt', 'Budget.txt'], sort: null });
+        await expect.poll(state).toEqual({ menu: false, modal: false, folders: 5, width: 190, files: ['Letter.txt', 'Report.txt', 'Budget.txt'], sort: null });
 
-        // The menu: a press on 'File' opens it, a click on its first item adds a file and closes it.
+        // The menu: a press on 'File' opens it, a click on its first item closes it and asks for a name in a dialogue box.
         await page.mouse.click(60, 86);
         expect((await state()).menu).toBe(true);
         await page.mouse.click(70, 115);
-        expect(await state()).toMatchObject({ menu: false, files: ['Letter.txt', 'Report.txt', 'Budget.txt', 'New file 1.txt'] });
+        expect(await state()).toMatchObject({ menu: false, modal: true });
+        // While the box is open, the explorer behind it does not answer.
+        await page.mouse.click(140, 230);
+        await page.mouse.click(60, 86);
+        expect(await state()).toMatchObject({ menu: false, modal: true });
+        // Enter accepts the proposed name.
+        await page.keyboard.press('Enter');
+        await expect.poll(state).toMatchObject({ modal: false, files: ['Letter.txt', 'Report.txt', 'Budget.txt', 'New file 1.txt'] });
         // A press outside an open menu only closes it.
         await page.mouse.click(60, 86);
         await page.mouse.click(120, 215);
@@ -301,6 +308,26 @@ test.describe('with the mouse', () => {
         // The table: a click on the header 'Size' asks for the sort, which the demo does.
         await page.mouse.click(286 + 220 + 80 + 45, 155);
         expect(await state()).toMatchObject({ sort: 'size', files: ['New file 1.txt', 'Letter.txt', 'Budget.txt', 'Report.txt'] });
+
+        // Deleting asks first: Escape refuses, Enter accepts.
+        await page.mouse.click(450, 186);
+        await page.mouse.click(190, 122);
+        expect((await state()).modal).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect.poll(state).toMatchObject({ modal: false, files: ['New file 1.txt', 'Letter.txt', 'Budget.txt', 'Report.txt'] });
+        await page.mouse.click(190, 122);
+        await page.keyboard.press('Enter');
+        await expect.poll(state).toMatchObject({ modal: false, files: ['Letter.txt', 'Budget.txt', 'Report.txt'] });
+
+        // The drop-down list: a press opens it over everything, a click on a row chooses the type to show.
+        await page.mouse.click(300, 122);
+        expect((await state()).menu).toBe(true);
+        await page.mouse.click(300, 137 + 3 + 24 * 2 + 12);
+        await expect.poll(state).toMatchObject({ menu: false, files: [] });
+        await page.mouse.click(300, 122);
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('Enter');
+        await expect.poll(state).toMatchObject({ menu: false, files: ['Letter.txt', 'Budget.txt', 'Report.txt'] });
     });
 
     test('two buttons held together are followed separately', async ({ page }) => {

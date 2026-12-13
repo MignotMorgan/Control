@@ -24,7 +24,7 @@ Puis ouvrir :
 
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
-- <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau ;
+- <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau, boîtes de dialogue, liste déroulante ;
 - <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
@@ -163,6 +163,35 @@ bar.menus = [{ text: "Fichier", items: [{ text: "Nouveau", onClick: () => {} }, 
   appui ne fait rien d'autre. Pour le menu d'un clic droit : `menu.show(desktop.mouse.x, desktop.mouse.y)`.
 - Pas encore là : les sous-menus, les icônes, les raccourcis affichés dans les menus.
 
+## Boîtes de dialogue, fenêtres modales et liste déroulante
+
+```js
+import { Dialog } from './Controls/controldialog.js';
+import { FactoryDropDown } from './Controls/controldropdown.js';
+
+await Dialog.message("Enregistré.");
+if(await Dialog.confirm("Supprimer ce fichier ?", { title: "Supprimer" })) remove();   // true ou false
+const name = await Dialog.prompt("Son nom :", { value: "Nouveau fichier" });            // le texte, ou null si annulé
+
+const kinds = new FactoryDropDown().create(20, 20, 150);
+kinds.items = ["Tous les types", "Texte", "Images"];
+kinds.selectedIndex = 0;
+kinds.onChange = () => show(kinds.selectedItem);
+```
+
+- Une boîte de dialogue est une fenêtre standard **modale** : tant qu'elle est ouverte, la souris et le clavier ne vont
+  qu'à elle, et les fenêtres derrière attendent, assombries. Entrée choisit son bouton par défaut, Échap son bouton d'annulation.
+- `Dialog.labels` contient les textes des boutons (`ok`, `cancel`, `yes`, `no`) : changez-les pour une autre langue,
+  par exemple `Object.assign(Dialog.labels, { yes: "Oui", no: "Non", cancel: "Annuler" })`.
+- Pour votre propre boîte : `new FactoryDialog().create()`, puis `title`, `text`, `buttons` (`[{ text, value, default, cancel }]`),
+  `prompt`, `show()`, et `onAnswer(value)` ou l'événement `answer`.
+- Toute fenêtre peut être modale : `form.modal = true`. Les fenêtres ouvertes devant elle (un menu, une autre boîte) marchent toujours.
+- La liste déroulante ouvre une liste par-dessus tout, qui peut dépasser de sa fenêtre et défile au-delà de `maxRows` (8).
+  Fermée, les flèches choisissent ; Entrée, Espace ou Alt+Bas l'ouvrent. `itemText` sert les objets, comme pour la liste.
+- `ControlPopup` (`Controls/controlpopup.js`) est la petite fenêtre qu'ouvrent le menu et la liste déroulante : utilisez-la
+  pour les vôtres (un choix de couleur, un calendrier).
+- Pas encore là : un bouton par défaut d'aspect différent, une liste déroulante dans laquelle on peut écrire.
+
 ## Dans une partie de la page
 
 Importer `runtime.js` donne toute la page à Control. Pour le mettre dans un élément, et pouvoir l'arrêter,
@@ -225,7 +254,7 @@ stop();                                                       // ou button.event
 - La méthode est appelée en premier, puis les abonnés dans l'ordre où ils ont été ajoutés. Un abonné reçoit le contrôle,
   puis ce que dit l'événement : `table.events.on('sort', (table, column) => …)`.
 - Les événements des contrôles fournis : `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
-  `closing`, `closed`. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
+  `answer`, `closing`, `closed`. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
 - Les événements de tout contrôle, dits après qu'il a fait son propre travail :
 
 | Événement | Ce que l'abonné reçoit après le contrôle |

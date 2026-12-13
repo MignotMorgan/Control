@@ -1,7 +1,8 @@
 /**
  * Two standard windows. The first is laid out by docking, like a file explorer: a menu bar and a toolbar at the
  * top, a status bar at the bottom, a tree of folders on the left, a splitter to drag, and a table of files that
- * fills what is left. Resize it: everything follows.
+ * fills what is left. Resize it: everything follows. A drop-down list chooses the type of files shown, and
+ * dialogue boxes ask for the name of a new file and before deleting one.
  */
 import '../runtime.js';
 import { Factory } from '../factory.js';
@@ -13,6 +14,8 @@ import { FactoryTree } from '../Controls/controltree.js';
 import { FactoryTable } from '../Controls/controltable.js';
 import { FactorySplitter } from '../Controls/controlsplitter.js';
 import { FactoryMenuBar } from '../Controls/controlmenu.js';
+import { FactoryDropDown } from '../Controls/controldropdown.js';
+import { Dialog } from '../Controls/controldialog.js';
 
 const file = (name, size) => ({ name, size, type: name.slice(name.lastIndexOf('.') + 1).toUpperCase() });
 const folder = (text, files = [], children = []) => ({ text, files, children, expanded: false });
@@ -46,6 +49,8 @@ toolbar.customTheme().background.color = "#f6f7f9";
 toolbar.customTheme().background.rectangle.lineWidth = 0;
 const add = put(toolbar, new FactoryButton(), [8, 6, 90, 32], { text: "New file" });
 const remove = put(toolbar, new FactoryButton(), [106, 6, 90, 32], { text: "Delete" });
+// A drop-down list: which files the table shows.
+const kinds = put(toolbar, new FactoryDropDown(), [212, 7, 130], { id: 'kinds', items: ["All types", "TXT", "PDF", "PNG", "MP3"], selectedIndex: 0 });
 
 const status = put(explorer, new FactoryLabel(), [0, 0, 100, 28, 0, 10], { dock: 'bottom', id: 'status' });
 const folders = put(explorer, new FactoryTree(), [0, 0, 190, 100], { dock: 'left', id: 'folders', roots: ROOTS });
@@ -59,7 +64,12 @@ const files = put(explorer, new FactoryTable(), [0, 0, 100, 100], { dock: 'fill'
 let created = 0;
 function show(){
     const current = folders.selectedNode;
-    files.items = current === null ? [] : current.files;
+    // With every type, the table shows the files of the folder themselves; otherwise, those of the chosen type.
+    const all = current === null ? [] : current.files;
+    const chosen = files.selectedItem;
+    files.items = kinds.selectedIndex <= 0 ? all : all.filter(item => item.type === kinds.selectedItem);
+    files.selectedIndex = files.items.indexOf(chosen);
+    if(files.sortColumn !== null) files.onSort(files.sortColumn);
     if(files.selectedIndex >= files.items.length) files.selectedIndex = -1;
     remove.enabled = files.selectedIndex !== -1;
     add.enabled = current !== null;
@@ -67,19 +77,29 @@ function show(){
     if(menuBar.menus.length > 0) menuBar.menus[0].items[1].enabled = remove.enabled;
     status.text = current === null ? "Choose a folder" : current.text + ": " + files.items.length + " file(s)";
 }
-function newFile(){
-    if(folders.selectedNode === null) return;
-    folders.selectedNode.files.push(file("New file " + (++created) + ".txt", 0));
+// A dialogue box asks for the name; while it is open, the explorer waits behind it.
+async function newFile(){
+    const target = folders.selectedNode;
+    if(target === null) return;
+    const name = await Dialog.prompt("Name of the new file:", { title: "New file", value: "New file " + (created + 1) + ".txt" });
+    if(name === null || name.trim() === "") return;
+    created++;
+    target.files.push(file(name.trim(), 0));
     show();
 }
-function deleteFile(){
-    if(files.selectedIndex === -1) return;
-    folders.selectedNode.files.splice(files.selectedIndex, 1);
+// Another one asks before deleting.
+async function deleteFile(){
+    const target = folders.selectedNode, item = files.selectedItem;
+    if(target === null || item === null) return;
+    if(!await Dialog.confirm('Delete "' + item.name + '"?', { title: "Delete" })) return;
+    const index = target.files.indexOf(item);
+    if(index !== -1) target.files.splice(index, 1);
     files.selectedIndex = -1;
     show();
 }
 folders.onChange = () => { files.selectedIndex = -1; show(); };
 files.onChange = show;
+kinds.onChange = show;
 // The table does not sort by itself: the items are sorted here, by the value of the clicked column.
 files.onSort = column => {
     const order = files.sortDescending ? -1 : 1;
