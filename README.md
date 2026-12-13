@@ -406,7 +406,9 @@ Controls.register(FactoryGauge);
 ```
 
 - The format is at version 1. It is young: it may still change before the first release.
-- Not there yet: the rich text of a text field (its plain text is written), a menu of the right click, the target of a splitter.
+- `control.write()` is the JSON of one control; `JSON.stringify(control)` gives the same, except for a rich text,
+  whose `toJSON()` is its document alone, as before.
+- Not there yet: a menu of the right click, the target of a splitter.
 
 ## How it is organised
 

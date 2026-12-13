@@ -31,7 +31,7 @@ export class ControlTabs extends Control {
     onChange(){}
     /** The pages are written with their titles, in their order: [{ title, control }]; they are its only children. */
     writeState(){
-        return { ...super.writeState(), pages: this.#pages.map(page => ({ title: page.title, control: page.control.toJSON() })), selectedIndex: this.selectedIndex };
+        return { ...super.writeState(), pages: this.#pages.map(page => ({ title: page.title, control: page.control.write() })), selectedIndex: this.selectedIndex };
     }
     writeChildren(){ return []; }
     readState(state, create){

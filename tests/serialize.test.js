@@ -19,6 +19,7 @@ import { FactorySplitter } from '../Controls/controlsplitter.js';
 import { FactoryDropDown } from '../Controls/controldropdown.js';
 import { FactoryTabs } from '../Controls/controltabs.js';
 import { FactoryText } from '../Controls/controltext.js';
+import { FactoryRichText } from '../Controls/RichText/factoryrichtext.js';
 import { FactoryMenu, FactoryMenuBar } from '../Controls/controlmenu.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
 import { FactoryDialog } from '../Controls/controldialog.js';
@@ -174,6 +175,19 @@ describe('The ready-made controls in JSON', () => {
         const copy = again(field);
         assert.deepEqual([copy.text, copy.multiline, copy.readonly, copy.placeholder, copy.maxLength], [field.text, false, true, 'Your name', 20]);
     });
+    it('a rich text keeps its document and its settings; its own toJSON still gives the document alone', () => {
+        Core.reset();
+        const form = new FactoryFormRecorder().create(0, 0, 500, 400);
+        const editor = make(new FactoryRichText(), [10, 10, 300, 200], { id: 'editor', readonly: true, placeholder: 'Write here' });
+        form.add(editor);
+        editor.setText('Hello\nworld');
+        const document = through(editor.toJSON());
+        assert.equal('type' in document, false, 'the document, not the control');
+        const json = through(form.write());
+        assert.deepEqual([json.children[0].type, json.children[0].document], ['richText', document]);
+        const copy = again(form).find('editor');
+        assert.deepEqual([copy.text, copy.readonly, copy.placeholder, through(copy.toJSON())], [editor.text, true, 'Write here', document]);
+    });
     it('tabs keep their pages, their titles and the chosen one', () => {
         const form = createForm();
         const tabs = make(new FactoryTabs(), [0, 0, 300, 200], { id: 'tabs' });
@@ -246,7 +260,7 @@ describe('Windows in JSON', () => {
 
 describe('Controls: the types and the refusals', () => {
     it('the ready-made controls are registered; menus and dialogue boxes are not written', () => {
-        for(const type of ['control', 'form', 'window', 'label', 'button', 'checkBox', 'scrollBar', 'list', 'tree', 'table', 'splitter', 'dropDown', 'tabs', 'text', 'menuBar'])
+        for(const type of ['control', 'form', 'window', 'label', 'button', 'checkBox', 'scrollBar', 'list', 'tree', 'table', 'splitter', 'dropDown', 'tabs', 'text', 'richText', 'menuBar'])
             assert.equal(Controls.has(type), true, type);
         Core.reset();
         const menu = new FactoryMenuRecorder().create();

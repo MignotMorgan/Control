@@ -9,7 +9,7 @@ import { Input, Mouse, Keyboard } from './input.js';
 
 export class Factory {
     /**
-     * The name of the kind of control this factory makes, written in the JSON of a control (control.toJSON) and
+     * The name of the kind of control this factory makes, written in the JSON of a control (control.write) and
      * read back by Controls.fromJSON (serialize.js). A factory of your own gives its name and is registered:
      * static type = 'gauge', then Controls.register(FactoryGauge). Without a name of its own, a factory keeps the
      * one it inherits. null: its controls are not written (a menu, a dialogue box: the program opens them).

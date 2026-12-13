@@ -366,7 +366,19 @@ export class ControlRichText extends Control {
         });
     }
     clear(){ return this.setText(""); }
+    /** The document alone: its text, its styles, its images. The control itself, with its place and its settings: write(). */
     toJSON(){ return this.#document.toJSON(); }
+    /** Written as a control (write, Controls.toJSON): its settings, and its document. */
+    writeState(){
+        return { ...super.writeState(), readonly: this.readonly, placeholder: this.placeholder, tabText: this.tabText, lineSpacing: this.lineSpacing,
+            selectionColor: this.selectionColor, selectionAlpha: this.selectionAlpha, placeholderColor: this.placeholderColor,
+            scrollbarColor: this.scrollbarColor, acceptsTab: this.acceptsTab, document: this.#document.toJSON() };
+    }
+    readState(state, create){
+        const { document, ...rest } = state;
+        super.readState(rest, create);
+        if(document !== undefined) this.fromJSON(document);
+    }
     /** Loads a document saved by toJSON. The history is emptied; an error leaves everything as before. */
     fromJSON(json){
         this.#document.fromJSON(json);

@@ -12,6 +12,7 @@ import { MouseRichText, KeyboardRichText } from './inputrichtext.js';
  *   editor.insertAtCursor('Hello');
  */
 export class FactoryRichText extends Factory {
+    static type = 'richText';
     createControl(){ return new ControlRichText(); }
     createDraw(control){ return new DrawRichText(control); }
     createMouse(control){ return new MouseRichText(control); }

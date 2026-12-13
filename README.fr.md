@@ -409,7 +409,9 @@ Controls.register(FactoryGauge);
 ```
 
 - Le format est à la version 1. Il est jeune : il peut encore changer avant la première publication.
-- Pas encore là : le texte enrichi d'un champ de texte (son texte brut est écrit), le menu du clic droit, la cible d'une séparation.
+- `control.write()` est le JSON d'un contrôle ; `JSON.stringify(control)` donne la même chose, sauf pour un texte enrichi,
+  dont `toJSON()` est son document seul, comme avant.
+- Pas encore là : le menu du clic droit, la cible d'une séparation.
 
 ## Organisation
 

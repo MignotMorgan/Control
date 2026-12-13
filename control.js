@@ -75,7 +75,7 @@ export class Control {
         return result;
     }
     // === JSON ===
-    // A control writes itself as plain values, and its children with it: JSON.stringify(control), or
+    // A control writes itself as plain values, and its children with it: control.write(), or
     // Controls.toJSON(control) for a file with its version; Controls.fromJSON(json) creates it again (serialize.js).
     // Functions are not written (onClick, listeners): after reading, find each control by its id, control.find(id),
     // and connect them again.
@@ -112,14 +112,14 @@ export class Control {
             this[key] = value;
         }
     }
-    /** Called by the factory once the control is created: its state at that moment is what toJSON leaves out. */
+    /** Called by the factory once the control is created: its state at that moment is what write() leaves out. */
     noteDefaults(){ this.#defaults = this.writeState(); }
     /**
      * The control in plain JSON values: its type, its place in its parent (in the page, for a window), its size,
      * its borders, what changed since its creation, its theme if it is not the default one, and its children.
      */
-    toJSON(){
-        if(typeof this.type !== 'string') throw new Error('Control.toJSON: this control' + (this.id ? ' ("' + this.id + '")' : '') + ' has no type: its factory gives none (Factory.type)');
+    write(){
+        if(typeof this.type !== 'string') throw new Error('Control.write: this control' + (this.id ? ' ("' + this.id + '")' : '') + ' has no type: its factory gives none (Factory.type)');
         const border = this.border;
         const json = { type: this.type, ...this.writePlace(), border: [border.top, border.right, border.bottom, border.left] };
         const state = this.writeState(), defaults = this.#defaults ?? {};
@@ -132,10 +132,15 @@ export class Control {
         if(children.length > 0) json.children = children;
         return json;
     }
+    /**
+     * What JSON.stringify(control) writes: the same as write(). A class may give toJSON another meaning (the rich
+     * text writes its document): write() is the one that always writes the control.
+     */
+    toJSON(){ return this.write(); }
     /** { x, y, width, height }: where it is and its size, as its factory takes them. */
     writePlace(){ return { x: this.inside.x, y: this.inside.y, width: this.size.width, height: this.size.height }; }
     /** The JSON of the children that are written: not those their parent creates itself (owned). */
-    writeChildren(){ return this.children.filter(child => !child.owned).map(child => child.toJSON()); }
+    writeChildren(){ return this.children.filter(child => !child.owned).map(child => child.write()); }
     /** The first control with this id among this one and what it contains, or null. */
     find(id){
         if(this.id === id) return this;

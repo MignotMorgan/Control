@@ -13,6 +13,7 @@ import { FactorySplitter } from './Controls/controlsplitter.js';
 import { FactoryDropDown } from './Controls/controldropdown.js';
 import { FactoryTabs } from './Controls/controltabs.js';
 import { FactoryText } from './Controls/controltext.js';
+import { FactoryRichText } from './Controls/RichText/factoryrichtext.js';
 import { FactoryMenuBar } from './Controls/controlmenu.js';
 import { FactoryWindow } from './Controls/controlwindow.js';
 
@@ -51,7 +52,7 @@ export class Controls {
 
     /** The control and what it contains: { version, control }. Refused if one of them has an unknown type. */
     static toJSON(control){
-        const json = control.toJSON();
+        const json = control.write();
         Controls.#check(json, 'control');
         return { version: VERSION, control: json };
     }
@@ -59,7 +60,7 @@ export class Controls {
      * Creates the control written by toJSON, and what it contains. A window opens in desktop; any other control
      * is returned alone, to be added to a parent. The whole JSON is checked first, and if anything fails while
      * creating, what was created is destroyed: an error leaves nothing behind.
-     * Also takes the JSON of a control alone (control.toJSON()), without its version.
+     * Also takes the JSON of a control alone (control.write()), without its version.
      */
     static fromJSON(json, desktop = Core){
         if(json === null || typeof json !== 'object') throw new TypeError('Controls.fromJSON(json): not an object');
@@ -119,4 +120,4 @@ export class Controls {
 }
 
 for(const FactoryClass of [Factory, FactoryForm, FactoryWindow, FactoryLabel, FactoryButton, FactoryCheckBox, FactoryScrollBar, FactoryList, FactoryTree,
-    FactoryTable, FactorySplitter, FactoryDropDown, FactoryTabs, FactoryText, FactoryMenuBar]) Controls.register(FactoryClass);
+    FactoryTable, FactorySplitter, FactoryDropDown, FactoryTabs, FactoryText, FactoryRichText, FactoryMenuBar]) Controls.register(FactoryClass);
