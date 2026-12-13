@@ -4,8 +4,8 @@ import { Factory } from '../factory.js';
 import { Mouse, Keyboard } from '../input.js';
 import { FactoryScrollBar } from './controlscrollbar.js';
 
-const BAR = 14;    // the width of the scroll bar, in pixels
-const MARGIN = 6;  // between the edge of a row and its text
+export const BAR = 14;    // the width of the scroll bar, in pixels
+export const MARGIN = 6;  // between the edge of a row and its text
 
 /**
  * ControlList: rows, one of which can be chosen.
@@ -19,6 +19,8 @@ const MARGIN = 6;  // between the edge of a row and its text
  *   - scrollBar (read-only): its scroll bar, hidden when everything fits; its unit is the row.
  * With the mouse: click, wheel, bar. With the keyboard: arrows, Page Up/Down, Home and End.
  * Only the visible rows are drawn.
+ * To build another control made of rows (ControlTree, ControlTable): extend it, override DrawList.drawRow(),
+ * and headerHeight() or footerHeight() to keep room above or below the rows.
  */
 export class ControlList extends Control {
     #selected = -1;
@@ -62,11 +64,22 @@ export class ControlList extends Control {
 
     /** The height of a row, in pixels. */
     lineHeight(){ return this.rowHeight > 0 ? this.rowHeight : Math.round(this.theme.text.font.size * 1.5); }
+    /** The room kept above and below the rows, in pixels: none for a list. */
+    headerHeight(){ return 0; }
+    footerHeight(){ return 0; }
+    /** What is inside the borders, without the header and the footer. */
+    #area(){
+        const rect = this.rectangle.rectangleBackground();
+        const header = this.headerHeight();
+        rect.y += header;
+        rect.height = Math.max(0, rect.height - header - this.footerHeight());
+        return rect;
+    }
     /** The number of visible rows, with the fraction of the last one. */
-    visibleRows(){ return Math.max(0, this.rectangle.rectangleBackground().height / this.lineHeight()); }
+    visibleRows(){ return this.#area().height / this.lineHeight(); }
     /** The rectangle of the rows, in the window: the list without its bar. */
     rowsRectangle(){
-        const rect = this.rectangle.rectangleBackground();
+        const rect = this.#area();
         if(this.#scrollBar.visible) rect.width -= BAR;
         return rect;
     }
@@ -91,7 +104,7 @@ export class ControlList extends Control {
     /** Sets the bar to the number of rows, the size and the theme of the list, which may have changed. */
     layout(){
         const bar = this.#scrollBar;
-        const rect = this.rectangle.rectangleBackground();
+        const rect = this.#area();
         const rows = this.visibleRows();
         bar.max = Math.max(0, this.items.length - rows);
         bar.page = rows;
@@ -161,9 +174,13 @@ export class DrawList extends DrawFlat {
                 const y = Math.round(rect.y + (i - scroll) * height);
                 if(i === selected) paint.fillRectangle(rect.x, y, rect.width, height, theme.accent);
                 else if(i === hovered) this.drawTint(rect.x, y, rect.width, height);
-                this.drawLabel(control.itemText(control.items[i]), rect.x + MARGIN, y, rect.width - 2 * MARGIN, height, 'left', i === selected ? theme.accentText : undefined);
+                this.drawRow(control.items[i], i, rect.x, y, rect.width, height, i === selected ? theme.accentText : this.theme.text.font.color);
             }
         });
+    }
+    /** What a row shows, over its background: here, the text of its item. color: the colour of the text. */
+    drawRow(item, index, x, y, width, height, color){
+        this.drawLabel(this.control.itemText(item), x + MARGIN, y, width - 2 * MARGIN, height, 'left', color);
     }
 }
 
