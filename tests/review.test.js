@@ -1,8 +1,8 @@
 /**
- * Les défauts trouvés à la relecture de Control (12 décembre 2026), chacun avec l'essai qui l'avait montré :
- * le texte enrichi rempli hors d'une fenêtre, le dessin du contrôle glissé, le dépôt au-dessus d'un enfant
- * déplaçable, le clic gauche pendant un déplacement, les thèmes qui échouaient en silence, l'état du
- * contexte après un dessin, et Move.toIn sans parent.
+ * The defects found when reviewing Control (12 December 2026), each with the test that had shown it:
+ * the rich text filled outside a window, the drawing of the dragged control, the drop above a child that can
+ * be moved, the left click during a move, the themes that failed silently, the state of the
+ * context after a drawing, and Move.toIn without a parent.
  */
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { Theme, Themes } from '../theme.js';
 import { PaintCanvas } from '../paint.js';
 import { FactoryRichText } from '../Controls/RichText/factoryrichtext.js';
 
-// Un faux contexte 2D : il garde les valeurs qu'on lui donne, mesure 10 px par caractère, et ne dessine rien.
+// A fake 2D context: it keeps the values it is given, measures 10 px per character, and draws nothing.
 function fakeContext(){
     return new Proxy({ font: '10px sans-serif', fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, globalAlpha: 1,
         measureText: text => ({ width: text.length * 10 }), getLineDash: () => [] },
@@ -40,7 +40,7 @@ function make(id, x, y, width, height, flags = {}){
     Object.assign(control, flags);
     return control;
 }
-/** Compte les dessins d'un contrôle : { all, tinted }. */
+/** Counts the drawings of a control: { all, tinted }. */
 function count(control){
     const counts = { all: 0, tinted: 0 };
     const draw = control.Draw.draw.bind(control.Draw);
@@ -50,8 +50,8 @@ function count(control){
     return counts;
 }
 
-describe('Relecture : glisser-déposer', () => {
-    it('le contrôle glissé est dessiné une fois par image, et teinté seulement pendant le glisser', () => {
+describe('Review: drag and drop', () => {
+    it('the dragged control is drawn once per frame, and tinted only during the drag', () => {
         const form = new FactoryForm().create(0, 0, 800, 600);
         const item = make('item', 400, 100, 50, 50, { canMove: true, canDrag: true });
         form.add(item);
@@ -59,20 +59,20 @@ describe('Relecture : glisser-déposer', () => {
         dispatcher.pointerMove(420, 120, 0);
         dispatcher.pointerDown('left');
         dispatcher.frame();
-        assert.deepEqual(counts, { all: 1, tinted: 0 });       // appui sans mouvement
+        assert.deepEqual(counts, { all: 1, tinted: 0 });       // press without a move
         dispatcher.pointerMove(300, 150, 1);
         counts.all = 0;
         dispatcher.frame();
-        assert.deepEqual(counts, { all: 1, tinted: 1 });       // glisser en cours
+        assert.deepEqual(counts, { all: 1, tinted: 1 });       // drag in progress
         const other = new FactoryForm().create(900, 0, 100, 100);
         counts.all = 0; counts.tinted = 0;
         dispatcher.frame();
-        assert.deepEqual(counts, { all: 1, tinted: 1 });       // une autre fenêtre ne le redessine pas
+        assert.deepEqual(counts, { all: 1, tinted: 1 });       // another window does not draw it again
         other.dispose();
         dispatcher.pointerUp('left');
     });
 
-    it('un contrôle se dépose dans un conteneur même au-dessus d\'un enfant déplaçable', () => {
+    it('a control drops into a container even above a child that can be moved', () => {
         const form = new FactoryForm().create(0, 0, 800, 600);
         const box = make('box', 100, 100, 300, 300, { canDrop: true });
         form.add(box);
@@ -88,7 +88,7 @@ describe('Relecture : glisser-déposer', () => {
         assert.equal(item.parent, box);
     });
 
-    it('le contrôle glissé et la cible sont prévenus : enter, over, leave, puis drop', () => {
+    it('the dragged control and the target are told: enter, over, leave, then drop', () => {
         const form = new FactoryForm().create(0, 0, 800, 600);
         const box = make('box', 100, 100, 200, 200, { canDrop: true });
         const other = make('other', 100, 350, 200, 200, { canDrop: true });
@@ -102,9 +102,9 @@ describe('Relecture : glisser-déposer', () => {
             }
         dispatcher.pointerMove(520, 120, 0);
         dispatcher.pointerDown('left');
-        dispatcher.pointerMove(480, 120, 1);          // dans la fenêtre, hors de toute cible
-        dispatcher.pointerMove(200, 200, 1);          // dans box
-        dispatcher.pointerMove(200, 450, 1);          // dans other
+        dispatcher.pointerMove(480, 120, 1);          // in the window, outside every target
+        dispatcher.pointerMove(200, 200, 1);          // in box
+        dispatcher.pointerMove(200, 450, 1);          // in other
         dispatcher.pointerUp('left');
         assert.deepEqual(log, [
             'item Drag.enter', 'box Drop.enter', 'item Drag.over', 'box Drop.over',
@@ -114,7 +114,7 @@ describe('Relecture : glisser-déposer', () => {
         assert.equal(item.parent, other);
     });
 
-    it('un glisser refusé prévient la cible qu\'il la quitte', () => {
+    it('a refused drag tells the target that it leaves it', () => {
         const form = new FactoryForm().create(0, 0, 800, 600);
         const box = make('box', 100, 100, 200, 200, { canDrop: true });
         const item = make('item', 500, 100, 50, 50, { canMove: true, canDrag: true });
@@ -131,7 +131,7 @@ describe('Relecture : glisser-déposer', () => {
         assert.equal(item.parent, form);
     });
 
-    it('un clic gauche n\'arrête pas un déplacement fait au bouton droit', () => {
+    it('a left click does not stop a move made with the right button', () => {
         const form = new FactoryForm().create(0, 0, 800, 600);
         const control = make('c', 100, 100, 100, 100, { canMove: true });
         form.add(control);
@@ -142,52 +142,52 @@ describe('Relecture : glisser-déposer', () => {
         dispatcher.pointerUp('left');
         assert.equal(Core.transformation.control, control);
         dispatcher.pointerMove(200, 200, 2);
-        assert.deepEqual([control.Absolute.x, control.Absolute.y], [160, 160]);    // la fenêtre a 10 px de bordure
+        assert.deepEqual([control.Absolute.x, control.Absolute.y], [160, 160]);    // the window has a 10 px border
         dispatcher.pointerUp('right');
         assert.equal(Core.transformation.control, null);
     });
 });
 
-describe('Relecture : texte enrichi', () => {
-    it('un texte inséré avant d\'être posé dans une fenêtre est mesuré une fois la fenêtre là', () => {
+describe('Review: rich text', () => {
+    it('a text inserted before being placed in a window is measured once the window is there', () => {
         const form = new FactoryForm().create(0, 0, 800, 600);
         const editor = new FactoryRichText().create(20, 20, 400, 300);
-        editor.insertAtCursor('Bonjour le monde');
+        editor.insertAtCursor('Hello everybody');
         assert.equal(editor.layoutLines[0].width, 0);
         form.add(editor);
         editor.layout();
         assert.ok(editor.layoutLines[0].width > 0);
         const posed = new FactoryRichText().create(20, 20, 400, 300);
         form.add(posed);
-        posed.insertAtCursor('Bonjour le monde');
+        posed.insertAtCursor('Hello everybody');
         assert.equal(editor.layoutLines[0].width, posed.layoutLines[0].width);
     });
 });
 
-describe('Relecture : thèmes', () => {
-    it('un nom inconnu rend null, un nom déjà pris lève une erreur', () => {
-        assert.equal(Themes.get('relecture-inconnu'), null);
-        assert.equal(Themes.has('relecture-inconnu'), false);
-        const first = Themes.add(new Theme('relecture-bleu'));
-        assert.equal(Themes.get('relecture-bleu'), first);
-        assert.throws(() => Themes.add(new Theme('relecture-bleu')), /already exists/);
-        assert.equal(Themes.get('relecture-bleu'), first);
+describe('Review: themes', () => {
+    it('an unknown name returns null, a name already taken throws', () => {
+        assert.equal(Themes.get('review-unknown'), null);
+        assert.equal(Themes.has('review-unknown'), false);
+        const first = Themes.add(new Theme('review-bleu'));
+        assert.equal(Themes.get('review-bleu'), first);
+        assert.throws(() => Themes.add(new Theme('review-bleu')), /already exists/);
+        assert.equal(Themes.get('review-bleu'), first);
     });
 
-    it('remove retire un thème partagé, mais pas celui par défaut', () => {
-        Themes.add(new Theme('relecture-rouge'));
-        assert.equal(Themes.remove('relecture-rouge'), true);
-        assert.equal(Themes.remove('relecture-rouge'), false);
-        assert.equal(Themes.has('relecture-rouge'), false);
+    it('remove removes a shared theme, but not the default one', () => {
+        Themes.add(new Theme('review-rouge'));
+        assert.equal(Themes.remove('review-rouge'), true);
+        assert.equal(Themes.remove('review-rouge'), false);
+        assert.equal(Themes.has('review-rouge'), false);
         assert.throws(() => Themes.remove(Themes.default.name), /default/);
         assert.equal(Themes.get(Themes.default.name), Themes.default);
     });
 
-    it('un thème posé refuse une base inconnue, sans rien changer', () => {
+    it('a theme laid over another refuses an unknown base, without changing anything', () => {
         const theme = Themes.default.derive();
         theme.background.color = '#123456';
         const json = theme.toJSON();
-        json.base = 'relecture-absente';
+        json.base = 'review-missing';
         json.background.color = '#654321';
         assert.throws(() => theme.fromJSON(json), /unknown base/);
         assert.equal(theme.background.color, '#123456');
@@ -195,8 +195,8 @@ describe('Relecture : thèmes', () => {
     });
 });
 
-describe('Relecture : dessin et déplacement', () => {
-    it('strokeRectangle, drawLine et drawText rendent le contexte comme ils l\'ont trouvé', () => {
+describe('Review: drawing and moving', () => {
+    it('strokeRectangle, drawLine and drawText leave the context as they found it', () => {
         const paint = new PaintCanvas(0, 0, 100, 100);
         const context = paint.context;
         context.strokeStyle = '#111111'; context.lineWidth = 3; context.fillStyle = '#222222'; context.font = '9px serif';
@@ -206,7 +206,7 @@ describe('Relecture : dessin et déplacement', () => {
         assert.deepEqual([context.strokeStyle, context.lineWidth, context.fillStyle, context.font], ['#111111', 3, '#222222', '9px serif']);
     });
 
-    it('Move.toIn sans parent place le contrôle comme Move.to', () => {
+    it('Move.toIn without a parent places the control like Move.to', () => {
         const control = make('seul', 0, 0, 10, 10);
         control.Move.toIn(5, 7);
         assert.deepEqual([control.Absolute.x, control.Absolute.y, control.Inside.x, control.Inside.y], [5, 7, 5, 7]);

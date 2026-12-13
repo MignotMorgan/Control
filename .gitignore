@@ -14,7 +14,7 @@ build/
 out/
 coverage/
 
-# Tests dans un navigateur
+# Browser tests
 test-results/
 playwright-report/
 

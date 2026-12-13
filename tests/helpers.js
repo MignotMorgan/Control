@@ -1,10 +1,10 @@
-/** Outils communs aux tests : une fenêtre sans navigateur, dont le pinceau note ce qu'on lui demande. */
+/** Tools shared by the tests: a window without a browser, whose painter records what it is asked. */
 import { Core } from '../core.js';
 import { Factory } from '../factory.js';
 import { FactoryForm } from '../form.js';
 import { Paint } from '../paint.js';
 
-/** Un pinceau qui ne dessine rien : il note ses appels, [['fillRectangle', x, y, …], …]. */
+/** A painter that draws nothing: it records its calls, [['fillRectangle', x, y, …], …]. */
 export class PaintRecorder extends Paint {
     calls = [];
     #note(name, values){ this.calls.push([name, ...values]); }
@@ -25,7 +25,7 @@ export class PaintRecorder extends Paint {
     dispose(){ this.#note('dispose', []); }
     open(){ this.#note('open', []); }
     close(){ this.#note('close', []); }
-    /** Les appels de ce nom, sans le nom. */
+    /** The calls with this name, without the name. */
     named(name){ return this.calls.filter(call => call[0] === name).map(call => call.slice(1)); }
 }
 
@@ -33,12 +33,12 @@ class FactoryFormRecorder extends FactoryForm {
     createPaint(){ return new PaintRecorder(); }
 }
 
-/** Remet Core à zéro et crée une fenêtre de 600 × 400 en (100, 50), bords de 10. */
+/** Resets Core and creates a window of 600 × 400 at (100, 50), borders of 10. */
 export function createForm(flags = {}){
     Core.reset();
     return configure(new FactoryFormRecorder().create(100, 50, 600, 400), 'form', flags);
 }
-/** Un contrôle de la taille donnée, bords de 10, rangé dans parent s'il est donné. */
+/** A control of the given size, borders of 10, put in parent if it is given. */
 export function createControl(parent, id, x, y, width, height, flags = {}){
     const control = configure(new Factory().create(x, y, width, height), id, flags);
     if(parent !== null) parent.add(control);
@@ -49,8 +49,8 @@ function configure(control, id, flags){
     return Object.assign(control, flags);
 }
 
-/** [x, y, largeur, hauteur] dans la fenêtre. */
+/** [x, y, width, height] in the window. */
 export function box(control){ return [control.Absolute.x, control.Absolute.y, control.Size.width, control.Size.height]; }
-/** [x, y] dans le parent. */
+/** [x, y] in the parent. */
 export function inside(control){ return [control.Inside.x, control.Inside.y]; }
 export function ids(list){ return list.map(control => control.id); }

@@ -1,8 +1,8 @@
 /**
- * Le doigt, vu du répartiteur : l'appui long qui vaut le bouton droit, les bords plus faciles
- * à saisir, le geste interrompu. Sans navigateur : c'est runtime.test.js qui vérifie les événements.
+ * The finger, seen from the dispatcher: the long press that counts as the right button, the edges easier
+ * to grab, the interrupted gesture. Without a browser: runtime.test.js checks the events.
  *
- * La fenêtre est en (100, 50), 600 × 400, bords de 10. Dans la page, le contrôle c est en (210, 160), 200 × 160.
+ * The window is at (100, 50), 600 × 400, borders of 10. In the page, control c is at (210, 160), 200 × 160.
  */
 import { describe, it as nodeIt } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,15 +19,15 @@ function scene(){
     dispatcher = new Dispatcher();
 }
 const it = (name, fn) => nodeIt(name, () => { scene(); fn(); });
-/** Un doigt posé en (x, y) assez longtemps. */
+/** A finger held at (x, y) long enough. */
 function hold(x, y){
     dispatcher.pointerDown('left', x, y);
     return dispatcher.longPress();
 }
 const slide = (x, y) => dispatcher.pointerMove(x, y, 2);
 
-describe('Appui long : déplacer', () => {
-    it('le contrôle suit le doigt', () => {
+describe('Long press: moving', () => {
+    it('the control follows the finger', () => {
         c.canMove = true;
         assert.equal(hold(310, 240), true);
         slide(330, 250);
@@ -35,13 +35,13 @@ describe('Appui long : déplacer', () => {
         assert.deepEqual(calls, ['leftDown', 'leftUp', 'rightDown']);
     });
 
-    it('un contrôle qui ne se déplace pas fait déplacer sa fenêtre', () => {
+    it('a control that cannot be moved has its window moved', () => {
         form.canMove = true;
         hold(310, 240); slide(330, 250);
         assert.deepEqual([form.Inside.x, form.Inside.y], [120, 60]);
     });
 
-    it('un contrôle à glisser-déposer ne reçoit ni clic ni dépôt, et se déplace', () => {
+    it('a drag and drop control receives neither click nor drop, and moves', () => {
         c.canMove = true; c.canDrag = true; form.canDrop = true;
         assert.equal(hold(310, 240), true);
         assert.deepEqual([calls, Core.dragdrop.control], [['rightDown'], null]);
@@ -50,7 +50,7 @@ describe('Appui long : déplacer', () => {
         assert.deepEqual(calls, ['rightDown', 'rightUp']);
     });
 
-    it('rien ne change hors de tout contrôle, sans appui, ou pendant un glisser-déposer', () => {
+    it('nothing changes outside every control, without a press, or during a drag and drop', () => {
         assert.equal(dispatcher.longPress(), false);
         assert.equal(hold(5000, 5000), false);
         assert.equal(Core.mouse.left, true);
@@ -62,18 +62,18 @@ describe('Appui long : déplacer', () => {
     });
 });
 
-describe('Appui long : redimensionner', () => {
-    it('le bord se saisit à 20 pixels, et garde sa distance au doigt', () => {
+describe('Long press: resizing', () => {
+    it('the edge is grabbed from 20 pixels away, and keeps its distance to the finger', () => {
         c.canResize = true;
-        hold(395, 240);                       // le bord droit est en 410
+        hold(395, 240);                       // the right edge is at 410
         assert.equal(Core.transformation.resize, true);
         slide(395, 240);
-        assert.deepEqual(box(c), [110, 110, 200, 160], 'sans mouvement, rien ne saute');
+        assert.deepEqual(box(c), [110, 110, 200, 160], 'without a move, nothing jumps');
         slide(425, 240);
         assert.deepEqual(box(c), [110, 110, 230, 160]);
     });
 
-    it('les quatre bords', () => {
+    it('the four edges', () => {
         for(const [x, y, expected] of [[225, 240, [120, 110, 190, 160]], [395, 240, [110, 110, 210, 160]], [310, 175, [110, 115, 200, 155]], [310, 305, [110, 110, 200, 165]]]){
             scene(); c.canResize = true;
             hold(x, y); slide(x + 10, y + 5);
@@ -81,7 +81,7 @@ describe('Appui long : redimensionner', () => {
         }
     });
 
-    it('la fenêtre aussi, par un coin', () => {
+    it('the window too, by a corner', () => {
         form.canResize = true;
         hold(112, 62); slide(102, 57);
         assert.deepEqual([form.Inside.x, form.Inside.y, form.Size.width, form.Size.height], [90, 45, 610, 405]);
@@ -90,13 +90,13 @@ describe('Appui long : redimensionner', () => {
         assert.deepEqual([form.Inside.x, form.Inside.y, form.Size.width, form.Size.height], [100, 50, 610, 405]);
     });
 
-    it('un petit contrôle garde un milieu par où le déplacer', () => {
+    it('a small control keeps a middle to be moved by', () => {
         const small = createControl(form, 'small', 400, 100, 40, 40, { canMove: true, canResize: true });
         hold(530, 180);
         assert.deepEqual([Core.transformation.control, Core.transformation.resize], [small, false]);
     });
 
-    it('la souris garde son bord de 5 pixels, et le bord vient sous elle, même après un appui long', () => {
+    it('the mouse keeps its 5 pixel edge, and the edge comes under it, even after a long press', () => {
         c.canResize = true;
         hold(395, 240); dispatcher.pointerUp('right', 395, 240);
         dispatcher.pointerMove(395, 240, 0);
@@ -106,14 +106,14 @@ describe('Appui long : redimensionner', () => {
     });
 });
 
-describe('Geste interrompu et doigt levé', () => {
-    it('un contrôle saisi mais pas encore glissé ne reçoit pas de clic', () => {
+describe('Interrupted gesture and lifted finger', () => {
+    it('a control grabbed but not yet dragged receives no click', () => {
         c.canDrag = true;
         dispatcher.pointerDown('left', 310, 240); dispatcher.pointerCancel();
         assert.deepEqual([calls, Core.mouse.left, Core.dragdrop.control], [[], false, null]);
     });
 
-    it('un contrôle retiré pendant qu\'on le glisse ne revient pas', () => {
+    it('a control removed while it is dragged does not come back', () => {
         c.canDrag = true;
         dispatcher.pointerDown('left', 310, 240); dispatcher.pointerMove(330, 240, 1);
         form.Lineage.remove(c);
@@ -121,7 +121,7 @@ describe('Geste interrompu et doigt levé', () => {
         assert.deepEqual([c.form, Core.dragdrop.control, Core.mouse.left], [null, null, false]);
     });
 
-    it('pointerLeave : le contrôle survolé est quitté une seule fois', () => {
+    it('pointerLeave: the hovered control is left only once', () => {
         dispatcher.pointerMove(310, 240, 0);
         dispatcher.pointerLeave(); dispatcher.pointerLeave();
         assert.deepEqual([calls, Core.mousehover.control], [['leave'], null]);

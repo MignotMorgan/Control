@@ -1,11 +1,11 @@
 /**
- * Le pinceau ne peint que ce qui change : entre begin() et end(), les ordres de dessin sont notés et comparés
- * à ceux de l'image précédente ; l'image n'est peinte que si elle diffère.
+ * The painter only paints what changes: between begin() and end(), the drawing orders are recorded and compared
+ * with those of the previous frame; the frame is only painted if it differs.
  */
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-// Un faux canvas : son contexte note ce qui est peint, [['fillRect', x, y, …], …].
+// A fake canvas: its context records what is painted, [['fillRect', x, y, …], …].
 let fontListeners = [];
 function fakeCanvas(){
     const calls = [];
@@ -32,7 +32,7 @@ globalThis.document = {
 
 const { Paint, PaintCanvas } = await import('../paint.js');
 
-/** Un support de test : chaque méthode render… note son appel dans painted. */
+/** A test surface: each render… method records its call in painted. */
 class PaintList extends Paint {
     painted = [];
     failing = false;
@@ -49,7 +49,7 @@ class PaintList extends Paint {
     renderClipEnd(){ this.#note('clipEnd', []); }
     renderImage(...values){ this.#note('image', values); }
     renderImagePart(...values){ this.#note('imagePart', values); }
-    /** Une image : draw dessine ; renvoie ce qui a été peint. */
+    /** A frame: draw draws; returns what was painted. */
     frame(draw){
         this.painted = [];
         this.begin();
@@ -59,12 +59,12 @@ class PaintList extends Paint {
     }
 }
 
-describe('Paint : une image est notée, puis peinte seulement si elle diffère', () => {
+describe('Paint: a frame is recorded, then painted only if it differs', () => {
     let paint;
     const scene = (color = 'red') => p => { p.fillRectangle(1, 2, 3, 4, color); p.drawLine(0, 0, 5, 5); };
     beforeEach(() => { paint = new PaintList(); });
 
-    it('rien n\'est peint avant end() ; la première image est peinte en entier, dans l\'ordre', () => {
+    it('nothing is painted before end(); the first frame is painted in full, in order', () => {
         paint.begin();
         paint.clear();
         paint.fillRectangle(1, 2, 3, 4, 'red');
@@ -73,19 +73,19 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         assert.deepEqual(paint.painted, [['clear'], ['fillRectangle', 1, 2, 3, 4, 'red']]);
     });
 
-    it('une image pareille à la précédente n\'est pas peinte', () => {
+    it('a frame identical to the previous one is not painted', () => {
         assert.equal(paint.frame(scene()).length, 3);
         assert.deepEqual(paint.frame(scene()), []);
         assert.deepEqual(paint.frame(scene()), []);
     });
 
-    it('une seule valeur changée fait peindre toute l\'image', () => {
+    it('a single changed value has the whole frame painted', () => {
         paint.frame(scene());
         assert.deepEqual(paint.frame(scene('blue')), [['clear'], ['fillRectangle', 1, 2, 3, 4, 'blue'], ['line', 0, 0, 5, 5, 'black', 1]]);
         assert.deepEqual(paint.frame(scene('blue')), []);
     });
 
-    it('un ordre en plus, en moins, ou un autre ordre aux mêmes valeurs font peindre l\'image', () => {
+    it('one order more, one less, or another order with the same values have the frame painted', () => {
         paint.frame(scene());
         assert.equal(paint.frame(p => { scene()(p); p.drawLine(1, 1, 2, 2); }).length, 4);
         assert.equal(paint.frame(scene()).length, 3);
@@ -95,7 +95,7 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         assert.deepEqual(paint.frame(() => {}), []);
     });
 
-    it('une police modifiée sur place se voit ; un texte vide n\'est pas un ordre', () => {
+    it('a font modified in place is noticed; an empty text is not an order', () => {
         const font = { family: 'Arial', size: 12, style: 'bold', color: '#000' };
         const text = p => { p.drawText(5, 6, 'abc', font); p.drawText(0, 0, '', font); p.drawText(7, 8, 'def'); };
         assert.deepEqual(paint.frame(text), [['clear'], ['text', 5, 6, 'abc', 'bold', 12, 'Arial', '#000'], ['text', 7, 8, 'def']]);
@@ -107,7 +107,7 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         assert.deepEqual(paint.frame(text), []);
     });
 
-    it('un cadre stylé est noté avec ses tirets', () => {
+    it('a styled frame is recorded with its dashes', () => {
         const options = { color: 'blue', lineWidth: 3, dash: [4, 2], dashOffset: 1 };
         const frame = p => p.strokeRectangleStyled(1, 2, 3, 4, options);
         assert.deepEqual(paint.frame(frame)[1], ['styled', 1, 2, 3, 4, 'blue', 3, 1, 4, 2]);
@@ -117,7 +117,7 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         assert.deepEqual(paint.frame(p => p.strokeRectangleStyled(1, 2, 3, 4))[1], ['styled', 1, 2, 3, 4, 'black', 2, 0]);
     });
 
-    it('l\'opacité et la découpe entourent ce qu\'elles contiennent, même si le dessin lève une erreur', () => {
+    it('the opacity and the clip surround what they contain, even if the drawing throws', () => {
         const painted = paint.frame(p => {
             p.withAlpha(0.5, () => p.fillRectangle(0, 0, 1, 1, 'red'));
             p.clipRectangle(1, 2, 3, 4, () => p.fillRectangle(0, 0, 2, 2, 'blue'));
@@ -127,14 +127,14 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         assert.deepEqual(paint.painted.map(order => order[0]), ['clear', 'clip', 'alpha', 'alphaEnd', 'clipEnd']);
     });
 
-    it('invalidate() fait peindre la prochaine image, une fois', () => {
+    it('invalidate() has the next frame painted, once', () => {
         paint.frame(scene());
         paint.invalidate();
         assert.equal(paint.frame(scene()).length, 3);
         assert.deepEqual(paint.frame(scene()), []);
     });
 
-    it('hors d\'une image, un ordre est peint tout de suite, et l\'image suivante est repeinte', () => {
+    it('outside a frame, an order is painted right away, and the next frame is repainted', () => {
         paint.frame(scene());
         paint.painted = [];
         paint.fillRectangle(9, 9, 1, 1, 'green');
@@ -143,7 +143,7 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         assert.deepEqual(paint.frame(scene()), []);
     });
 
-    it('direct() peint ce qui est noté, puis chaque ordre tout de suite ; l\'image suivante est repeinte', () => {
+    it('direct() paints what is recorded, then each order right away; the next frame is repainted', () => {
         paint.frame(scene());
         paint.painted = [];
         paint.begin();
@@ -154,14 +154,14 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         paint.drawLine(0, 0, 5, 5);
         assert.equal(paint.painted.length, 3);
         paint.end();
-        assert.equal(paint.painted.length, 3, 'end() ne repeint pas une image déjà peinte');
+        assert.equal(paint.painted.length, 3, 'end() does not repaint a frame already painted');
         assert.equal(paint.frame(scene()).length, 3);
         assert.deepEqual(paint.frame(scene()), []);
         paint.direct();
-        assert.deepEqual(paint.painted, [], 'hors d\'une image, direct() ne fait rien');
+        assert.deepEqual(paint.painted, [], 'outside a frame, direct() does nothing');
     });
 
-    it('une image dont on ne sait rien est tenue pour toujours changée ; un support peut dire sa version', () => {
+    it('an image nothing is known about is considered as always changed; a surface can tell its version', () => {
         const image = { src: 'a.png' };
         const picture = p => { p.drawImage(image, 1, 2, 3, 4); p.drawImagePart(image, 0, 0, 8, 8, 1, 2, 3, 4); };
         assert.equal(paint.frame(picture).length, 3);
@@ -170,12 +170,12 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         assert.deepEqual(paint.frame(picture), [['clear'], ['image', image, 1, 2, 3, 4, 'a.png'], ['imagePart', image, 0, 0, 8, 8, 1, 2, 3, 4, 'a.png']]);
         assert.deepEqual(paint.frame(picture), []);
         image.src = 'b.png';
-        assert.equal(paint.frame(picture).length, 3, 'la même image, à une autre adresse');
+        assert.equal(paint.frame(picture).length, 3, 'the same image, at another address');
         const other = { src: 'b.png' };
-        assert.equal(paint.frame(p => { p.drawImage(other, 1, 2, 3, 4); p.drawImagePart(image, 0, 0, 8, 8, 1, 2, 3, 4); }).length, 3, 'une autre image, à la même adresse');
+        assert.equal(paint.frame(p => { p.drawImage(other, 1, 2, 3, 4); p.drawImagePart(image, 0, 0, 8, 8, 1, 2, 3, 4); }).length, 3, 'another image, at the same address');
     });
 
-    it('une peinture qui échoue est refaite à l\'image suivante', () => {
+    it('a paint that fails is done again at the next frame', () => {
         paint.failing = true;
         assert.throws(() => paint.frame(scene()), /paint failed/);
         paint.failing = false;
@@ -183,7 +183,7 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
         assert.deepEqual(paint.frame(scene()), []);
     });
 
-    it('un support qui remplace un ordre de dessin peint tout de suite, comme avant', () => {
+    it('a surface that replaces a drawing order paints right away, as before', () => {
         paint.fillRectangle = (...values) => paint.painted.push(['mine', ...values]);
         paint.begin();
         paint.fillRectangle(1, 2, 3, 4, 'red');
@@ -192,7 +192,7 @@ describe('Paint : une image est notée, puis peinte seulement si elle diffère',
     });
 });
 
-describe('PaintCanvas : le canvas n\'est repeint que si l\'image change', () => {
+describe('PaintCanvas: the canvas is only repainted if the frame changes', () => {
     let paint, calls;
     const named = name => calls.filter(call => call[0] === name);
     function frame(draw = p => p.fillRectangle(1, 2, 3, 4, 'red')){
@@ -209,14 +209,14 @@ describe('PaintCanvas : le canvas n\'est repeint que si l\'image change', () => 
         calls = paint.canvas.calls;
     });
 
-    it('au repos, rien n\'est effacé ni peint', () => {
+    it('at rest, nothing is cleared nor painted', () => {
         assert.deepEqual(frame(), ['clearRect', 'fillRect']);
         assert.deepEqual(frame(), []);
         assert.deepEqual(frame(), []);
         assert.deepEqual(frame(p => p.fillRectangle(1, 2, 3, 5, 'red')), ['clearRect', 'fillRect']);
     });
 
-    it('un canvas retaillé, ou une densité d\'écran qui change, fait repeindre', () => {
+    it('a resized canvas, or a screen density that changes, causes a repaint', () => {
         frame();
         paint.resize(320, 200);
         assert.deepEqual(frame().filter(name => name === 'fillRect'), ['fillRect']);
@@ -227,7 +227,7 @@ describe('PaintCanvas : le canvas n\'est repeint que si l\'image change', () => 
         assert.deepEqual(frame(), []);
     });
 
-    it('lire context, c\'est peindre soi-même : ce qui est noté est peint, et la suite l\'est tout de suite', () => {
+    it('reading context means painting yourself: what is recorded is painted, and the rest right away', () => {
         frame();
         calls.length = 0;
         paint.begin();
@@ -239,11 +239,11 @@ describe('PaintCanvas : le canvas n\'est repeint que si l\'image change', () => 
         paint.fillRectangle(5, 5, 1, 1, 'blue');
         assert.equal(named('fillRect').length, 2);
         paint.end();
-        assert.deepEqual(frame(), ['clearRect', 'fillRect'], 'l\'image suivante est repeinte');
+        assert.deepEqual(frame(), ['clearRect', 'fillRect'], 'the next frame is repainted');
         assert.deepEqual(frame(), []);
     });
 
-    it('une police de la page qui finit de charger fait repeindre', () => {
+    it('a font of the page that finishes loading causes a repaint', () => {
         frame();
         assert.equal(fontListeners.length, 1);
         fontListeners[0]();
@@ -251,7 +251,7 @@ describe('PaintCanvas : le canvas n\'est repeint que si l\'image change', () => 
         assert.deepEqual(frame(), []);
     });
 
-    it('un contexte rendu par le navigateur est remis à l\'échelle et repeint', () => {
+    it('a context given back by the browser is scaled again and repainted', () => {
         globalThis.devicePixelRatio = 2;
         frame();
         frame();
@@ -260,7 +260,7 @@ describe('PaintCanvas : le canvas n\'est repeint que si l\'image change', () => 
         assert.deepEqual(frame(), ['clearRect', 'fillRect']);
     });
 
-    it('l\'opacité est rendue après withAlpha, y compris imbriquée', () => {
+    it('the opacity is restored after withAlpha, nested ones included', () => {
         const context = paint.canvas.context;
         const seen = [];
         frame(p => p.withAlpha(0.5, () => p.withAlpha(0.2, () => p.fillRectangle(0, 0, 1, 1))));
@@ -269,7 +269,7 @@ describe('PaintCanvas : le canvas n\'est repeint que si l\'image change', () => 
         assert.deepEqual([...seen, context.globalAlpha], [0.5, 0.2, 0.5, 1]);
     });
 
-    it('une peinture interrompue par une erreur ne laisse ni opacité ni découpe en place', () => {
+    it('a paint interrupted by an error leaves neither opacity nor clip in place', () => {
         const context = paint.canvas.context;
         context.drawImage = () => { throw new Error('broken image'); };
         assert.throws(() => frame(p => p.withAlpha(0.3, () => p.clipRectangle(0, 0, 5, 5, () => p.drawImage({}, 0, 0, 5, 5)))), /broken image/);
@@ -277,7 +277,7 @@ describe('PaintCanvas : le canvas n\'est repeint que si l\'image change', () => 
         assert.deepEqual([named('save').length, named('restore').length], [1, 1]);
     });
 
-    it('détruit pendant son image, le pinceau ne peint plus et n\'écoute plus', () => {
+    it('destroyed during its frame, the painter no longer paints nor listens', () => {
         const canvas = paint.canvas;
         assert.ok(canvas.listening('contextrestored'));
         calls.length = 0;

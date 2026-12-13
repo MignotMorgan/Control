@@ -1,4 +1,4 @@
-/** Les contrôles de base : l'étiquette, le bouton, la case à cocher ; et le clic et les touches dont ils se servent. */
+/** The basic controls: the label, the button, the check box; and the click and the keys they use. */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Core } from '../core.js';
@@ -8,13 +8,13 @@ import { FactoryButton } from '../Controls/controlbutton.js';
 import { FactoryCheckBox } from '../Controls/controlcheckbox.js';
 import { createForm, createControl } from './helpers.js';
 
-// La fenêtre est en (100, 50), bords de 10 : un contrôle posé en (x, y) est en (110 + x, 60 + y) dans la page.
+// The window is at (100, 50), edges of 10: a control placed at (x, y) is at (110 + x, 60 + y) in the page.
 let form, dispatcher;
 function scene(){
     form = createForm();
     dispatcher = new Dispatcher();
 }
-/** Ajoute un contrôle de cette fabrique, en (20, 20), 100 × 30 ; il est sous (140, 90) dans la page. */
+/** Adds a control from this factory, at (20, 20), 100 × 30; it is under (140, 90) in the page. */
 function put(factory, flags = {}, x = 20, y = 20){
     const control = Object.assign(factory.create(x, y, 100, 30), flags);
     form.add(control);
@@ -24,15 +24,15 @@ const ON = [140, 90];
 const OFF = [400, 300];
 const keys = (key, ...mods) => ({ key, keyCode: 0, shift: mods.includes('shift'), ctrl: mods.includes('ctrl'), alt: mods.includes('alt'), meta: mods.includes('meta'), capslock: null, repeat: mods.includes('repeat') });
 function click(at = ON){ dispatcher.pointerDown('left', ...at); dispatcher.pointerUp('left', ...at); }
-/** Les ordres de dessin d'une image. */
+/** The drawing orders of a frame. */
 function drawn(){
     form.Paint.calls = [];
     dispatcher.frame();
     return form.Paint;
 }
 
-describe('Mouse.click : appuyer et relâcher sur le même contrôle', () => {
-    /** Note les appels du contrôle posé sous ON. */
+describe('Mouse.click: pressing and releasing on the same control', () => {
+    /** Records the calls of the control placed under ON. */
     function spied(flags = {}){
         scene();
         const control = createControl(form, 'c', 20, 20, 100, 30, flags);
@@ -40,19 +40,19 @@ describe('Mouse.click : appuyer et relâcher sur le même contrôle', () => {
         for(const name of ['leftDown', 'leftUp', 'click']) control.Mouse[name] = () => calls.push(name);
         return { control, calls };
     }
-    it('un clic vient après leftDown et leftUp', () => {
+    it('a click comes after leftDown and leftUp', () => {
         const { calls } = spied();
         click();
         assert.deepEqual(calls, ['leftDown', 'leftUp', 'click']);
         assert.equal(Core.mouse.leftControl, null);
     });
-    it('appuyer dessus et relâcher ailleurs, ou l\'inverse, n\'est pas un clic', () => {
+    it('pressing on it and releasing elsewhere, or the opposite, is not a click', () => {
         const { calls } = spied();
         dispatcher.pointerDown('left', ...ON); dispatcher.pointerUp('left', ...OFF);
         dispatcher.pointerDown('left', ...OFF); dispatcher.pointerUp('left', ...ON);
         assert.deepEqual(calls, ['leftDown', 'leftUp']);
     });
-    it('un appui long, un geste interrompu, un relâchement perdu ou la perte du focus ne sont pas des clics', () => {
+    it('a long press, an interrupted gesture, a lost release or the loss of the focus are not clicks', () => {
         for(const end of [() => { dispatcher.longPress(); dispatcher.pointerUp('right', ...ON); }, () => dispatcher.pointerCancel(),
             () => dispatcher.pointerMove(...ON, 0), () => dispatcher.blur()]){
             const { calls } = spied();
@@ -62,12 +62,12 @@ describe('Mouse.click : appuyer et relâcher sur le même contrôle', () => {
             assert.equal(Core.mouse.leftControl, null);
         }
     });
-    it('un autre bouton n\'est pas un clic', () => {
+    it('another button is not a click', () => {
         const { calls } = spied();
         for(const button of ['right', 'middle']){ dispatcher.pointerDown(button, ...ON); dispatcher.pointerUp(button, ...ON); }
         assert.deepEqual(calls, []);
     });
-    it('un contrôle qu\'on peut glisser reçoit le clic s\'il n\'a pas bougé, pas s\'il a été glissé', () => {
+    it('a control that can be dragged receives the click if it has not moved, not if it was dragged', () => {
         const { calls } = spied({ canDrag: true, canMove: true });
         click();
         assert.deepEqual(calls, ['leftDown', 'leftUp', 'click']);
@@ -77,7 +77,7 @@ describe('Mouse.click : appuyer et relâcher sur le même contrôle', () => {
         dispatcher.pointerUp('left', 200, 150);
         assert.deepEqual(calls, []);
     });
-    it('un contrôle retiré ou supprimé avant le relâchement ne reçoit pas le clic', () => {
+    it('a control removed or destroyed before the release does not receive the click', () => {
         for(const gone of [control => form.remove(control), control => control.dispose()]){
             const { control, calls } = spied();
             dispatcher.pointerDown('left', ...ON);
@@ -88,12 +88,12 @@ describe('Mouse.click : appuyer et relâcher sur le même contrôle', () => {
         const { control, calls } = spied();
         control.Mouse.leftUp = () => control.dispose();
         click();
-        assert.deepEqual(calls, ['leftDown'], 'supprimé par son propre leftUp');
+        assert.deepEqual(calls, ['leftDown'], 'destroyed by its own leftUp');
     });
 });
 
-describe('usable : un contrôle désactivé, ou dans un contrôle désactivé', () => {
-    it('usable suit enabled, jusqu\'à la fenêtre', () => {
+describe('usable: a disabled control, or one inside a disabled control', () => {
+    it('usable follows enabled, up to the window', () => {
         scene();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         const b = createControl(a, 'b', 0, 0, 50, 50);
@@ -103,9 +103,9 @@ describe('usable : un contrôle désactivé, ou dans un contrôle désactivé', 
         a.enabled = true; b.enabled = false;
         assert.deepEqual([a.usable, b.usable], [true, false]);
         form.enabled = false;
-        assert.deepEqual([form.usable, a.usable], [true, true], 'une fenêtre ignore enabled');
+        assert.deepEqual([form.usable, a.usable], [true, true], 'a window ignores enabled');
     });
-    it('il ne reçoit plus les touches, même s\'il a encore le focus', () => {
+    it('it no longer receives the keys, even if it still has the focus', () => {
         scene();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         const seen = [];
@@ -120,11 +120,11 @@ describe('usable : un contrôle désactivé, ou dans un contrôle désactivé', 
 });
 
 describe('ControlLabel', () => {
-    it('écrit son texte, aligné et coupé à son rectangle, sans fond', () => {
+    it('writes its text, aligned and cut to its rectangle, without a background', () => {
         scene();
         const label = put(new FactoryLabel(), { text: 'abc' });
         const paint = () => { const p = drawn(); return { x: p.named('drawText')[0][0], clip: p.named('clip')[0] }; };
-        // Le contrôle est en (30, 30) dans la fenêtre ; « abc » mesure 24.
+        // The control is at (30, 30) in the window; "abc" measures 24.
         assert.deepEqual(paint(), { x: 30, clip: [30, 30, 100, 30] });
         label.align = 'center';
         assert.equal(paint().x, 68);
@@ -137,13 +137,13 @@ describe('ControlLabel', () => {
         label.text = 12;
         assert.equal(drawn().named('drawText')[0][2], '12');
     });
-    it('garde les retours à la ligne, et centre le tout en hauteur', () => {
+    it('keeps the line breaks, and centres the whole vertically', () => {
         scene();
         put(new FactoryLabel(), { text: 'a\nb' });
         const [a, b] = drawn().named('drawText');
         assert.deepEqual([a[2], b[2], b[1] - a[1]], ['a', 'b', 19]);
     });
-    it('ne prend pas le focus : son parent l\'a', () => {
+    it('does not take the focus: its parent has it', () => {
         scene();
         put(new FactoryLabel(), { text: 'abc' });
         click();
@@ -159,22 +159,22 @@ describe('ControlButton', () => {
         control.onClick = () => control.clicks++;
         return control;
     }
-    it('le clic, Espace et Entrée appellent onClick ; une touche tenue, une seule fois', () => {
+    it('the click, Space and Enter call onClick; a held key, only once', () => {
         const b = button();
         click();
         assert.deepEqual([b.clicks, Core.focus], [1, b]);
         assert.deepEqual([keys(' '), keys('Enter')].map(k => dispatcher.keyDown(k)), [true, true]);
         assert.equal(b.clicks, 3);
-        assert.equal(dispatcher.keyDown(keys(' ', 'repeat')), true, 'la page ne doit toujours pas défiler');
+        assert.equal(dispatcher.keyDown(keys(' ', 'repeat')), true, 'the page still must not scroll');
         assert.equal(b.clicks, 3);
     });
-    it('les autres touches et les raccourcis ne l\'actionnent pas, et restent au support', () => {
+    it('the other keys and the shortcuts do not trigger it, and stay with the host', () => {
         const b = button();
         b.focus();
         for(const k of [keys('a'), keys('Escape'), keys(' ', 'ctrl'), keys('Enter', 'alt'), keys('Enter', 'meta')]) assert.equal(dispatcher.keyDown(k), false);
         assert.equal(b.clicks, 0);
     });
-    it('hovered et pressed suivent la souris', () => {
+    it('hovered and pressed follow the mouse', () => {
         const b = button();
         const state = () => [b.hovered, b.pressed];
         assert.deepEqual(state(), [false, false]);
@@ -190,11 +190,11 @@ describe('ControlButton', () => {
         assert.deepEqual(state(), [false, false]);
         dispatcher.pointerDown('left', ...OFF);
         dispatcher.pointerMove(...ON, 1);
-        assert.deepEqual(state(), [true, false], 'l\'appui a eu lieu ailleurs');
+        assert.deepEqual(state(), [true, false], 'the press happened elsewhere');
         form.remove(b);
         assert.deepEqual(state(), [false, false]);
     });
-    it('désactivé, rien ne l\'actionne, et il est pâli', () => {
+    it('disabled, nothing triggers it, and it is faded', () => {
         const b = button();
         b.focus();
         b.enabled = false;
@@ -207,9 +207,9 @@ describe('ControlButton', () => {
         const panel = createControl(form, 'p', 200, 20, 120, 50, { enabled: false });
         b.enabled = true;
         panel.add(b);
-        assert.deepEqual(drawn().named('withAlpha'), [[b.Theme.control.disabled.alpha]], 'dans un contrôle désactivé aussi');
+        assert.deepEqual(drawn().named('withAlpha'), [[b.Theme.control.disabled.alpha]], 'inside a disabled control too');
     });
-    it('se dessine avec les couleurs du thème : fond, survol, enfoncé, focus', () => {
+    it('is drawn with the colours of the theme: background, hover, pressed, focus', () => {
         const b = button();
         const theme = b.customTheme().control;
         theme.color = '#abcdef';
@@ -227,7 +227,7 @@ describe('ControlButton', () => {
         const strokes = drawn().named('strokeRectangle').filter(([x]) => x >= 30 && x < 130);
         assert.deepEqual(strokes, []);
     });
-    it('un contrôle déplaçable se redimensionne et montre ses poignées comme les autres', () => {
+    it('a control that can be moved resizes and shows its handles like the others', () => {
         const b = button({ canResize: true });
         dispatcher.pointerMove(...ON, 0);
         assert.equal(drawn().named('fillRectangle').filter(call => call[4] === '#ffffff' && call[2] === 8).length, 8);
@@ -236,7 +236,7 @@ describe('ControlButton', () => {
 });
 
 describe('ControlCheckBox', () => {
-    it('clic, Espace et click() la cochent et la décochent, et appellent onChange ; écrire checked ne l\'appelle pas', () => {
+    it('click, Space and click() check and uncheck it, and call onChange; writing checked does not call it', () => {
         scene();
         const box = put(new FactoryCheckBox(), { text: 'Son' });
         const seen = [];
@@ -251,7 +251,7 @@ describe('ControlCheckBox', () => {
         click(); box.click();
         assert.deepEqual([box.checked, seen.length], [false, 3]);
     });
-    it('la coche n\'est dessinée que cochée ; le texte est à droite de la case', () => {
+    it('the tick is only drawn when checked; the text is on the right of the box', () => {
         scene();
         const box = put(new FactoryCheckBox(), { text: 'Son' });
         let paint = drawn();

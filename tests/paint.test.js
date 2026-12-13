@@ -1,11 +1,11 @@
 /**
- * PaintCanvas et la densité de l'écran : le canvas garde sa taille dans la page,
- * reçoit autant de pixels réels que l'écran en a, et le dessin reste en pixels de page.
+ * PaintCanvas and the density of the screen: the canvas keeps its size in the page,
+ * gets as many real pixels as the screen has, and the drawing stays in page pixels.
  */
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-// Un faux canvas : il note l'échelle donnée au contexte et les rectangles effacés.
+// A fake canvas: it records the scale given to the context and the cleared rectangles.
 function fakeCanvas(){
     const calls = { transform: null, cleared: [] };
     const context = new Proxy({
@@ -25,7 +25,7 @@ function setDensity(value){
     if(value === undefined) delete globalThis.devicePixelRatio;
     else globalThis.devicePixelRatio = value;
 }
-/** Ce qu'on peut lire du canvas : ses pixels réels, sa taille dans la page, l'échelle du contexte. */
+/** What can be read from the canvas: its real pixels, its size in the page, the scale of the context. */
 function state(paint){
     const canvas = paint.canvas;
     return {
@@ -35,10 +35,10 @@ function state(paint){
     };
 }
 
-describe('PaintCanvas : la densité de l\'écran', () => {
+describe('PaintCanvas: the density of the screen', () => {
     afterEach(() => { setDensity(undefined); PaintCanvas.maxDensity = 2; });
 
-    it('sans densité connue, un pixel réel par pixel de page', () => {
+    it('without a known density, one real pixel per page pixel', () => {
         setDensity(undefined);
         const paint = new PaintCanvas(10, 20, 300, 200);
         assert.deepEqual(state(paint), { pixels: [300, 200], page: ['300px', '200px'], scale: [1, 1] });
@@ -46,7 +46,7 @@ describe('PaintCanvas : la densité de l\'écran', () => {
         assert.equal(paint.canvas.style.top, '20px');
     });
 
-    it('une densité qui n\'est pas un nombre positif vaut 1', () => {
+    it('a density that is not a positive number counts as 1', () => {
         for(const value of [0, -2, NaN, '2', null]){
             setDensity(value);
             const paint = new PaintCanvas(0, 0, 300, 200);
@@ -54,13 +54,13 @@ describe('PaintCanvas : la densité de l\'écran', () => {
         }
     });
 
-    it('à densité 2, deux fois plus de pixels dans chaque sens, la même taille dans la page', () => {
+    it('at density 2, twice as many pixels in each direction, the same size in the page', () => {
         setDensity(2);
         const paint = new PaintCanvas(0, 0, 300, 200);
         assert.deepEqual(state(paint), { pixels: [600, 400], page: ['300px', '200px'], scale: [2, 2] });
     });
 
-    it('à densité 1,25, les pixels sont arrondis et l\'échelle remplit exactement le canvas', () => {
+    it('at density 1.25, the pixels are rounded and the scale fills the canvas exactly', () => {
         setDensity(1.25);
         const paint = new PaintCanvas(0, 0, 333, 101);
         const { pixels, page, scale } = state(paint);
@@ -69,7 +69,7 @@ describe('PaintCanvas : la densité de l\'écran', () => {
         assert.deepEqual(scale, [416 / 333, 126 / 101]);
     });
 
-    it('la densité est plafonnée par maxDensity', () => {
+    it('the density is capped by maxDensity', () => {
         setDensity(3);
         const paint = new PaintCanvas(0, 0, 300, 200);
         assert.deepEqual(state(paint), { pixels: [600, 400], page: ['300px', '200px'], scale: [2, 2] });
@@ -78,21 +78,21 @@ describe('PaintCanvas : la densité de l\'écran', () => {
         assert.deepEqual(state(plain).pixels, [300, 200]);
     });
 
-    it('resize retaille le canvas à la densité de l\'écran', () => {
+    it('resize sizes the canvas for the density of the screen', () => {
         setDensity(2);
         const paint = new PaintCanvas(0, 0, 300, 200);
         paint.resize(500, 250);
         assert.deepEqual(state(paint), { pixels: [1000, 500], page: ['500px', '250px'], scale: [2, 2] });
     });
 
-    it('clear efface toute la surface, en pixels de page', () => {
+    it('clear clears the whole surface, in page pixels', () => {
         setDensity(2);
         const paint = new PaintCanvas(0, 0, 300, 200);
         paint.clear();
         assert.deepEqual(paint.canvas.calls.cleared, [[0, 0, 300, 200]]);
     });
 
-    it('la densité change entre deux images : clear retaille le canvas, puis efface', () => {
+    it('the density changes between two frames: clear resizes the canvas, then clears it', () => {
         setDensity(1);
         const paint = new PaintCanvas(0, 0, 300, 200);
         setDensity(1.5);
@@ -102,7 +102,7 @@ describe('PaintCanvas : la densité de l\'écran', () => {
         assert.deepEqual(paint.canvas.calls.cleared, [[0, 0, 300, 200]]);
     });
 
-    it('une densité qui ne change pas ne retaille pas le canvas', () => {
+    it('a density that does not change does not resize the canvas', () => {
         setDensity(2);
         const paint = new PaintCanvas(0, 0, 300, 200);
         paint.canvas.calls.transform = null;
@@ -111,15 +111,15 @@ describe('PaintCanvas : la densité de l\'écran', () => {
         assert.equal(paint.canvas.calls.transform, null);
     });
 
-    it('un canvas garde au moins un pixel', () => {
+    it('a canvas keeps at least one pixel', () => {
         setDensity(1);
         const paint = new PaintCanvas(0, 0, 0.2, 0.2);
         assert.deepEqual([paint.canvas.width, paint.canvas.height], [1, 1]);
     });
 });
 
-describe('PaintCanvas : le doigt', () => {
-    it('la page ne défile pas sous un doigt posé sur le canvas, que browser.js sait reconnaître', () => {
+describe('PaintCanvas: the finger', () => {
+    it('the page does not scroll under a finger on the canvas, which browser.js can recognise', () => {
         const { canvas } = new PaintCanvas(0, 0, 100, 50);
         assert.deepEqual([canvas.style.touchAction, canvas.className], ['none', 'control-canvas']);
     });

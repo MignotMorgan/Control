@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Control : la page des essais</title>
+    <title>Control: the test page</title>
     <style>body { margin: 0; height: 3000px; }</style>
 </head>
 <body>
 <script type="module">
-    // Une fenêtre en (10, 10), bords de 10 : dans la page, box est en (30, 30), drag en (170, 30), text en (30, 220).
+    // A window at (10, 10), borders of 10: in the page, box is at (30, 30), drag at (170, 30), text at (30, 220).
     import '../../runtime.js';
     import { Core } from '../../core.js';
     import { Factory } from '../../factory.js';
@@ -24,7 +24,7 @@
     const text = new FactoryText().create(10, 200, 300, 120);
     for(const control of [box, drag, text]) form.add(control);
 
-    // Control démarre à l'événement load : les essais attendent cet objet.
+    // Control starts at the load event: the tests wait for this object.
     window.addEventListener('load', () => { window.scene = { Core, form, box, drag, text }; });
 </script>
 </body>

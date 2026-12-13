@@ -1,5 +1,5 @@
-# Lance les tests de Control à chaque push et à chaque pull request,
-# sur Windows, Linux et macOS, avec les versions de Node encore suivies.
+# Runs the tests of Control on every push and every pull request,
+# on Windows, Linux and macOS, with the versions of Node still maintained.
 name: Tests
 
 on:
@@ -23,7 +23,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm test
 
-  # La part des lignes exécutées par les tests, fichier par fichier, à lire dans le journal. Elle ne bloque rien.
+  # The share of the lines run by the tests, file by file, to read in the log. It blocks nothing.
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
@@ -34,7 +34,7 @@ jobs:
           node-version: 22
       - run: npm run coverage
 
-  # Les essais dans de vrais navigateurs. Sous Linux seulement : les trois moteurs y sont.
+  # The tests in real browsers. On Linux only: the three engines are there.
   browsers:
     name: Browsers
     runs-on: ubuntu-latest
@@ -47,7 +47,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
-      # L'enregistrement des essais échoués, à ouvrir avec « npx playwright show-trace ».
+      # The recording of the failed tests, to open with "npx playwright show-trace".
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

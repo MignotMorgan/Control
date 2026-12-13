@@ -1,12 +1,12 @@
-/** L'arbre des contrôles (lineage.js) : qui est dans qui, dans quel ordre, et dans quelle fenêtre. */
+/** The tree of controls (lineage.js): who is in whom, in which order, and in which window. */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createForm, createControl, box, ids } from './helpers.js';
 
 const make = (id, flags) => createControl(null, id, 0, 0, 50, 50, flags);
 
-describe('Lineage : ajouter et retirer', () => {
-    it('un contrôle ajouté a un parent, et toute sa branche a la fenêtre', () => {
+describe('Lineage: adding and removing', () => {
+    it('an added control has a parent, and its whole branch has the window', () => {
         const form = createForm();
         const a = make('a'), b = make('b');
         assert.equal(a.add(b), true);
@@ -15,14 +15,14 @@ describe('Lineage : ajouter et retirer', () => {
         assert.deepEqual([a.parent, a.form, b.form], [form, form, form]);
         assert.deepEqual([form.parent, form.form], [null, form]);
     });
-    it('il se place dans son parent, avec ses enfants', () => {
+    it('it takes its place in its parent, with its children', () => {
         const form = createForm();
         const a = createControl(null, 'a', 20, 30, 200, 150);
         const b = createControl(a, 'b', 5, 6, 60, 50);
         form.add(a);
         assert.deepEqual([box(a), box(b)], [[30, 40, 200, 150], [45, 56, 60, 50]]);
     });
-    it('retiré, il perd son parent, et sa branche sa fenêtre', () => {
+    it('removed, it loses its parent, and its branch its window', () => {
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         const b = createControl(a, 'b', 0, 0, 50, 50);
@@ -30,11 +30,11 @@ describe('Lineage : ajouter et retirer', () => {
         assert.deepEqual([a.parent, a.form, b.form, b.parent], [null, null, null, a]);
         assert.deepEqual(form.children, []);
     });
-    it('retirer ce qui n\'est pas là ne fait rien', () => {
+    it('removing what is not there does nothing', () => {
         const form = createForm();
         assert.deepEqual([form.remove(make('a')), form.remove(null)], [false, false]);
     });
-    it('ajouté ailleurs, il quitte d\'abord son ancien parent, et les deux réactions se suivent', () => {
+    it('added elsewhere, it first leaves its former parent, and the two reactions follow each other', () => {
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         const b = createControl(form, 'b', 0, 0, 100, 100);
@@ -49,8 +49,8 @@ describe('Lineage : ajouter et retirer', () => {
     });
 });
 
-describe('Lineage : ce qu\'un contrôle accepte', () => {
-    it('ni rien, ni une fenêtre, ni lui-même, ni un de ses ancêtres', () => {
+describe('Lineage: what a control accepts', () => {
+    it('not nothing, nor a window, nor itself, nor one of its ancestors', () => {
         const other = createForm();
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100);
@@ -58,18 +58,18 @@ describe('Lineage : ce qu\'un contrôle accepte', () => {
         for(const refused of [null, undefined, other, form, b, a]) assert.equal(b.add(refused), false);
         assert.deepEqual([ids(form.children), ids(a.children), ids(b.children)], [['a'], ['b'], []]);
     });
-    it('setMax limite le nombre d\'enfants ; ceux déjà là restent', () => {
+    it('setMax limits the number of children; those already there stay', () => {
         const form = createForm();
         const a = make('a'), b = make('b'), c = make('c');
         form.Lineage.setMax(2);
         assert.deepEqual([form.add(a), form.add(b), form.add(c)], [true, true, false]);
-        assert.equal(form.add(a), true, 'un enfant déjà là est toujours accepté');
+        assert.equal(form.add(a), true, 'a child already there is always accepted');
         form.Lineage.none();
         assert.deepEqual([ids(form.children), form.add(c)], [['a', 'b'], false]);
         form.Lineage.unlimited();
         assert.equal(form.add(c), true);
     });
-    it('un refus laisse l\'enfant chez son parent', () => {
+    it('a refusal leaves the child with its parent', () => {
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         const b = createControl(form, 'b', 0, 0, 100, 100);
@@ -78,24 +78,24 @@ describe('Lineage : ce qu\'un contrôle accepte', () => {
         assert.equal(b.add(child), false);
         assert.deepEqual([child.parent, ids(a.children)], [a, ['child']]);
     });
-    it('setMax refuse ce qui n\'est pas un entier à partir de -1', () => {
+    it('setMax refuses what is not an integer from -1 up', () => {
         const form = createForm();
         for(const value of [-2, 1.5, '3', null, NaN]) assert.throws(() => form.Lineage.setMax(value), /integer/);
         assert.equal(form.Lineage.max, -1);
     });
-    it('un contrôle qui a un parent ne devient pas une fenêtre', () => {
+    it('a control that has a parent does not become a window', () => {
         const a = createControl(createForm(), 'a', 0, 0, 100, 100);
         assert.throws(() => a.Lineage.becomeForm(), /has a parent/);
     });
 });
 
-describe('Lineage : l\'ordre, de l\'arrière à l\'avant', () => {
-    it('un enfant fixe se range derrière les déplaçables', () => {
+describe('Lineage: the order, from back to front', () => {
+    it('a fixed child goes behind the ones that can be moved', () => {
         const form = createForm();
         for(const [id, canMove] of [['m1', true], ['f1', false], ['m2', true], ['f2', false]]) form.add(make(id, { canMove }));
         assert.deepEqual(ids(form.children), ['f1', 'f2', 'm1', 'm2']);
     });
-    it('focus met au premier plan un enfant déplaçable, et son parent de même', () => {
+    it('focus brings a child that can be moved to the foreground, and its parent likewise', () => {
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100, { canMove: true });
         createControl(form, 'b', 0, 0, 100, 100, { canMove: true });
@@ -104,7 +104,7 @@ describe('Lineage : l\'ordre, de l\'arrière à l\'avant', () => {
         a1.focus();
         assert.deepEqual([ids(form.children), ids(a.children)], [['b', 'a'], ['a2', 'a1']]);
     });
-    it('un enfant fixe garde sa place', () => {
+    it('a fixed child keeps its place', () => {
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         createControl(form, 'b', 0, 0, 100, 100);
@@ -113,8 +113,8 @@ describe('Lineage : l\'ordre, de l\'arrière à l\'avant', () => {
     });
 });
 
-describe('Lineage : parcourir', () => {
-    it('isWithin : vrai pour lui-même et ses ancêtres seulement', () => {
+describe('Lineage: walking through', () => {
+    it('isWithin: true for itself and its ancestors only', () => {
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         const b = createControl(a, 'b', 0, 0, 50, 50);
@@ -122,7 +122,7 @@ describe('Lineage : parcourir', () => {
         assert.deepEqual([b, a, form, c].map(container => b.Lineage.isWithin(container)), [true, true, true, false]);
         assert.equal(a.Lineage.isWithin(b), false);
     });
-    it('update passe chez chaque enfant, même si l\'un se retire pendant ce temps', () => {
+    it('update goes through each child, even if one removes itself meanwhile', () => {
         const form = createForm();
         const seen = [];
         for(const id of ['a', 'b', 'c']){

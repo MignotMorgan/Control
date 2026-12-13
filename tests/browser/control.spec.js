@@ -1,6 +1,6 @@
 /**
- * Ce qu'un faux navigateur ne peut pas prouver : les vrais événements, le presse-papiers, la densité,
- * le défilement. La logique de Control, elle, est vérifiée sans navigateur dans tests/*.test.js.
+ * What a fake browser cannot prove: the real events, the clipboard, the density,
+ * the scrolling. The logic of Control itself is checked without a browser in tests/*.test.js.
  */
 import { test, expect } from '@playwright/test';
 
@@ -13,13 +13,13 @@ test.beforeEach(({ page }) => {
     page.on('pageerror', error => errors.push(String(error)));
     page.on('console', message => { if(message.type() === 'error') errors.push(message.text()); });
 });
-test.afterEach(() => expect(errors, 'les erreurs de la page').toEqual([]));
+test.afterEach(() => expect(errors, 'the errors of the page').toEqual([]));
 
 async function openScene(page){
     await page.goto('/tests/browser/page.html');
     await page.waitForFunction(() => window.scene);
 }
-/** [x, y, largeur, hauteur] du contrôle, dans sa fenêtre. */
+/** [x, y, width, height] of the control, in its window. */
 function place(page, name){
     return page.evaluate(name => {
         const { Absolute, Size } = window.scene[name];
@@ -27,20 +27,20 @@ function place(page, name){
     }, name);
 }
 const textOf = page => page.evaluate(() => window.scene.text.text);
-/** Un clic, ou un toucher sur un téléphone. */
+/** A click, or a touch on a phone. */
 const tap = (page, hasTouch, x, y) => hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
 
 test.describe('partout', () => {
-    test('la liste des démos s\'ouvre sans erreur', async ({ page }) => {
+    test('the list of demos opens without an error', async ({ page }) => {
         await page.goto('/examples/');
         await expect(page.getByRole('link')).toHaveCount(4);
     });
 
     for(const demo of ['basic-controls.html', 'controls.html', 'rich-text.html', 'embedded.html'])
-        test(`la démo ${demo} s'ouvre sans erreur`, async ({ page }) => {
+        test(`the ${demo} demo opens without an error`, async ({ page }) => {
             await page.goto('/examples/' + demo);
             await expect(page.locator('canvas').first()).toBeVisible();
-            // Quelques images sont dessinées : une erreur de dessin se verrait.
+            // A few frames are drawn: a drawing error would show.
             await page.evaluate(() => new Promise(done => {
                 let left = 10;
                 const next = () => --left === 0 ? done() : requestAnimationFrame(next);
@@ -48,7 +48,7 @@ test.describe('partout', () => {
             }));
         });
 
-    test('le canvas a les pixels de l\'écran, jusqu\'à deux par pixel de page, et garde le doigt pour lui', async ({ page }) => {
+    test('the canvas has the pixels of the screen, up to two per page pixel, and keeps the finger for itself', async ({ page }) => {
         await openScene(page);
         const canvas = await page.evaluate(() => {
             const element = document.querySelector('canvas');
@@ -59,14 +59,14 @@ test.describe('partout', () => {
         expect(canvas.touch).toBe('none');
     });
 
-    test('au repos, rien n\'est peint ; un changement est peint, et l\'image est celle d\'un dessin complet', async ({ page, hasTouch }) => {
+    test('at rest, nothing is painted; a change is painted, and the image is the one of a full drawing', async ({ page, hasTouch }) => {
         await openScene(page);
         await page.evaluate(() => {
             window.frames_ = count => new Promise(done => {
                 const next = () => --count === 0 ? done() : requestAnimationFrame(next);
                 requestAnimationFrame(next);
             });
-            // Compte tout ce qui est peint sur un canvas.
+            // Counts everything that is painted on a canvas.
             window.painted = 0;
             const prototype = CanvasRenderingContext2D.prototype;
             for(const name of ['clearRect', 'fillRect', 'strokeRect', 'fillText', 'stroke', 'drawImage']){
@@ -74,9 +74,9 @@ test.describe('partout', () => {
                 prototype[name] = function(...values){ window.painted++; return real.apply(this, values); };
             }
         });
-        /** Ce qui est peint pendant vingt images. */
+        /** What is painted during twenty frames. */
         const paintedNow = () => page.evaluate(async () => { await window.frames_(3); window.painted = 0; await window.frames_(20); return window.painted; });
-        /** L'image montrée est-elle celle qu'un dessin complet donne ? */
+        /** Is the image shown the one a full drawing gives? */
         const exact = () => page.evaluate(async () => {
             await window.frames_(3);
             const canvas = document.querySelector('canvas');
@@ -88,23 +88,23 @@ test.describe('partout', () => {
         expect(await paintedNow()).toBe(0);
         expect(await exact()).toBe(true);
 
-        // Un changement fait par le programme, sans aucun événement, est peint.
+        // A change made by the program, without any event, is painted.
         expect(await page.evaluate(async () => { window.painted = 0; window.scene.text.setText('abc'); await window.frames_(3); return window.painted; })).toBeGreaterThan(0);
         expect(await exact()).toBe(true);
         expect(await paintedNow()).toBe(0);
 
-        // Un contrôle survolé ou touché, puis un champ qui a le focus : l'image reste exacte.
+        // A control hovered or touched, then a field that has the focus: the image stays exact.
         await tap(page, hasTouch, ...inBox);
         expect(await exact()).toBe(true);
         await tap(page, hasTouch, ...inText);
         await page.keyboard.type('é');
-        // Le curseur clignote : il peut changer entre les deux lectures, d'où le deuxième essai.
+        // The caret blinks: it may change between the two readings, hence the second try.
         expect(await exact() || await exact()).toBe(true);
     });
 
-    test('les contrôles de base : clic, case à cocher, Espace sans défiler', async ({ page, hasTouch }) => {
+    test('the basic controls: click, check box, Space without scrolling', async ({ page, hasTouch }) => {
         await page.goto('/examples/basic-controls.html');
-        // La page peut défiler : Espace le ferait, si le bouton ne s'en servait pas.
+        // The page can scroll: Space would do it, if the button did not use it.
         await page.evaluate(async () => {
             document.body.style.height = '4000px';
             const { Core } = await import('/core.js');
@@ -120,15 +120,15 @@ test.describe('partout', () => {
         await page.waitForTimeout(300);
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-        // La case désactive les boutons.
+        // The check box disables the buttons.
         await tap(page, hasTouch, 50, 140);
         expect(await page.evaluate(() => [window.find('Buttons').checked, window.find('+1').enabled])).toEqual([false, false]);
         await tap(page, hasTouch, ...more);
         expect(await count()).toBe('Counter: 3');
     });
 
-    test('la barre se glisse hors d\'elle-même ; la liste se parcourt au clavier et à la molette', async ({ page, hasTouch }) => {
-        test.skip(hasTouch, 'à la souris');
+    test('the bar can be dragged from outside itself; the list is browsed with the keyboard and the wheel', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse');
         await page.goto('/examples/basic-controls.html');
         await page.evaluate(async () => {
             document.body.style.height = '4000px';
@@ -136,7 +136,7 @@ test.describe('partout', () => {
             window.find = text => Core.controls[0].children.find(control => String(control.text).startsWith(text));
             window.list = Core.controls[0].children.find(control => control.items);
         });
-        // La barre : 170 px, une poignée de 16 au moins, à 30 %.
+        // The bar: 170 px, a thumb of at least 16, at 30 %.
         await page.mouse.move(225, 178);
         await page.mouse.down();
         await page.mouse.move(600, 500, { steps: 4 });
@@ -155,8 +155,8 @@ test.describe('partout', () => {
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
     });
 
-    test('Tab passe d\'un contrôle à l\'autre, et laisse la page tranquille', async ({ page, hasTouch }) => {
-        test.skip(hasTouch, 'au clavier');
+    test('Tab goes from one control to the next, and leaves the page alone', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the keyboard');
         await page.goto('/examples/basic-controls.html');
         const focused = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
@@ -172,7 +172,7 @@ test.describe('partout', () => {
         expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
     });
 
-    test('Espace va au champ de la page qui a le focus, pas au bouton de Control', async ({ page }) => {
+    test('Space goes to the field of the page that has the focus, not to the Control button', async ({ page }) => {
         await page.goto('/examples/basic-controls.html');
         await page.evaluate(async () => {
             const { Core } = await import('/core.js');
@@ -187,7 +187,7 @@ test.describe('partout', () => {
         expect(await page.evaluate(() => window.title.text)).toBe('Counter: 0');
     });
 
-    test('écrire : lettres, accents, émojis, et les touches que le navigateur ne doit pas prendre', async ({ page, hasTouch }) => {
+    test('writing: letters, accents, emoji, and the keys the browser must not take', async ({ page, hasTouch }) => {
         await openScene(page);
         await tap(page, hasTouch, ...inText);
         await page.keyboard.type('abc');
@@ -199,7 +199,7 @@ test.describe('partout', () => {
         expect((await textOf(page)).split('\n').map(line => line.trim())).toEqual(['abcé😀', 'x']);
     });
 
-    test('la barre d\'outils de la démo agit sur la sélection, sans la perdre', async ({ page, hasTouch }) => {
+    test('the toolbar of the demo acts on the selection, without losing it', async ({ page, hasTouch }) => {
         await page.goto('/examples/rich-text.html');
         const editor = () => page.evaluate(async () => {
             const { Core } = await import('/core.js');
@@ -222,11 +222,11 @@ test.describe('partout', () => {
     });
 });
 
-test.describe('à la souris', () => {
-    test.skip(({ hasTouch }) => hasTouch, 'un téléphone n\'a pas de souris');
+test.describe('with the mouse', () => {
+    test.skip(({ hasTouch }) => hasTouch, 'a phone has no mouse');
     test.beforeEach(({ page }) => openScene(page));
 
-    test('le bouton droit déplace, puis redimensionne par un bord', async ({ page }) => {
+    test('the right button moves, then resizes by an edge', async ({ page }) => {
         await page.mouse.move(...inBox);
         await page.mouse.down({ button: 'right' });
         await page.mouse.move(100, 110, { steps: 4 });
@@ -241,7 +241,7 @@ test.describe('à la souris', () => {
         expect(await place(page, 'box')).toEqual([40, 50, 120, 100]);
     });
 
-    test('deux boutons tenus ensemble sont suivis séparément', async ({ page }) => {
+    test('two buttons held together are followed separately', async ({ page }) => {
         const held = () => page.evaluate(() => [window.scene.Core.mouse.left, window.scene.Core.mouse.right]);
         await page.mouse.move(...inBox);
         await page.mouse.down();
@@ -253,9 +253,9 @@ test.describe('à la souris', () => {
         expect(await held()).toEqual([false, false]);
     });
 
-    test('couper puis coller passe par le presse-papiers du système', async ({ page, browserName }) => {
-        // Même une zone de texte ordinaire, sans Control, colle alors un texte vide.
-        test.skip(browserName === 'webkit' && process.platform === 'win32', 'WebKit pour Windows perd le texte écrit par la page');
+    test('cutting then pasting goes through the system clipboard', async ({ page, browserName }) => {
+        // Even an ordinary text area, without Control, then pastes an empty text.
+        test.skip(browserName === 'webkit' && process.platform === 'win32', 'WebKit for Windows loses the text written by the page');
         await page.mouse.click(...inText);
         await page.keyboard.type('abc');
         await page.keyboard.press('ControlOrMeta+a');
@@ -266,18 +266,18 @@ test.describe('à la souris', () => {
         await expect.poll(() => textOf(page)).toBe('abcabc');
     });
 
-    test('la molette fait défiler la page quand le contrôle ne s\'en sert pas', async ({ page }) => {
+    test('the wheel scrolls the page when the control does not use it', async ({ page }) => {
         await page.mouse.move(...inBox);
         await page.mouse.wheel(0, 200);
         await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
     });
 });
 
-test.describe('au doigt', () => {
-    test.skip(({ hasTouch }) => !hasTouch, 'il faut un écran tactile');
+test.describe('with a finger', () => {
+    test.skip(({ hasTouch }) => !hasTouch, 'a touch screen is needed');
     test.beforeEach(({ page }) => openScene(page));
 
-    test('un toucher est un clic, et ne laisse aucun survol', async ({ page }) => {
+    test('a touch is a click, and leaves no hover', async ({ page }) => {
         await page.evaluate(() => {
             window.calls = [];
             for(const name of ['leftDown', 'leftUp', 'leave']) window.scene.box.Mouse[name] = () => window.calls.push(name);
@@ -286,13 +286,13 @@ test.describe('au doigt', () => {
         expect(await page.evaluate(() => [window.calls, window.scene.Core.mousehover.control])).toEqual([['leftDown', 'leftUp', 'leave'], null]);
     });
 
-    test('un toucher dans un champ de texte donne le focus à la zone de saisie', async ({ page }) => {
+    test('a touch in a text field gives the focus to the input area', async ({ page }) => {
         await page.touchscreen.tap(...inText);
         await expect.poll(() => page.evaluate(() => document.activeElement.tagName)).toBe('TEXTAREA');
     });
 
-    test('glisser un contrôle, puis en déplacer un autre par un appui long', async ({ page, browserName }) => {
-        test.skip(browserName !== 'chromium', 'Playwright ne sait faire glisser un doigt que dans Chromium');
+    test('dragging a control, then moving another one with a long press', async ({ page, browserName }) => {
+        test.skip(browserName !== 'chromium', 'Playwright can only drag a finger in Chromium');
         const session = await page.context().newCDPSession(page);
         const finger = (type, ...points) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
 

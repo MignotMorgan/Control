@@ -1,6 +1,6 @@
 /**
- * Theme.derive : un thème vierge posé sur un autre. Il ne garde que ce qu'on y
- * écrit, et répond pour le reste avec les valeurs de sa base.
+ * Theme.derive: a blank theme laid over another. It only keeps what is written
+ * in it, and answers for the rest with the values of its base.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { Factory } from '../factory.js';
 
 const GROUPS = ['background', 'drag', 'control', 'text'];
 
-/** Les chemins des valeurs simples, héritées comprises (for...in). */
+/** The paths of the simple values, inherited ones included (for...in). */
 function leaves(object, path = []){
     const list = [];
     for(const key in object){
@@ -23,7 +23,7 @@ const last = path => path[path.length - 1];
 const each = fn => { for(const group of GROUPS) for(const path of leaves(new Theme()[group])) fn(group, path, `${group}.${path.join('.')}`); };
 
 describe('Theme.derive', () => {
-    it('lit toutes les valeurs de la base, et les suit quand elle change', () => {
+    it('reads all the values of the base, and follows them when it changes', () => {
         const base = new Theme('base'), theme = base.derive();
         let count = 0;
         each((group, path, label) => {
@@ -34,12 +34,12 @@ describe('Theme.derive', () => {
         assert.ok(count >= 18);
     });
 
-    it('écrire ne change ni la base ni un autre thème posé dessus ; effacer fait revenir la base', () => {
+    it('writing changes neither the base nor another theme laid over it; deleting brings the base back', () => {
         const base = new Theme('base'), theme = base.derive(), other = base.derive(), factory = new Theme();
         each((group, path, label) => {
             const value = parent(factory[group], path)[last(path)];
-            parent(theme[group], path)[last(path)] = 'changé';
-            assert.equal(parent(theme[group], path)[last(path)], 'changé', label);
+            parent(theme[group], path)[last(path)] = 'changed';
+            assert.equal(parent(theme[group], path)[last(path)], 'changed', label);
             assert.equal(parent(base[group], path)[last(path)], value, label);
             assert.equal(parent(other[group], path)[last(path)], value, label);
             delete parent(theme[group], path)[last(path)];
@@ -47,7 +47,7 @@ describe('Theme.derive', () => {
         });
     });
 
-    it('garde 0 et une chaîne vide comme modifications', () => {
+    it('keeps 0 and an empty string as changes', () => {
         const base = new Theme('base');
         base.background.image.url = 'fond.png';
         const theme = base.derive();
@@ -56,14 +56,14 @@ describe('Theme.derive', () => {
         assert.deepEqual([theme.background.rectangle.lineWidth, theme.background.image.url], [0, '']);
     });
 
-    it('ne contient que les modifications', () => {
+    it('only contains the changes', () => {
         const theme = new Theme('base').derive();
         theme.background.border.color = 'orange';
         assert.equal(JSON.stringify(theme.background), '{"image":{},"rectangle":{},"border":{"rectangle":{},"color":"orange"}}');
         assert.equal(JSON.stringify(theme.text), '{"font":{},"cursor":{},"margin":{}}');
     });
 
-    it('refuse de remplacer un groupe entier, dans la base comme dans le thème posé dessus', () => {
+    it('refuses to replace a whole group, in the base as in the theme laid over it', () => {
         const base = new Theme('base');
         for(const theme of [base, base.derive(), base.clone()]){
             assert.throws(() => { theme.text.font = { size: 5 }; }, TypeError);
@@ -73,8 +73,8 @@ describe('Theme.derive', () => {
 });
 
 describe('Control.customTheme', () => {
-    it('donne un thème propre au contrôle, toujours le même, sans l\'inscrire dans Themes', t => {
-        Themes.default; // s'inscrit lui-même la première fois
+    it('gives the control its own theme, always the same one, without registering it in Themes', t => {
+        Themes.default; // registers itself the first time
         const added = t.mock.method(Themes, 'add');
         const factory = new Factory(), a = factory.create(0, 0, 10), b = factory.create(0, 0, 10);
         const color = Themes.default.background.color;
@@ -87,7 +87,7 @@ describe('Control.customTheme', () => {
 });
 
 describe('Theme.setBase', () => {
-    it('lit et suit la nouvelle base, plus l\'ancienne, et garde les modifications', () => {
+    it('reads and follows the new base, no longer the old one, and keeps the changes', () => {
         const first = new Theme('a'), second = new Theme('b'), theme = first.derive();
         theme.background.border.color = 'orange';
         each((group, path, label) => { parent(second[group], path)[last(path)] = 'b ' + label; });
@@ -106,7 +106,7 @@ describe('Theme.setBase', () => {
         assert.equal(theme.background.border.color, 'b background.border.color');
     });
 
-    it('refuse un thème sans base, et se poser sur lui-même sans rien abîmer', () => {
+    it('refuses a theme without a base, and being laid over itself, without damaging anything', () => {
         const base = new Theme('a'), theme = base.derive();
         assert.equal(base.base, null);
         assert.equal(base.clone().base, null);
@@ -118,8 +118,8 @@ describe('Theme.setBase', () => {
 });
 
 describe('Control.setTheme', () => {
-    it('donne le thème partagé à un contrôle simple ; un contrôle personnalisé garde son thème et ses modifications', () => {
-        const factory = new Factory(), a = factory.create(0, 0, 10), b = factory.create(0, 0, 10), dark = new Theme('sombre');
+    it('gives the shared theme to a simple control; a customised control keeps its theme and its changes', () => {
+        const factory = new Factory(), a = factory.create(0, 0, 10), b = factory.create(0, 0, 10), dark = new Theme('dark');
         dark.background.color = '#222';
         dark.background.border.color = '#555';
         a.customTheme().background.border.color = 'orange';
@@ -129,12 +129,12 @@ describe('Control.setTheme', () => {
         assert.equal(a.Theme, own);
         assert.equal(b.Theme, dark);
         assert.deepEqual([a.Theme.background.color, a.Theme.background.border.color], ['#222', 'orange']);
-        // Personnalisé après coup : posé sur le thème sombre, qui ne change pas.
+        // Customised afterwards: laid over the dark theme, which does not change.
         b.customTheme().background.color = 'rouge';
         assert.deepEqual([b.Theme.background.border.color, b.Theme.base, dark.background.color], ['#555', dark, '#222']);
     });
 
-    it('refuse le thème propre d\'un autre contrôle', () => {
+    it('refuses the own theme of another control', () => {
         const factory = new Factory(), a = factory.create(0, 0, 10), b = factory.create(0, 0, 10);
         const before = b.Theme;
         assert.throws(() => b.setTheme(a.customTheme()), /another control/);

@@ -1,4 +1,4 @@
-/** Sert le dossier du projet aux essais dans un navigateur, sur cet ordinateur seulement. */
+/** Serves the project folder to the browser tests, on this computer only. */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -12,7 +12,7 @@ const types = {
 
 createServer(async (request, response) => {
     try{
-        // new URL retire les « .. » : on ne sort pas du dossier du projet.
+        // new URL removes the "..": there is no way out of the project folder.
         const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
         const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
         if(!file.startsWith(root)) throw new Error('outside the project');

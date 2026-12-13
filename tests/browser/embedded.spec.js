@@ -1,4 +1,4 @@
-/** start({ container }) et stop() : plusieurs Control dans une page ordinaire. */
+/** start({ container }) and stop(): several Controls in an ordinary page. */
 import { test, expect } from '@playwright/test';
 
 let errors;
@@ -9,9 +9,9 @@ test.beforeEach(async ({ page }) => {
     await page.goto('/tests/browser/embedded.html');
     await page.waitForFunction(() => window.apps);
 });
-test.afterEach(() => expect(errors, 'les erreurs de la page').toEqual([]));
+test.afterEach(() => expect(errors, 'the errors of the page').toEqual([]));
 
-// Le coin intérieur de chaque conteneur dans la page : sa place, plus son bord de 3.
+// The inner corner of each container in the page: its place, plus its border of 3.
 const corner = { a: [23, 63], b: [423, 63] };
 const at = (id, x, y) => [corner[id][0] + x, corner[id][1] + y];
 const place = (page, id) => page.evaluate(id => [window.apps[id].box.Absolute.x, window.apps[id].box.Absolute.y], id);
@@ -24,7 +24,7 @@ async function moveBox(page, [x, y], [dx, dy]){
     await page.mouse.up({ button: 'right' });
 }
 
-test('le texte va au Control touché en dernier, ou au champ ordinaire de la page', async ({ page, hasTouch }) => {
+test('the text goes to the last Control touched, or to the ordinary field of the page', async ({ page, hasTouch }) => {
     await tap(page, hasTouch, at('a', 100, 280));
     await page.keyboard.type('un');
     await tap(page, hasTouch, at('b', 100, 280));
@@ -35,11 +35,11 @@ test('le texte va au Control touché en dernier, ou au champ ordinaire de la pag
     expect(await page.evaluate(() => window.Core.controls.length)).toBe(0);
 });
 
-test('stop() rend le conteneur vide, sans toucher à l\'autre ; on peut redémarrer au même endroit', async ({ page, hasTouch }) => {
+test('stop() gives the container back empty, without touching the other; it can be started again in the same place', async ({ page, hasTouch }) => {
     const left = () => page.evaluate(() => ['a', 'b'].map(id => document.getElementById(id).childNodes.length));
     expect(await left()).toEqual([2, 2]);
     await tap(page, hasTouch, at('a', 100, 280));
-    // Deux fois : la seconde ne fait rien.
+    // Twice: the second one does nothing.
     await page.evaluate(() => { window.apps.a.stop(); window.apps.a.stop(); });
     expect(await left()).toEqual([0, 2]);
     expect(await page.evaluate(() => document.activeElement.tagName)).toBe('BODY');
@@ -54,15 +54,15 @@ test('stop() rend le conteneur vide, sans toucher à l\'autre ; on peut redémar
     expect(await textOf(page, 'a')).toBe('de nouveau');
 });
 
-test('un conteneur absent ou déjà pris est refusé clairement', async ({ page }) => {
+test('a missing or already taken container is refused clearly', async ({ page }) => {
     const messages = await page.evaluate(() => [null, document.getElementById('a')].map(container => {
-        try{ window.start({ container }); return 'accepté'; } catch(error){ return error.message; }
+        try{ window.start({ container }); return 'accepted'; } catch(error){ return error.message; }
     }));
     expect(messages[0]).toContain('missing');
     expect(messages[1]).toContain('already started');
 });
 
-test('le conteneur sans position reçoit celle qu\'il lui faut, puis la rend', async ({ page }) => {
+test('a container without a position receives the one it needs, then gives it back', async ({ page }) => {
     const position = () => page.evaluate(() => getComputedStyle(document.getElementById('c')).position);
     expect(await position()).toBe('static');
     await page.evaluate(() => { window.apps.c = window.create('c'); });
@@ -71,10 +71,10 @@ test('le conteneur sans position reçoit celle qu\'il lui faut, puis la rend', a
     expect(await position()).toBe('static');
 });
 
-test.describe('à la souris', () => {
-    test.skip(({ hasTouch }) => hasTouch, 'un téléphone n\'a pas de souris');
+test.describe('with the mouse', () => {
+    test.skip(({ hasTouch }) => hasTouch, 'a phone has no mouse');
 
-    test('les positions se comptent depuis le coin du conteneur, page défilée ou non', async ({ page }) => {
+    test('positions are counted from the corner of the container, whether the page is scrolled or not', async ({ page }) => {
         await moveBox(page, at('b', 80, 80), [20, 10]);
         expect([await place(page, 'a'), await place(page, 'b')]).toEqual([[20, 20], [40, 30]]);
         await page.evaluate(() => window.scrollTo(0, 40));
@@ -83,21 +83,21 @@ test.describe('à la souris', () => {
         expect([await place(page, 'a'), await place(page, 'b')]).toEqual([[35, 45], [40, 30]]);
     });
 
-    test('dans un élément défilé, la souris immobile reste juste', async ({ page }) => {
+    test('in a scrolled element, the still mouse stays right', async ({ page }) => {
         await page.evaluate(() => { window.apps.c = window.create('c'); });
         await page.mouse.move(120, 580);
         await page.evaluate(() => { document.getElementById('scroller').scrollTop = 50; });
         await expect.poll(() => page.evaluate(() => [window.apps.c.desktop.mouse.x, window.apps.c.desktop.mouse.y])).toEqual([100, 130]);
     });
 
-    test('un déplacement commencé ici est suivi hors du conteneur', async ({ page }) => {
+    test('a move started here is followed outside the container', async ({ page }) => {
         await moveBox(page, at('a', 80, 80), [500, 60]);
-        // La fenêtre retient box : son bord droit est à 330 - 10 - 100.
+        // The window holds box back: its right edge is at 330 - 10 - 100.
         expect([await place(page, 'a'), await place(page, 'b')]).toEqual([[230, 80], [20, 20]]);
         expect(await page.evaluate(() => [window.apps.a.desktop.mouse.right, window.apps.b.desktop.mouse.right])).toEqual([false, false]);
     });
 
-    test('la souris qui sort du conteneur ne survole plus rien', async ({ page }) => {
+    test('the mouse leaving the container hovers nothing any more', async ({ page }) => {
         const hovered = () => page.evaluate(() => window.apps.a.desktop.mousehover.control === window.apps.a.box);
         await page.mouse.move(...at('a', 80, 80));
         expect(await hovered()).toBe(true);
@@ -105,13 +105,13 @@ test.describe('à la souris', () => {
         expect(await page.evaluate(() => window.apps.a.desktop.mousehover.control)).toBe(null);
     });
 
-    test('un Control sur toute la page laisse les conteneurs aux autres', async ({ page }) => {
-        // Sa fenêtre passe sous a : les deux sont au même endroit de la page.
+    test('a Control on the whole page leaves the containers to the others', async ({ page }) => {
+        // Its window goes under a: both are at the same place in the page.
         await page.evaluate(() => { window.apps.page = window.create(null); });
         await page.evaluate(() => { for(const id of ['a', 'b', 'host']) document.getElementById(id).style.zIndex = 1; });
         await moveBox(page, at('a', 80, 80), [20, 10]);
         expect([await place(page, 'a'), await place(page, 'page')]).toEqual([[40, 30], [20, 20]]);
-        // Au-dessus de a, seul le Control de la page est touché.
+        // Above a, only the Control of the page is touched.
         await page.evaluate(() => { document.getElementById('host').style.display = 'none'; });
         await page.mouse.click(60, 35);
         expect(await page.evaluate(() => [window.Core.focus !== null, window.apps.a.desktop.focus])).toEqual([true, null]);

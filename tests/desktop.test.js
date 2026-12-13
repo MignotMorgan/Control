@@ -1,6 +1,6 @@
 /**
- * Les bureaux (Desktop) : deux bureaux ne partagent ni fenêtres, ni souris, ni focus, ni glisser-déposer.
- * Core est le bureau par défaut.
+ * The desktops (Desktop): two desktops share neither windows, nor mouse, nor focus, nor drag and drop.
+ * Core is the default desktop.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { PaintRecorder, createForm, createControl } from './helpers.js';
 class FactoryFormRecorder extends FactoryForm {
     createPaint(){ return new PaintRecorder(); }
 }
-/** Un bureau avec une fenêtre en (0, 0), 400 × 300, et un contrôle de (20, 20) à (120, 120). */
+/** A desktop with a window at (0, 0), 400 × 300, and a control from (20, 20) to (120, 120). */
 function createDesktop(){
     const desktop = new Desktop();
     const form = new FactoryFormRecorder(desktop).create(0, 0, 400, 300);
@@ -23,8 +23,8 @@ function createDesktop(){
     return { desktop, form, control, dispatcher: new Dispatcher(desktop) };
 }
 
-describe('Desktop : deux bureaux', () => {
-    it('chacun a ses fenêtres, et le bureau par défaut n\'en reçoit aucune', () => {
+describe('Desktop: two desktops', () => {
+    it('each has its windows, and the default desktop receives none', () => {
         Core.reset();
         const a = createDesktop(), b = createDesktop();
         assert.deepEqual([a.desktop.controls, b.desktop.controls, Core.controls], [[a.form], [b.form], []]);
@@ -35,14 +35,14 @@ describe('Desktop : deux bureaux', () => {
         assert.deepEqual(a.desktop.controls, [a.form]);
     });
 
-    it('la souris, le survol et le focus ne passent pas de l\'un à l\'autre', () => {
+    it('the mouse, the hover and the focus do not go from one to the other', () => {
         const a = createDesktop(), b = createDesktop();
         a.dispatcher.pointerDown('left', 50, 50);
         assert.deepEqual([a.desktop.focus, a.desktop.mousehover.control, a.desktop.mouse.left], [a.control, a.control, true]);
         assert.deepEqual([b.desktop.focus, b.desktop.mousehover.control, b.desktop.mouse.left], [null, null, false]);
     });
 
-    it('un déplacement et un glisser-déposer en même temps', () => {
+    it('a move and a drag and drop at the same time', () => {
         const a = createDesktop(), b = createDesktop();
         a.control.canMove = true; b.control.canDrag = true;
         a.dispatcher.pointerDown('right', 50, 50);
@@ -56,14 +56,14 @@ describe('Desktop : deux bureaux', () => {
         assert.deepEqual([b.control.Absolute.x, a.desktop.transformation.control], [20, a.control]);
     });
 
-    it('reset() n\'efface que le sien', () => {
+    it('reset() only clears its own', () => {
         const a = createDesktop(), b = createDesktop();
         a.control.focus(); b.control.focus();
         a.desktop.reset();
         assert.deepEqual([a.desktop.focus, a.desktop.controls.length, b.desktop.focus], [null, 0, b.control]);
     });
 
-    it('un contrôle qui passe de l\'un à l\'autre n\'est plus tenu par le premier', () => {
+    it('a control that goes from one to the other is no longer held by the first', () => {
         const a = createDesktop(), b = createDesktop();
         a.dispatcher.pointerDown('middle', 50, 50);
         b.form.add(a.control);
@@ -74,14 +74,14 @@ describe('Desktop : deux bureaux', () => {
     });
 });
 
-describe('Desktop : le bureau par défaut et les contrôles sans fenêtre', () => {
-    it('sans bureau nommé, la fenêtre va dans Core', () => {
+describe('Desktop: the default desktop and the controls without a window', () => {
+    it('without a named desktop, the window goes to Core', () => {
         const form = createForm();
         assert.equal(Core instanceof Desktop, true);
         assert.deepEqual([form.desktop, Core.controls, new Form().desktop, new Dispatcher().desktop], [Core, [form], Core, Core]);
     });
 
-    it('un contrôle hors de toute fenêtre n\'a pas de bureau, et rien ne lève', () => {
+    it('a control outside every window has no desktop, and nothing throws', () => {
         const control = new FactoryText().create(0, 0, 100, 100);
         assert.equal(control.desktop, null);
         control.focus();
@@ -90,7 +90,7 @@ describe('Desktop : le bureau par défaut et les contrôles sans fenêtre', () =
         control.dispose();
     });
 
-    it('retiré de sa fenêtre puis supprimé, il rend le focus', () => {
+    it('removed from its window then destroyed, it gives the focus back', () => {
         const form = createForm();
         const control = createControl(form, 'c', 0, 0, 100, 100);
         control.focus();

@@ -1,9 +1,9 @@
 /**
- * L'adaptateur du navigateur (browser.js, démarré par runtime.js), pour ce qu'il apporte aux champs de texte :
- * la zone de saisie invisible, les touches annulées, les caractères composés, le presse-papiers
- * du système et le curseur de souris. Le navigateur est remplacé par un faux window et un faux document.
+ * The browser adapter (browser.js, started by runtime.js), for what it brings to the text fields:
+ * the invisible input area, the cancelled keys, the composed characters, the system
+ * clipboard and the mouse cursor. The browser is replaced by a fake window and a fake document.
  *
- * La scène est celle de richtext.test.js : le champ enrichi r a son texte en (150, 150) dans la page.
+ * The scene is that of richtext.test.js: the rich text field r has its text at (150, 150) in the page.
  */
 import { describe, it as nodeIt } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,12 +16,12 @@ import { FactoryRichText } from '../Controls/RichText/factoryrichtext.js';
 const context = new Proxy({ font: '', measureText(text){ return { width: text.length * 8 }; } },
     { get: (target, key) => key in target ? target[key] : () => undefined, set: (target, key, value) => { target[key] = value; return true; } });
 
-// Les écouteurs posés par browser.js sur window et document, et ceux posés sur la zone de saisie.
+// The listeners added by browser.js to window and document, and those added to the input area.
 const listeners = new Map();
 const listen = (type, listener) => listeners.set(type, listener);
 let area = null;
 let frame = null;
-// Les minuteries demandées au navigateur : le test les déclenche lui-même, sans attendre.
+// The timers asked of the browser: the test fires them itself, without waiting.
 const timers = new Map();
 let lastTimer = 0;
 const body = { style: {}, appendChild(){} };
@@ -48,32 +48,32 @@ globalThis.Image = class { src = ''; complete = true; naturalWidth = 10; };
 await import('../runtime.js');
 listeners.get('load')();
 
-/** Envoie un faux événement à l'écouteur de browser.js ; renvoie l'événement. */
+/** Sends a fake event to the browser.js listener; returns the event. */
 function send(type, properties = {}){
     const event = { clientX: 0, clientY: 0, button: 0, buttons: 0, defaultPrevented: false, ...properties };
     event.preventDefault = () => { event.defaultPrevented = true; };
     (listeners.get(type) ?? area.listeners.get(type))(event);
     return event;
 }
-/** La souris. buttons : les boutons tenus ; button : celui qui vient de changer, -1 s'il n'y en a pas. */
+/** The mouse. buttons: the buttons held; button: the one that has just changed, -1 if there is none. */
 const mouse = (type, x, y, properties) => send(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...properties });
 const move = (x, y, buttons = 0, button = -1) => mouse('pointermove', x, y, { buttons, button });
 const press = (x, y, button = 0, buttons = [1, 4, 2][button]) => mouse('pointerdown', x, y, { button, buttons });
 const release = (x, y, button = 0) => mouse('pointerup', x, y, { button, buttons: 0 });
-/** Un doigt (ou un stylet) ; id : le numéro du pointeur, 10 pour le premier. */
+/** A finger (or a pen); id: the number of the pointer, 10 for the first. */
 const finger = (type, x, y, properties = {}) => send(type, { clientX: x, clientY: y, pointerId: 10, pointerType: 'touch', isPrimary: true,
     button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, ...properties });
 const touch = (x, y, properties) => finger('pointerdown', x, y, properties);
 const slide = (x, y, properties) => finger('pointermove', x, y, properties);
 const lift = (x, y, properties) => finger('pointerup', x, y, properties);
-/** Le temps passe : l'appui long attendu, s'il y en a un, a lieu. */
+/** Time goes by: the expected long press, if there is one, happens. */
 function hold(){
     const waiting = [...timers.values()];
     timers.clear();
     for(const timer of waiting) timer.callback();
     return waiting.map(timer => timer.delay);
 }
-/** Note les appels de souris que reçoit un contrôle. */
+/** Records the mouse calls a control receives. */
 function spy(control){
     const calls = [];
     for(const name of ['enter', 'leave', 'leftDown', 'leftUp', 'rightDown', 'rightUp', 'middleDown', 'middleUp'])
@@ -81,19 +81,19 @@ function spy(control){
     return calls;
 }
 
-/** Une touche ; renvoie true si browser.js a annulé l'effet du navigateur. */
+/** A key; returns true if browser.js cancelled the effect of the browser. */
 function key(name, ...mods){
     const init = { key: name, keyCode: 0, shiftKey: mods.includes('shift'), ctrlKey: mods.includes('ctrl'), altKey: mods.includes('alt'), metaKey: mods.includes('meta'), isComposing: mods.includes('composing') };
     const prevented = send('keydown', init).defaultPrevented;
     send('keyup', init);
     return prevented;
 }
-/** Le navigateur écrit dans la zone de saisie. */
+/** The browser writes in the input area. */
 function browserWrites(text, composing = false){
     area.value += text;
     send('input', { isComposing: composing });
 }
-/** Un faux presse-papiers d'événement. */
+/** A fake event clipboard. */
 function clipboardData(text = null){
     const data = new Map();
     if(text !== null) data.set('text/plain', text);
@@ -102,7 +102,7 @@ function clipboardData(text = null){
 
 let A, r, plain, box;
 function scene(){
-    // Un pointeur resté enfoncé dans un test précédent est oublié.
+    // A pointer left down in a previous test is forgotten.
     send('blur');
     timers.clear();
     Core.reset();
@@ -115,7 +115,7 @@ function scene(){
     globalThis.document.activeElement = body;
     area.value = '';
     body.style.cursor = '';
-    // Une touche morte restée en attente d'un test précédent est oubliée à la première écriture.
+    // A dead key left pending by a previous test is forgotten at the first writing.
     Core.focus = r;
     frame();
     browserWrites('');
@@ -123,77 +123,77 @@ function scene(){
 const it = (name, fn) => nodeIt(name, () => { scene(); fn(); });
 const active = () => globalThis.document.activeElement;
 
-describe('runtime : la zone de saisie invisible', () => {
-    it('elle est créée au chargement, invisible, et hors de l\'ordre de tabulation', () => {
+describe('runtime: the invisible input area', () => {
+    it('it is created at loading, invisible, and outside the tab order', () => {
         assert.equal(area.tag, 'textarea');
         assert.equal(area.tabIndex, -1);
         assert.deepEqual([area.style.opacity, area.style.position, area.style.pointerEvents], ['0', 'fixed', 'none']);
     });
 
-    it('elle a le focus du navigateur tant qu\'un champ de texte a le focus de Control, et le rend ensuite', () => {
+    it('it has the browser focus as long as a text field has the Control focus, and gives it back afterwards', () => {
         assert.equal(active(), area);
         Core.focus = box; frame();
-        assert.equal(active(), body, 'un contrôle qui n\'est pas un champ de texte');
+        assert.equal(active(), body, 'a control that is not a text field');
         Core.focus = plain; frame();
-        assert.equal(active(), area, 'le champ de texte simple en profite aussi');
+        assert.equal(active(), area, 'the plain text field benefits from it too');
         Core.focus = null; frame();
         assert.equal(active(), body);
     });
 
-    it('elle ne prend jamais le focus à un autre élément de la page', () => {
+    it('it never takes the focus from another element of the page', () => {
         const host = globalThis.document.createElement('input');
         host.focus(); frame();
         assert.equal(active(), host);
-        assert.equal(key('a'), false, 'la touche de l\'autre élément n\'est pas annulée');
+        assert.equal(key('a'), false, 'the key of the other element is not cancelled');
         Core.focus = null; frame();
         assert.equal(active(), host);
     });
 
-    it('un appui de souris la remet au focus sans attendre l\'image suivante', () => {
+    it('a mouse press gives it the focus back without waiting for the next frame', () => {
         globalThis.document.activeElement = body;
         move(160, 160);
         press(160, 160);
         assert.equal(active(), area);
     });
 
-    it('un appui hors de toute fenêtre retire le focus de Control : la zone de saisie rend celui du navigateur', () => {
+    it('a press outside every window removes the Control focus: the input area gives back that of the browser', () => {
         r.setText('abc');
         move(5, 5);
         press(5, 5);
         assert.equal(Core.focus, null);
         assert.equal(active(), body);
-        assert.equal(key('x'), false, 'la touche n\'est plus annulée');
+        assert.equal(key('x'), false, 'the key is no longer cancelled');
         assert.equal(r.text, 'abc');
         frame();
         assert.equal(active(), body);
     });
 });
 
-describe('runtime : les touches', () => {
-    it('une touche dont le champ se sert lui est envoyée, et son effet dans le navigateur est annulé', () => {
+describe('runtime: the keys', () => {
+    it('a key the field uses is sent to it, and its effect in the browser is cancelled', () => {
         assert.deepEqual([key('a'), key(' '), key('Tab'), key('Enter'), key('ArrowLeft'), key('b', 'ctrl')], [true, true, true, true, true, true]);
         assert.equal(r.text, 'a     \n');
         assert.equal(r.currentStyle().bold, true);
     });
 
-    it('une touche dont le champ ne se sert pas reste au navigateur', () => {
+    it('a key the field does not use stays with the browser', () => {
         assert.deepEqual([key('F5'), key('r', 'ctrl'), key('t', 'ctrl'), key('ArrowLeft', 'alt')], [false, false, false, false]);
         assert.equal(r.text, '');
     });
 
-    it('le champ de texte simple, qui ne dit pas ses touches : celles d\'un champ de texte sont annulées', () => {
+    it('the simple text field that does not tell its keys: those of a text field are cancelled', () => {
         Core.focus = plain; frame();
         assert.deepEqual([key('a'), key('Tab'), key('Backspace'), key('y', 'ctrl'), key('a', 'ctrl')], [true, true, true, true, true]);
         assert.deepEqual([key('u', 'ctrl'), key('b', 'ctrl'), key('F5'), key('p', 'ctrl')], [false, false, false, false]);
         assert.equal(plain.text, 'a   ');
     });
 
-    it('Tab passe au contrôle suivant, et son effet dans le navigateur est annulé', () => {
+    it('Tab goes to the next control, and its effect in the browser is cancelled', () => {
         Core.focus = box; frame();
         assert.deepEqual([key('Tab'), Core.focus], [true, r]);
     });
 
-    it('sans champ de texte ni arrêt pour Tab, toutes les touches vont à Control et aucune n\'est annulée', () => {
+    it('without a text field nor a stop for Tab, all the keys go to Control and none is cancelled', () => {
         r.tabStop = plain.tabStop = false;
         let seen = 0;
         box.Input.Keyboard.keyDown = () => seen++;
@@ -202,7 +202,7 @@ describe('runtime : les touches', () => {
         assert.equal(seen, 3);
     });
 
-    it('les touches du presse-papiers ne sont ni envoyées ni annulées : le navigateur enverra copy, cut ou paste', () => {
+    it('the clipboard keys are neither sent nor cancelled: the browser will send copy, cut or paste', () => {
         r.setText('abc'); r.select(0, 3);
         ControlText.clipboard.write('ancien');
         assert.deepEqual([key('c', 'ctrl'), key('x', 'ctrl'), key('v', 'ctrl'), key('Insert', 'ctrl'), key('Insert', 'shift'), key('Delete', 'shift'), key('v', 'meta')],
@@ -211,7 +211,7 @@ describe('runtime : les touches', () => {
         assert.equal(ControlText.clipboard.read(), 'ancien');
     });
 
-    it('si la zone de saisie n\'a pas le focus, le presse-papiers interne de Control sert encore', () => {
+    it('if the input area does not have the focus, the internal clipboard of Control is still used', () => {
         r.setText('abc'); r.select(0, 3);
         const host = globalThis.document.createElement('input');
         host.focus();
@@ -220,26 +220,26 @@ describe('runtime : les touches', () => {
     });
 });
 
-describe('runtime : les caractères composés', () => {
-    it('touche morte : ^ puis e donne ê, écrit par le navigateur, une seule fois', () => {
+describe('runtime: the composed characters', () => {
+    it('dead key: ^ then e gives ê, written by the browser, only once', () => {
         assert.equal(key('Dead'), false);
-        assert.equal(key('e'), false, 'la touche e est laissée au navigateur');
+        assert.equal(key('e'), false, 'the e key is left to the browser');
         assert.equal(r.text, '');
         browserWrites('ê');
         assert.equal(r.text, 'ê');
         assert.equal(area.value, '');
-        assert.equal(key('e'), true, 'la touche suivante est de nouveau ordinaire');
+        assert.equal(key('e'), true, 'the next key is ordinary again');
         assert.equal(r.text, 'êe');
     });
 
-    it('touche morte puis Maj+E : Maj ne termine pas la composition', () => {
+    it('dead key then Shift+E: Shift does not end the composition', () => {
         key('Dead'); key('Shift', 'shift');
         assert.equal(key('E', 'shift'), false);
         browserWrites('Ê');
         assert.equal(r.text, 'Ê');
     });
 
-    it('touche morte puis une touche qui n\'écrit rien : la touche agit, et la composition est oubliée', () => {
+    it('dead key then a key that writes nothing: the key acts, and the composition is forgotten', () => {
         r.setText('ab'); r.select(2);
         key('Dead');
         assert.equal(key('Backspace'), true);
@@ -248,7 +248,7 @@ describe('runtime : les caractères composés', () => {
         assert.equal(r.text, 'ac');
     });
 
-    it('méthode de saisie : rien n\'arrive au champ avant la fin de la composition', () => {
+    it('input method: nothing reaches the field before the end of the composition', () => {
         assert.equal(key('n', 'composing'), false);
         assert.equal(key('Process'), false);
         assert.equal(send('keydown', { key: 'a', keyCode: 229 }).defaultPrevented, false);
@@ -260,14 +260,14 @@ describe('runtime : les caractères composés', () => {
         assert.equal(area.value, '');
     });
 
-    it('un texte écrit par le navigateur (émoji, dictée) prend le style de frappe', () => {
+    it('a text written by the browser (emoji, dictation) takes the typing style', () => {
         key('b', 'ctrl');
         browserWrites('😀 dit');
         assert.equal(r.text, '😀 dit');
         assert.equal(r.document.styleAt(3).bold, true);
     });
 
-    it('en lecture seule, le navigateur n\'écrit rien dans le champ', () => {
+    it('read-only, the browser writes nothing in the field', () => {
         r.readonly = true;
         browserWrites('é');
         assert.equal(r.text, '');
@@ -275,8 +275,8 @@ describe('runtime : les caractères composés', () => {
     });
 });
 
-describe('runtime : le presse-papiers du système', () => {
-    it('copy : la sélection part dans le presse-papiers du système', () => {
+describe('runtime: the system clipboard', () => {
+    it('copy: the selection goes to the system clipboard', () => {
         r.setText('un deux'); r.select(3, 7);
         const data = clipboardData();
         assert.equal(send('copy', { clipboardData: data }).defaultPrevented, true);
@@ -284,14 +284,14 @@ describe('runtime : le presse-papiers du système', () => {
         assert.equal(r.text, 'un deux');
     });
 
-    it('copy sans sélection : le navigateur garde la main, le presse-papiers n\'est pas vidé', () => {
+    it('copy without a selection: the browser stays in charge, the clipboard is not emptied', () => {
         r.setText('abc');
-        const data = clipboardData('déjà là');
+        const data = clipboardData('already there');
         assert.equal(send('copy', { clipboardData: data }).defaultPrevented, false);
-        assert.equal(data.getData('text/plain'), 'déjà là');
+        assert.equal(data.getData('text/plain'), 'already there');
     });
 
-    it('cut : la sélection part et est retirée ; en lecture seule, rien ne se passe', () => {
+    it('cut: the selection goes there and is removed; read-only, nothing happens', () => {
         r.setText('un deux'); r.select(0, 3);
         let data = clipboardData();
         assert.equal(send('cut', { clipboardData: data }).defaultPrevented, true);
@@ -302,7 +302,7 @@ describe('runtime : le presse-papiers du système', () => {
         assert.deepEqual([data.getData('text/plain'), r.text], ['', 'deux']);
     });
 
-    it('paste : le texte du système est collé, et le navigateur ne l\'écrit pas en plus', () => {
+    it('paste: the text of the system is pasted, and the browser does not write it as well', () => {
         r.setText('ab'); r.select(1);
         assert.equal(send('paste', { clipboardData: clipboardData('X\r\nY') }).defaultPrevented, true);
         assert.equal(r.text, 'aX\nYb');
@@ -310,7 +310,7 @@ describe('runtime : le presse-papiers du système', () => {
         assert.equal(r.text, 'aX\nYb');
     });
 
-    it('copier puis coller entre deux champs enrichis garde la mise en forme', () => {
+    it('copying then pasting between two rich text fields keeps the formatting', () => {
         r.setText('gras'); r.select(0, 4); r.toggleBold();
         const data = clipboardData();
         send('copy', { clipboardData: data });
@@ -322,18 +322,18 @@ describe('runtime : le presse-papiers du système', () => {
         assert.equal(other.document.styleAt(2).bold, true);
     });
 
-    it('le champ de texte simple copie et colle aussi par le système', () => {
+    it('the plain text field copies and pastes through the system too', () => {
         Core.focus = plain;
         plain.text = 'simple';
         plain.selectAll();
         const data = clipboardData();
         assert.equal(send('copy', { clipboardData: data }).defaultPrevented, true);
         assert.equal(data.getData('text/plain'), 'simple');
-        send('paste', { clipboardData: clipboardData('neuf') });
-        assert.equal(plain.text, 'neuf');
+        send('paste', { clipboardData: clipboardData('new') });
+        assert.equal(plain.text, 'new');
     });
 
-    it('sans champ de texte, ou si la zone de saisie n\'a pas le focus, le navigateur garde la main', () => {
+    it('without a text field, or if the input area does not have the focus, the browser stays in charge', () => {
         r.setText('abc'); r.select(0, 3);
         globalThis.document.activeElement = body;
         assert.equal(send('copy', { clipboardData: clipboardData() }).defaultPrevented, false);
@@ -346,35 +346,35 @@ describe('runtime : le presse-papiers du système', () => {
     });
 });
 
-describe('runtime : le curseur de souris', () => {
-    it('le contrôle survolé choisit son curseur quand Control ne demande rien', () => {
+describe('runtime: the mouse cursor', () => {
+    it('the hovered control chooses its cursor when Control asks for nothing', () => {
         r.setText('abc');
         move(160, 160);
         assert.equal(body.style.cursor, 'text');
         move(140, 290);
-        assert.equal(body.style.cursor, 'default', 'un contrôle sans mouseCursor');
+        assert.equal(body.style.cursor, 'default', 'a control without mouseCursor');
         move(160, 160);
         send('scroll');
-        assert.equal(body.style.cursor, 'text', 'après un défilement de la page aussi');
+        assert.equal(body.style.cursor, 'text', 'after the page scrolled too');
     });
 
-    it('le curseur que Control demande (redimensionner) passe avant celui du contrôle', () => {
+    it('the cursor Control asks for (resizing) comes before that of the control', () => {
         r.canResize = true;
         move(131, 200);
         assert.equal(body.style.cursor, 'ew-resize');
     });
 });
 
-// box est en (130, 280) dans la page, 100 × 100 : son centre est en (180, 330).
-describe('runtime : la souris', () => {
-    it('un clic va au contrôle, qui reste survolé ensuite', () => {
+// box is at (130, 280) in the page, 100 × 100: its centre is at (180, 330).
+describe('runtime: the mouse', () => {
+    it('a click goes to the control, which stays hovered afterwards', () => {
         const calls = spy(box);
         move(180, 330); press(180, 330); release(180, 330);
         assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp']);
         assert.equal(Core.mousehover.control, box);
     });
 
-    it('deux boutons ensemble : le second n\'arrive que par pointermove', () => {
+    it('two buttons together: the second only arrives through pointermove', () => {
         const calls = spy(box);
         press(180, 330);
         move(180, 330, 3, 2);
@@ -385,19 +385,19 @@ describe('runtime : la souris', () => {
         assert.deepEqual(calls, ['enter', 'leftDown', 'rightDown', 'leftUp', 'rightUp']);
     });
 
-    it('la souris n\'a pas d\'appui long', () => {
+    it('the mouse has no long press', () => {
         press(180, 330);
         assert.deepEqual(hold(), []);
         assert.equal(Core.mouse.left, true);
     });
 
-    it('après une perte du focus, le relâchement tardif ne compte plus', () => {
+    it('after losing the focus, the late release no longer counts', () => {
         const calls = spy(box);
         press(180, 330); send('blur'); release(180, 330);
         assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp']);
     });
 
-    it('après une perte du focus, un autre bouton pressé pendant que le premier est tenu compte encore', () => {
+    it('after losing the focus, another button pressed while the first is held still counts', () => {
         press(180, 330); send('blur');
         move(180, 330, 3, 2);
         assert.deepEqual([Core.mouse.left, Core.mouse.right], [false, true]);
@@ -405,7 +405,7 @@ describe('runtime : la souris', () => {
         assert.equal(Core.mouse.right, false);
     });
 
-    it('un relâchement jamais arrivé est rattrapé au mouvement suivant, et un doigt peut servir ensuite', () => {
+    it('a release that never came is made up for at the next move, and a finger can be used afterwards', () => {
         press(180, 330);
         move(180, 330, 0);
         assert.equal(Core.mouse.left, false);
@@ -414,27 +414,27 @@ describe('runtime : la souris', () => {
         assert.deepEqual(calls, ['leftDown']);
     });
 
-    it('mousedown : le défilement du bouton du milieu et la perte du focus de la saisie sont annulés', () => {
+    it('mousedown: the scrolling of the middle button and the loss of the input focus are cancelled', () => {
         const canvas = { className: 'control-canvas' };
         assert.equal(send('mousedown', { button: 1, target: {} }).defaultPrevented, true);
         assert.equal(send('mousedown', { target: canvas }).defaultPrevented, true);
-        assert.equal(send('mousedown', { target: {} }).defaultPrevented, false, 'un élément de la page hôte');
+        assert.equal(send('mousedown', { target: {} }).defaultPrevented, false, 'an element of the host page');
         globalThis.document.activeElement = body;
-        assert.equal(send('mousedown', { target: canvas }).defaultPrevented, false, 'la zone de saisie n\'a pas le focus');
+        assert.equal(send('mousedown', { target: canvas }).defaultPrevented, false, 'the input area does not have the focus');
     });
 });
 
-describe('runtime : le doigt', () => {
-    it('un toucher est un clic gauche ; le doigt levé ne survole plus rien', () => {
+describe('runtime: the finger', () => {
+    it('a touch is a left click; the lifted finger hovers nothing any more', () => {
         const calls = spy(box);
         touch(180, 330); lift(180, 330);
         assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'leave']);
         assert.equal(Core.mousehover.control, null);
         send('scroll');
-        assert.equal(Core.mousehover.control, null, 'un défilement ne le ramène pas');
+        assert.equal(Core.mousehover.control, null, 'scrolling does not bring it back');
     });
 
-    it('un toucher sur un champ de texte donne le focus à la zone de saisie pendant le geste', () => {
+    it('a touch on a text field gives the focus to the input area during the gesture', () => {
         Core.focus = null; frame();
         touch(160, 160);
         globalThis.document.activeElement = body;
@@ -442,14 +442,14 @@ describe('runtime : le doigt', () => {
         assert.equal(active(), area);
     });
 
-    it('un glissement déplace un contrôle à glisser-déposer', () => {
+    it('sliding moves a drag and drop control', () => {
         box.canDrag = true;
         touch(180, 330); slide(200, 340);
         assert.equal(Core.dragdrop.dragging, true);
         assert.deepEqual([box.Absolute.x, box.Absolute.y], [50, 190]);
     });
 
-    it('le deuxième doigt et la souris sont ignorés pendant un toucher', () => {
+    it('the second finger and the mouse are ignored during a touch', () => {
         const calls = spy(box), others = spy(plain);
         const second = { pointerId: 11, isPrimary: false };
         touch(180, 330);
@@ -460,7 +460,7 @@ describe('runtime : le doigt', () => {
         assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'leave']);
     });
 
-    it('geste interrompu : le bouton est relâché, et un contrôle glissé revient à sa place sans être déposé', () => {
+    it('interrupted gesture: the button is released, and a dragged control goes back to its place without being dropped', () => {
         A.canDrop = true; box.canDrag = true;
         let drops = 0;
         A.Drop.drop = () => drops++;
@@ -470,20 +470,20 @@ describe('runtime : le doigt', () => {
         assert.deepEqual([Core.mouse.left, Core.dragdrop.control, Core.mousehover.control], [false, null, null]);
     });
 
-    it('après une perte du focus, le doigt encore posé ne fait plus rien', () => {
+    it('after losing the focus, the finger still down does nothing any more', () => {
         const calls = spy(box);
         touch(180, 330); send('blur'); slide(185, 330); lift(185, 330);
         assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'leave']);
     });
 
-    it('un doigt dont le relâchement s\'est perdu ne bloque pas le toucher suivant', () => {
+    it('a finger whose release was lost does not block the next touch', () => {
         touch(180, 330);
         const calls = spy(plain);
         touch(400, 200, { pointerId: 12 }); lift(400, 200, { pointerId: 12 });
         assert.deepEqual(calls, ['enter', 'leftDown', 'leftUp', 'leave']);
     });
 
-    it('un contrôle qui lève une erreur au relâchement ne bloque pas la suite', () => {
+    it('a control that throws at the release does not block what follows', () => {
         box.Mouse.leftUp = () => { throw new Error('voulue'); };
         touch(180, 330);
         assert.throws(() => lift(180, 330), /voulue/);
@@ -492,15 +492,15 @@ describe('runtime : le doigt', () => {
         assert.deepEqual(calls, ['enter', 'leftDown']);
     });
 
-    it('un contrôle qui fait perdre le focus au relâchement (une boîte de dialogue) ne lève rien', () => {
+    it('a control that loses the focus at the release (a dialog box) throws nothing', () => {
         box.Mouse.leftUp = () => send('blur');
         touch(180, 330); lift(180, 330);
         assert.equal(Core.mousehover.control, null);
     });
 });
 
-describe('runtime : l\'appui long', () => {
-    it('après une demi-seconde sans bouger, le doigt déplace le contrôle, jusqu\'à ce qu\'il se lève', () => {
+describe('runtime: the long press', () => {
+    it('after half a second without moving, the finger moves the control, until it is lifted', () => {
         box.canMove = true;
         const calls = spy(box);
         touch(180, 330);
@@ -515,29 +515,29 @@ describe('runtime : l\'appui long', () => {
         assert.deepEqual([box.Absolute.x, box.Absolute.y], [60, 170]);
     });
 
-    it('un doigt qui tremble peut faire un appui long ; un doigt qui glisse ou se lève, non', () => {
+    it('a trembling finger can make a long press; a finger that slides or is lifted cannot', () => {
         touch(180, 330); slide(188, 335);
         assert.equal(hold().length, 1);
         assert.equal(Core.mouse.right, true);
         lift(188, 335);
         touch(180, 330); slide(192, 330); slide(180, 330);
-        assert.equal(hold().length, 0, 'revenu à son point de départ, il a quand même glissé');
+        assert.equal(hold().length, 0, 'back at its starting point, it has slid all the same');
         lift(180, 330);
         touch(180, 330); lift(180, 330);
         assert.equal(hold().length, 0);
     });
 
-    it('un stylet aussi ; il survole encore une fois levé', () => {
+    it('a pen too; it still hovers once lifted', () => {
         const pen = { pointerType: 'pen' };
         touch(180, 330, pen); hold();
         assert.equal(Core.mouse.right, true);
         lift(180, 330, pen);
         assert.deepEqual([Core.mouse.right, Core.mousehover.control], [false, box]);
         touch(180, 330, { ...pen, button: 2, buttons: 2 });
-        assert.equal(hold().length, 0, 'son propre bouton droit n\'attend rien');
+        assert.equal(hold().length, 0, 'its own right button waits for nothing');
     });
 
-    it('interrompu ou perdant le focus, il lâche le contrôle', () => {
+    it('interrupted or losing the focus, it lets go of the control', () => {
         box.canMove = true;
         for(const stop of [() => finger('pointercancel', 0, 0), () => send('blur')]){
             touch(180, 330); hold();
@@ -548,30 +548,30 @@ describe('runtime : l\'appui long', () => {
     });
 });
 
-describe('runtime : cas limites', () => {
-    it('le navigateur écrit alors que le champ vient de perdre le focus : rien n\'est levé, la zone est vidée', () => {
+describe('runtime: edge cases', () => {
+    it('the browser writes when the field has just lost the focus: nothing is thrown, the area is emptied', () => {
         Core.focus = null;
         browserWrites('x');
         assert.equal(area.value, '');
         assert.equal(r.text, '');
     });
 
-    it('après une touche morte, un raccourci reste un raccourci, et AltGr écrit par le navigateur', () => {
+    it('after a dead key, a shortcut remains a shortcut, and AltGr is written by the browser', () => {
         r.setText('ab'); r.select(2);
         key('Dead');
         assert.equal(key('a', 'ctrl'), true);
         assert.deepEqual([r.selectionStart, r.selectionEnd], [0, 2]);
         key('Dead');
-        assert.equal(key('@', 'ctrl', 'alt'), false, 'AltGr : le caractère composé arrive par la zone de saisie');
+        assert.equal(key('@', 'ctrl', 'alt'), false, 'AltGr: the composed character comes through the input area');
         assert.equal(r.text, 'ab');
     });
 
-    it('AltGr+C écrit un caractère : ce n\'est pas « copier »', () => {
+    it('AltGr+C writes a character: it is not "copy"', () => {
         assert.equal(key('c', 'ctrl', 'alt'), true);
         assert.equal(r.text, 'c');
     });
 
-    it('Suppr et Inser seuls ne sont pas des touches du presse-papiers', () => {
+    it('Delete and Insert alone are not clipboard keys', () => {
         r.setText('ab'); r.select(0);
         assert.equal(key('Delete'), true);
         assert.equal(r.text, 'b');
@@ -579,14 +579,14 @@ describe('runtime : cas limites', () => {
         assert.equal(r.text, 'b');
     });
 
-    it('le champ de texte simple : Alt+flèche et une touche sans nom restent au navigateur', () => {
+    it('the plain text field: Alt+arrow and a key without a name stay with the browser', () => {
         Core.focus = plain; frame();
         assert.equal(key('ArrowLeft', 'alt'), false);
         assert.equal(key(''), false);
         assert.equal(send('keydown', { key: undefined }).defaultPrevented, false);
     });
 
-    it('un contrôle qui n\'a qu\'une des deux méthodes d\'un champ de texte n\'en est pas un', () => {
+    it('a control that only has one of the two methods of a text field is not one', () => {
         box.insertAtCursor = () => true;
         Core.focus = box; frame();
         assert.equal(active(), body);

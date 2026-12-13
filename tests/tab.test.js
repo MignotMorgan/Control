@@ -1,4 +1,4 @@
-/** Tab et Maj+Tab : passer d'un contrôle à l'autre dans une fenêtre. */
+/** Tab and Shift+Tab: going from one control to the next in a window. */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Core } from '../core.js';
@@ -17,11 +17,11 @@ const button = (parent, id, x, y, flags = {}) => {
     parent.add(control);
     return control;
 };
-/** Les contrôles atteints par ces Tab, par leur id. */
+/** The controls reached by these Tabs, by their id. */
 const walk = (...presses) => presses.map(mods => { dispatcher.keyDown(tab(...mods)); return Core.focus.id; });
 
-describe('La touche Tab', () => {
-    it('suit la position, rangée par rangée, pas l\'ordre d\'ajout ; après le dernier vient le premier', () => {
+describe('The Tab key', () => {
+    it('follows the position, row by row, not the order of adding; after the last comes the first', () => {
         scene();
         button(form, 'd', 0, 100); button(form, 'c', 200, 3); button(form, 'a', 0, 5); button(form, 'b', 100, 0);
         assert.deepEqual(ids(form.Lineage.tabStops()), ['a', 'b', 'c', 'd']);
@@ -29,20 +29,20 @@ describe('La touche Tab', () => {
         assert.deepEqual(walk([], [], [], [], []), ['a', 'b', 'c', 'd', 'a']);
         assert.deepEqual(walk(['shift'], ['shift']), ['d', 'c']);
     });
-    it('un contrôle mis au premier plan par un clic garde son tour', () => {
+    it('a control brought to the foreground by a click keeps its turn', () => {
         scene();
         const [a] = [button(form, 'a', 0, 0, { canMove: true }), button(form, 'b', 100, 0, { canMove: true }), button(form, 'c', 200, 0, { canMove: true })];
         a.focus();
         assert.deepEqual(ids(form.children), ['b', 'c', 'a']);
         assert.deepEqual(walk([], [], []), ['b', 'c', 'a']);
     });
-    it('les contrôles d\'un même groupe se suivent', () => {
+    it('the controls of the same group follow each other', () => {
         scene();
         const left = createControl(form, 'left', 0, 0, 150, 150), right = createControl(form, 'right', 200, 0, 150, 150);
         button(right, 'r1', 0, 0); button(left, 'l1', 0, 0); button(right, 'r2', 0, 50); button(left, 'l2', 0, 50);
         assert.deepEqual(ids(form.Lineage.tabStops()), ['l1', 'l2', 'r1', 'r2']);
     });
-    it('saute ce qui est désactivé, invisible, sans focus ou sans arrêt ; un panneau n\'arrête pas', () => {
+    it('skips what is disabled, invisible, without focus or without a stop; a panel does not stop it', () => {
         scene();
         button(form, 'ok', 0, 0);
         button(form, 'off', 0, 30, { enabled: false });
@@ -55,7 +55,7 @@ describe('La touche Tab', () => {
         panel.enabled = true;
         assert.deepEqual(ids(form.Lineage.tabStops()), ['ok', 'inside']);
     });
-    it('reste au support si rien n\'a le focus, si la fenêtre n\'a rien d\'autre, ou avec Ctrl, Alt, Meta', () => {
+    it('stays with the host if nothing has the focus, if the window has nothing else, or with Ctrl, Alt, Meta', () => {
         scene();
         const a = button(form, 'a', 0, 0);
         Core.focus = null;
@@ -68,7 +68,7 @@ describe('La touche Tab', () => {
         assert.equal(dispatcher.keyDown(tab()), true);
         assert.equal(Core.focus.id, 'b');
     });
-    it('un bouton qui se désactive au clic ne bloque pas Tab', () => {
+    it('a button that disables itself when clicked does not block Tab', () => {
         scene();
         const a = button(form, 'a', 0, 0);
         button(form, 'b', 0, 50);
@@ -76,7 +76,7 @@ describe('La touche Tab', () => {
         a.enabled = false;
         assert.deepEqual(walk([]), ['b']);
     });
-    it('une liste est un seul arrêt, sans sa barre', () => {
+    it('a list is a single stop, without its bar', () => {
         scene();
         const list = Object.assign(new FactoryList().create(0, 0, 100, 60), { id: 'list', items: Array(50).fill('x') });
         form.add(list);
@@ -84,7 +84,7 @@ describe('La touche Tab', () => {
         assert.equal(list.scrollBar.visible, true);
         assert.deepEqual(ids(form.Lineage.tabStops()), ['list']);
     });
-    it('un champ de texte écrit une tabulation, sauf avec acceptsTab = false ou en lecture seule', () => {
+    it('a text field writes a tab, except with acceptsTab = false or when read-only', () => {
         for(const factory of [new FactoryText(), new FactoryRichText()]){
             scene();
             const field = factory.create(0, 0, 150, 60);
@@ -99,7 +99,7 @@ describe('La touche Tab', () => {
             field.acceptsTab = true; field.readonly = true;
             assert.deepEqual(walk([], []), ['field', 'b']);
             assert.equal(field.text, '    ');
-            // Seul dans la fenêtre, il n'écrit pas la tabulation pour autant.
+            // Alone in the window, it does not write the tab for all that.
             field.readonly = false; field.acceptsTab = false;
             form.remove(form.children.find(control => control.id === 'b'));
             field.focus();

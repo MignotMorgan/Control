@@ -1,11 +1,11 @@
-/** Le dessin (draw.js, form.js) : un pinceau note les appels, on lit ce qui est peint, où et dans quel ordre. */
+/** The drawing (draw.js, form.js): a painter records the calls; the tests read what is painted, where and in which order. */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Core } from '../core.js';
 import { Paint } from '../paint.js';
 import { createForm, createControl } from './helpers.js';
 
-/** L'ordre des dessins : les contrôles dont on suit drawBackground. */
+/** The order of the drawings: the controls whose drawBackground is followed. */
 function order(form, ...controls){
     const drawn = [];
     for(const control of controls) control.Draw.drawBackground = () => drawn.push(control.id);
@@ -13,22 +13,22 @@ function order(form, ...controls){
     return drawn;
 }
 
-describe('Draw : l\'ordre', () => {
-    it('le parent, puis ses enfants, du premier au dernier', () => {
+describe('Draw: the order', () => {
+    it('the parent, then its children, from first to last', () => {
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100);
         const a1 = createControl(a, 'a1', 0, 0, 50, 50);
         const b = createControl(form, 'b', 0, 0, 100, 100);
         assert.deepEqual(order(form, form, a, a1, b), ['form', 'a', 'a1', 'b']);
     });
-    it('un contrôle invisible n\'est pas dessiné, ses enfants non plus', () => {
+    it('an invisible control is not drawn, nor are its children', () => {
         const form = createForm();
         const a = createControl(form, 'a', 0, 0, 100, 100, { visible: false });
         const a1 = createControl(a, 'a1', 0, 0, 50, 50);
         const b = createControl(form, 'b', 0, 0, 100, 100);
         assert.deepEqual(order(form, form, a, a1, b), ['form', 'b']);
     });
-    it('le contrôle glissé est dessiné en dernier, transparent et teinté', () => {
+    it('the dragged control is drawn last, transparent and tinted', () => {
         const form = createForm();
         const a = createControl(form, 'a', 20, 30, 100, 80);
         const b = createControl(form, 'b', 200, 0, 100, 100);
@@ -41,8 +41,8 @@ describe('Draw : l\'ordre', () => {
     });
 });
 
-describe('Draw : le fond et les bords', () => {
-    it('le fond remplit l\'intérieur, les quatre bords l\'entourent', () => {
+describe('Draw: the background and the borders', () => {
+    it('the background fills the inside, the four borders surround it', () => {
         const form = createForm();
         const a = createControl(form, 'a', 20, 30, 100, 80);
         a.customTheme().background.color = 'fond';
@@ -53,14 +53,14 @@ describe('Draw : le fond et les bords', () => {
         assert.deepEqual(fills.filter(call => call[4] === 'bord').map(call => call.slice(0, 4)),
             [[30, 40, 100, 10], [30, 40, 10, 80], [120, 40, 10, 80], [30, 110, 100, 10]]);
     });
-    it('un trait de largeur 0 n\'est pas dessiné', () => {
+    it('a line of width 0 is not drawn', () => {
         const form = createForm();
         form.customTheme().background.rectangle.lineWidth = 0;
         form.customTheme().background.border.rectangle.lineWidth = 0;
         form.draw();
         assert.deepEqual([form.Paint.named('strokeRectangleStyled'), form.Paint.named('strokeRectangle')], [[], []]);
     });
-    it('avec clip, les enfants sont coupés à l\'intérieur', () => {
+    it('with clip, the children are cut to the inside', () => {
         const form = createForm();
         const a = createControl(form, 'a', 20, 30, 100, 80, { clip: true });
         createControl(a, 'a1', 0, 0, 500, 500);
@@ -69,7 +69,7 @@ describe('Draw : le fond et les bords', () => {
         const calls = form.Paint.calls.map(call => call[0]);
         assert.ok(calls.slice(calls.indexOf('clip'), calls.indexOf('endClip')).includes('fillRectangle'));
     });
-    it('les huit poignées ne se voient que sur le contrôle survolé ou saisi, s\'il est redimensionnable', () => {
+    it('the eight handles only show on the hovered or grabbed control, if it can be resized', () => {
         const form = createForm();
         const a = createControl(form, 'a', 20, 30, 100, 80, { canResize: true });
         const handles = () => { form.Paint.calls.length = 0; form.draw(); return form.Paint.named('fillRectangle').filter(call => call[2] === 8 && call[3] === 8).length; };
@@ -84,7 +84,7 @@ describe('Draw : le fond et les bords', () => {
     });
 });
 
-describe('Draw : l\'image de fond', () => {
+describe('Draw: the background image', () => {
     const drawn = (mode, image) => {
         const form = createForm();
         form.Draw.drawBackgroundImage(10, 20, 200, 100, image, mode);
@@ -92,24 +92,24 @@ describe('Draw : l\'image de fond', () => {
     };
     const square = { naturalWidth: 100, naturalHeight: 100 };
     const wide = { naturalWidth: 400, naturalHeight: 100 };
-    it('stretch remplit le cadre en déformant', () => {
+    it('stretch fills the frame by distorting', () => {
         assert.deepEqual(drawn('stretch', square), [[10, 20, 200, 100]]);
     });
-    it('none garde la taille de l\'image', () => {
+    it('none keeps the size of the image', () => {
         assert.deepEqual(drawn('none', wide), [[10, 20, 400, 100]]);
     });
-    it('cover couvre tout le cadre, centré, sans déformer', () => {
+    it('cover covers the whole frame, centred, without distorting', () => {
         assert.deepEqual(drawn('cover', square), [[10, -30, 200, 200]]);
         assert.deepEqual(drawn('cover', wide), [[-90, 20, 400, 100]]);
     });
-    it('contain montre toute l\'image, centrée, sans déformer', () => {
+    it('contain shows the whole image, centred, without distorting', () => {
         assert.deepEqual(drawn('contain', square), [[60, 20, 100, 100]]);
         assert.deepEqual(drawn('contain', wide), [[10, 45, 200, 50]]);
     });
-    it('une image pas encore chargée n\'est pas dessinée', () => {
+    it('an image not loaded yet is not drawn', () => {
         assert.deepEqual(drawn('stretch', { naturalWidth: 0, naturalHeight: 0 }), []);
     });
-    it('cover et none sont coupés au cadre, pour ne pas couvrir les voisins', () => {
+    it('cover and none are cut to the frame, so as not to cover the neighbours', () => {
         for(const mode of ['cover', 'none']){
             const form = createForm();
             form.Draw.drawBackgroundImage(10, 20, 200, 100, wide, mode);
@@ -119,8 +119,8 @@ describe('Draw : l\'image de fond', () => {
     });
 });
 
-describe('Draw : le pinceau', () => {
-    it('un contrôle dessine avec celui de sa fenêtre ; hors de toute fenêtre, il n\'en a pas', () => {
+describe('Draw: the painter', () => {
+    it('a control draws with the one of its window; outside every window, it has none', () => {
         const form = createForm();
         const a = createControl(null, 'a', 0, 0, 100, 100);
         const a1 = createControl(a, 'a1', 0, 0, 50, 50);
@@ -128,16 +128,16 @@ describe('Draw : le pinceau', () => {
         form.add(a);
         assert.deepEqual([a.Paint === form.Paint, a1.Paint === form.Paint], [true, true]);
     });
-    it('Paint est un contrat : chaque méthode qu\'un support doit fournir lève une erreur qui la nomme', () => {
+    it('Paint is a contract: each method a surface must provide throws an error that names it', () => {
         const paint = new Paint();
-        // Ce que Paint fait lui-même : noter l'image, et les ordres de dessin, qui appellent une méthode render….
+        // What Paint does itself: recording the frame, and the drawing orders, which call a render… method.
         const own = ['constructor', 'begin', 'end', 'invalidate', 'direct', 'imageVersion', 'clear', 'strokeRectangle', 'fillRectangle',
             'drawLine', 'drawText', 'strokeRectangleStyled', 'withAlpha', 'clipRectangle', 'drawImage', 'drawImagePart'];
         const names = Object.getOwnPropertyNames(Paint.prototype).filter(name => !own.includes(name));
         assert.ok(names.length >= 19);
         for(const name of names) assert.throws(() => paint[name](), new RegExp('Paint\\.' + name + '\\('));
     });
-    it('hors d\'une image, un ordre de dessin appelle tout de suite la méthode render… du support', () => {
+    it('outside a frame, a drawing order calls the render… method of the surface right away', () => {
         const paint = new Paint();
         const orders = { clear: 'renderClear', strokeRectangle: 'renderStrokeRectangle', fillRectangle: 'renderFillRectangle', drawLine: 'renderLine',
             strokeRectangleStyled: 'renderStrokeRectangleStyled', drawImage: 'renderImage', drawImagePart: 'renderImagePart' };
