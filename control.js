@@ -45,6 +45,10 @@ export class Control {
         // not while it is edited (desktop.editing). A control that hears the event contextMenu needs no menu here:
         // its listener gives one, event.menu.
         this.contextMenu = null;
+        // Is what it contains being designed? While the desktop is edited, a left click on it or on a control inside
+        // it selects that control (desktop.selection) instead of using it; a click on the control already selected
+        // uses it. False by default; an editor sets it on the window it builds. Not written in JSON.
+        this.selecting = false;
     }
     /** The user moved the control: called at each step of the move, with its place before: { x, y }. To override; nothing by default. */
     onMove(before){}

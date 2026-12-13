@@ -151,11 +151,21 @@ export class Form extends Control {
 export class DrawForm extends Draw {
     execute(){
         super.execute();
+        this.drawSelection();
         // Behind a modal window, it waits: it is shaded.
         const control = this.control;
         if(!control.desktop.blocks(control)) return;
         const shade = this.theme.control.shade;
         this.paint.withAlpha(shade.alpha, () => { this.paint.fillRectangle(0, 0, control.size.width, control.size.height, shade.color); });
+    }
+    /** The outline of the selected control (desktop.selection), over everything in the window. */
+    drawSelection(){
+        const selected = this.control.desktop.selection;
+        if(selected === null || selected.form !== this.control || !selected.visible) return;
+        const color = this.theme.control.accent;
+        const { x, y } = selected.absolute;
+        const { width, height } = selected.size;
+        this.paint.strokeRectangle(x + 0.5, y + 0.5, width - 1, height - 1, color, 1);
     }
     drawChildren(){
         super.drawChildren();

@@ -31,6 +31,24 @@ export function putBack(control, place){
     });
 }
 
+/**
+ * Moves the control by (dx, dy), as the user would with the mouse: kept inside its parent unless it clips, a window
+ * kept where it can be grabbed, and onMove told.
+ */
+export function nudge(control, dx, dy){
+    byUser(control, () => {
+        const place = placeOf(control);
+        const x = place.x + dx, y = place.y + dy;
+        const parent = control.parent;
+        if(control.form === control){
+            const kept = control.reachable(x, y);
+            control.move.to(kept.x, kept.y);
+        }
+        else if(parent !== null && parent.clip) control.move.to(x, y);
+        else control.move.toIn(x, y);
+    });
+}
+
 export class Move {
     #active = false;
     #control;

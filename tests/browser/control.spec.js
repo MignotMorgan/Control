@@ -49,10 +49,10 @@ const tap = (page, hasTouch, x, y) => hasTouch ? page.touchscreen.tap(x, y) : pa
 test.describe('partout', () => {
     test('the list of demos opens without an error', async ({ page }) => {
         await page.goto('/examples/');
-        await expect(page.getByRole('link')).toHaveCount(5);
+        await expect(page.getByRole('link')).toHaveCount(6);
     });
 
-    for(const demo of ['basic-controls.html', 'window.html', 'controls.html', 'rich-text.html', 'embedded.html'])
+    for(const demo of ['basic-controls.html', 'window.html', 'editor.html', 'controls.html', 'rich-text.html', 'embedded.html'])
         test(`the ${demo} demo opens without an error`, async ({ page }) => {
             await page.goto('/examples/' + demo);
             await expect(page.locator('canvas').first()).toBeVisible();
@@ -358,6 +358,40 @@ test.describe('with the mouse', () => {
         expect(await tab()).toEqual([1, [false, true]]);
         await page.keyboard.press('ArrowLeft');
         expect(await tab()).toEqual([0, [true, false]]);
+    });
+
+    test('the editor: a click selects a control of the screen, the arrows move it, Delete removes it', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const panel = Core.controls.find(c => c.id === 'selection');
+            if(screen === undefined || panel === undefined) return null;
+            const play = screen.find('play');
+            return { selected: Core.selection === null ? null : Core.selection.id, focus: Core.focus === null,
+                play: play === null ? null : [play.inside.x, play.inside.y], shown: panel.find('details').text.split('\n')[0] };
+        });
+        await expect.poll(state).toEqual({ selected: null, focus: true, play: [20, 60], shown: 'Nothing is selected.' });
+        // The button is at (61, 132) in the page, 120 × 32.
+        await page.mouse.click(120, 150);
+        await expect.poll(state).toEqual({ selected: 'play', focus: true, play: [20, 60], shown: 'id: play' });
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('Shift+ArrowDown');
+        expect((await state()).play).toEqual([21, 70]);
+        // The right button moves the selected control.
+        await page.mouse.move(120, 160);
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.move(150, 200, { steps: 4 });
+        await page.mouse.up({ button: 'right' });
+        expect((await state()).play).toEqual([51, 110]);
+        await page.keyboard.press('Escape');
+        expect((await state()).selected).toBe(null);
+        // The check box covers the top of the button now: the click is on the part of the button that shows under it.
+        await page.mouse.click(200, 210);
+        expect((await state()).selected).toBe('play');
+        await page.keyboard.press('Delete');
+        expect(await state()).toEqual({ selected: null, focus: true, play: null, shown: 'Nothing is selected.' });
     });
 
     test('the right click: the menu of the table when the desktop is in use, the move when it is edited', async ({ page }) => {

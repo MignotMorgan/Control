@@ -1,10 +1,12 @@
 import { DragDropManager } from './dragdropmanager.js';
+import { Events } from './events.js';
 
 // The initial state of a desktop: when it is created, and after reset().
 // middleControl: the control that received the press of the middle button; the drag and the release go to it.
 // leftControl: the control that received the press of the left button, null if the press is abandoned; released on it, it is a click.
+// swallowed: the left press only selected a control (control.selecting): its release does nothing.
 // rightControl: the same for the right button; released on it, it asks for the menu of the control (contextMenu).
-const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null, leftControl:null, rightControl:null });
+const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null, leftControl:null, rightControl:null, swallowed:false });
 const initialMousehover = () => ({ control:null, candidate:null });
 const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"", repeat:false });
 // control: the control being dragged, or the one the carried data comes from; null for a drop coming from the host.
@@ -65,6 +67,29 @@ export class Desktop {
      * In both, a window (ControlWindow) is moved by its title bar and resized by its edges, with the left button.
      */
     editing = true;
+    /**
+     * The listeners of the desktop: desktop.events.on('select', (desktop, control, before) => …) is told when the
+     * selected control changes, and on('remove', (desktop, control, event) => …) before the Delete key removes it.
+     */
+    events = new Events(this);
+    #selection = null;
+    /**
+     * The control selected to be designed, or null. A left click selects a control inside a control whose
+     * selecting is true, while the desktop is edited; the code can select any control. The one that loses the
+     * selection tells deselect, the one that takes it tells select, then the desktop tells select.
+     * The selected control is outlined. While no control has the focus, the arrows move it, the Delete key removes
+     * it, and Escape selects nothing.
+     */
+    get selection(){ return this.#selection; }
+    set selection(value){
+        const before = this.#selection;
+        if(value === undefined) value = null;
+        if(before === value) return;
+        this.#selection = value;
+        if(before !== null) before.notify('deselect');
+        if(this.#selection === value && value !== null) value.notify('select');
+        if(this.#selection === value) this.events.emit('select', value, before);
+    }
     #version = "1.0.0";
     #controls = [];
     #mouse = initialMouse();
@@ -118,6 +143,8 @@ export class Desktop {
         this.dragDropManager.label = null;
         Object.assign(this.#transformation, initialTransformation());
         this.#focus = null;
+        this.#selection = null;
+        this.events.clear();
         this.popup = null;
         this.editing = true;
     }

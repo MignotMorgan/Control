@@ -1,0 +1,264 @@
+/** The control selected to be designed (desktop.selection), in a control whose selecting is true. */
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { Core } from '../core.js';
+import { Dispatcher } from '../dispatcher.js';
+import { Events } from '../events.js';
+import { Controls } from '../serialize.js';
+import { FactoryWindow } from '../Controls/controlwindow.js';
+import { PaintRecorder, createForm, createControl, inside } from './helpers.js';
+
+class FactoryWindowRecorder extends FactoryWindow {
+    createPaint(){ return new PaintRecorder(); }
+}
+
+// The window is at (100, 50), 600 × 400, borders of 10. panel is at (20, 20) in it, 300 × 200, borders of 10: its
+// corner is at (130, 80) in the page. child is at (30, 30) in panel, 100 × 50: its corner is at (170, 120).
+// other is beside panel, at (400, 20) in the window: its corner is at (510, 80).
+let form, panel, child, other, dispatcher, calls;
+function scene(editing = true){
+    form = createForm();
+    delete Core.area;
+    Core.editing = editing;
+    dispatcher = new Dispatcher();
+    panel = createControl(form, 'panel', 20, 20, 300, 200);
+    child = createControl(panel, 'child', 30, 30, 100, 50, { canMove: true, canResize: true });
+    other = createControl(form, 'other', 400, 20, 100, 100);
+    panel.selecting = true;
+    calls = [];
+    for(const control of [panel, child, other]){
+        control.mouse.leftDown = () => calls.push(control.id + ' down');
+        control.mouse.leftUp = () => calls.push(control.id + ' up');
+        control.events.on('select', () => calls.push(control.id + ' select'));
+        control.events.on('deselect', () => calls.push(control.id + ' deselect'));
+    }
+}
+const keys = (key, more = {}) => ({ key, keyCode: 0, shift: false, ctrl: false, alt: false, meta: false, capslock: null, repeat: false, ...more });
+function click(x, y){ dispatcher.pointerDown('left', x, y); dispatcher.pointerUp('left', x, y); }
+const CHILD = [200, 140], PANEL = [300, 250], OTHER = [550, 120];
+
+describe('The selection of a control to design', () => {
+    it('nothing is selected, and no control selects, by default', () => {
+        scene();
+        assert.deepEqual([Core.selection, form.selecting, other.selecting], [null, false, false]);
+        panel.selecting = false;
+        click(...CHILD);
+        assert.equal(Core.selection, null);
+        assert.deepEqual(calls, ['child down', 'child up']);
+        for(const name of ['select', 'deselect', 'remove']) assert.ok(Events.names.includes(name), name);
+    });
+    it('a click in a control that selects: the control under the mouse is selected, not used', () => {
+        scene();
+        other.focus();
+        click(...CHILD);
+        assert.equal(Core.selection, child);
+        assert.deepEqual(calls, ['child select']);
+        assert.equal(Core.focus, null, 'the keys go to the selection');
+        assert.equal(Core.mouse.leftControl, null);
+    });
+    it('the control that selects is selected too, by a click on its own surface', () => {
+        scene();
+        click(...PANEL);
+        assert.equal(Core.selection, panel);
+        assert.deepEqual(calls, ['panel select']);
+    });
+    it('the selection passes from one control to another: deselect, then select', () => {
+        scene();
+        const told = [];
+        Core.events.on('select', (desktop, control, before) => told.push([desktop === Core, control && control.id, before && before.id]));
+        click(...CHILD);
+        click(...PANEL);
+        assert.deepEqual(calls, ['child select', 'child deselect', 'panel select']);
+        Core.selection = null;
+        Core.selection = null;
+        assert.deepEqual(told, [[true, 'child', null], [true, 'panel', 'child'], [true, null, 'panel']]);
+        assert.equal(calls.at(-1), 'panel deselect');
+    });
+    it('a click on the selected control uses it', () => {
+        scene();
+        click(...CHILD);
+        calls.length = 0;
+        click(...CHILD);
+        assert.deepEqual(calls, ['child down', 'child up']);
+        assert.deepEqual([Core.selection, Core.focus], [child, child]);
+    });
+    it('a click outside the control that selects is an ordinary click, and keeps the selection', () => {
+        scene();
+        click(...CHILD);
+        calls.length = 0;
+        click(...OTHER);
+        assert.deepEqual(calls, ['other down', 'other up']);
+        assert.deepEqual([Core.selection, Core.focus], [child, other]);
+    });
+    it('in use, nothing is selected by the mouse', () => {
+        scene(false);
+        click(...CHILD);
+        assert.equal(Core.selection, null);
+        assert.deepEqual(calls, ['child down', 'child up']);
+    });
+    it('a part of a control (owned) selects the control it belongs to', () => {
+        scene();
+        const bar = createControl(child, 'bar', 0, 0, 20, 20);
+        bar.owned = true;
+        click(185, 135);
+        assert.equal(Core.selection, child);
+    });
+    it('the code selects any control, and undefined selects nothing', () => {
+        scene();
+        Core.selection = other;
+        assert.deepEqual(calls, ['other select']);
+        Core.selection = undefined;
+        assert.equal(Core.selection, null);
+    });
+    it('a listener of deselect that selects again is obeyed', () => {
+        scene();
+        Core.selection = child;
+        child.events.on('deselect', () => { Core.selection = other; });
+        Core.selection = panel;
+        assert.equal(Core.selection, other);
+        assert.ok(!calls.includes('panel select'));
+    });
+    it('the right button selects too, then moves the control', () => {
+        scene();
+        dispatcher.pointerDown('right', ...CHILD);
+        assert.equal(Core.selection, child);
+        dispatcher.pointerMove(210, 145, 2);
+        dispatcher.pointerUp('right', 210, 145);
+        assert.deepEqual(inside(child), [40, 35]);
+        dispatcher.pointerDown('right', 210, 145);
+        dispatcher.pointerUp('right', 210, 145);
+        assert.deepEqual([Core.selection, Core.focus], [child, null], 'the keys stay with the selection');
+    });
+    it('the selection of a removed control, or of one inside it, is forgotten; reset forgets it', () => {
+        scene();
+        Core.selection = child;
+        panel.dispose();
+        assert.equal(Core.selection, null);
+        Core.selection = other;
+        let told = 0;
+        Core.events.on('select', () => told++);
+        Core.reset();
+        assert.equal(Core.selection, null);
+        Core.selection = null;
+        assert.equal(told, 0, 'reset removes the listeners of the desktop');
+    });
+    it('selecting is not written in JSON', () => {
+        scene();
+        assert.ok(!('selecting' in panel.write()));
+        assert.ok(!JSON.stringify(Controls.toJSON(form)).includes('selecting'));
+    });
+});
+
+describe('The keys of the selection', () => {
+    it('the arrows move the selected control by one pixel, by ten with Shift', () => {
+        scene();
+        click(...CHILD);
+        const moves = [];
+        child.events.on('move', () => moves.push(inside(child)));
+        assert.equal(dispatcher.acceptsKey(keys('ArrowRight')), true);
+        assert.equal(dispatcher.keyDown(keys('ArrowRight')), true);
+        dispatcher.keyDown(keys('ArrowDown', { shift: true }));
+        dispatcher.keyDown(keys('ArrowLeft', { shift: true }));
+        dispatcher.keyDown(keys('ArrowUp'));
+        assert.deepEqual(inside(child), [21, 39]);
+        assert.equal(moves.length, 4);
+    });
+    it('the arrows keep the control inside its parent', () => {
+        scene();
+        Core.selection = child;
+        for(let i = 0; i < 5; i++) dispatcher.keyDown(keys('ArrowLeft', { shift: true }));
+        assert.deepEqual(inside(child), [0, 30]);
+    });
+    it('a control that cannot be moved stays, and the arrows are not taken', () => {
+        scene();
+        click(...PANEL);
+        assert.equal(dispatcher.acceptsKey(keys('ArrowRight')), false);
+        assert.equal(dispatcher.keyDown(keys('ArrowRight')), false);
+        assert.deepEqual(inside(panel), [20, 20]);
+    });
+    it('Delete removes the selected control, after remove has been told', () => {
+        scene();
+        click(...CHILD);
+        const told = [];
+        child.events.on('remove', (control, event) => told.push(['control', control.id, event.cancel]));
+        Core.events.on('remove', (desktop, control, event) => told.push(['desktop', control.id, event.cancel]));
+        assert.equal(dispatcher.keyDown(keys('Delete')), true);
+        assert.deepEqual(told, [['control', 'child', false], ['desktop', 'child', false]]);
+        assert.deepEqual([Core.selection, panel.children.includes(child), calls.at(-1)], [null, false, 'child deselect']);
+        assert.equal(dispatcher.keyDown(keys('Delete')), false, 'nothing is selected any more');
+    });
+    it('a listener of remove keeps the control', () => {
+        scene();
+        click(...CHILD);
+        Core.events.on('remove', (desktop, control, event) => { event.cancel = true; });
+        dispatcher.keyDown(keys('Delete'));
+        assert.deepEqual([Core.selection, panel.children.includes(child)], [child, true]);
+    });
+    it('Escape selects nothing', () => {
+        scene();
+        click(...CHILD);
+        assert.equal(dispatcher.keyDown(keys('Escape')), true);
+        assert.equal(Core.selection, null);
+        assert.equal(dispatcher.acceptsKey(keys('Escape')), false);
+    });
+    it('the keys go to the control that has the focus, if there is one', () => {
+        scene();
+        click(...CHILD);
+        click(...OTHER);
+        assert.equal(dispatcher.acceptsKey(keys('Delete')), false);
+        dispatcher.keyDown(keys('Delete'));
+        dispatcher.keyDown(keys('ArrowRight'));
+        assert.deepEqual([Core.selection, inside(child)], [child, [30, 30]]);
+    });
+    it('in use, and with Ctrl or Alt, the keys are left alone', () => {
+        scene();
+        Core.selection = child;
+        assert.equal(dispatcher.acceptsKey(keys('ArrowRight', { ctrl: true })), false);
+        assert.equal(dispatcher.acceptsKey(keys('Delete', { alt: true })), false);
+        Core.editing = false;
+        assert.equal(dispatcher.acceptsKey(keys('Delete')), false);
+        dispatcher.keyDown(keys('Delete'));
+        assert.equal(Core.selection, child);
+    });
+});
+
+describe('The selection on screen and in a window', () => {
+    const outline = () => form.paint.named('strokeRectangle').filter(call => call[4] === form.theme.control.accent);
+    it('the selected control is outlined', () => {
+        scene();
+        form.drawing.execute();
+        assert.deepEqual(outline(), []);
+        Core.selection = child;
+        form.paint.calls.length = 0;
+        form.drawing.execute();
+        assert.deepEqual(outline(), [[70.5, 70.5, 99, 49, form.theme.control.accent, 1]]);
+        Core.selection = panel;
+        form.paint.calls.length = 0;
+        form.drawing.execute();
+        assert.deepEqual(outline(), [[30.5, 30.5, 299, 199, form.theme.control.accent, 1]]);
+    });
+    it('a hidden control is not outlined', () => {
+        scene();
+        Core.selection = child;
+        child.visible = false;
+        form.paint.calls.length = 0;
+        form.drawing.execute();
+        assert.deepEqual(outline(), []);
+    });
+    it('a window that selects: its title bar selects it and still moves it', () => {
+        scene();
+        const win = Object.assign(new FactoryWindowRecorder().create(50, 300, 300, 200), { id: 'win', title: 'Screen' });
+        win.selecting = true;
+        const button = createControl(win, 'button', 20, 20, 80, 30);
+        let pressed = 0;
+        button.mouse.leftDown = () => pressed++;
+        dispatcher.pointerDown('left', 150, 315);
+        assert.equal(Core.selection, win);
+        dispatcher.pointerMove(170, 335, 1);
+        dispatcher.pointerUp('left', 170, 335);
+        assert.deepEqual([win.inside.x, win.inside.y], [70, 320]);
+        click(win.inside.x + win.border.left + 30, win.inside.y + win.border.top + 30);
+        assert.deepEqual([Core.selection, pressed], [button, 0]);
+        assert.equal(Core.controls.at(-1), win, 'the window comes to the front');
+    });
+});

@@ -24,6 +24,7 @@ Then open:
 - <http://localhost:5501/examples/>: the list of demos;
 - <http://localhost:5501/examples/basic-controls.html>: the basic controls;
 - <http://localhost:5501/examples/window.html>: a file explorer: standard window, menu, tree, splitter, table, dialogue boxes, drop-down list, tabs;
+- <http://localhost:5501/examples/editor.html>: the start of a screen editor: the controls of a window are selected, moved and removed;
 - <http://localhost:5501/examples/controls.html>: windows, moving, drag and drop;
 - <http://localhost:5501/examples/rich-text.html>: the rich text;
 - <http://localhost:5501/examples/embedded.html>: two Controls in an ordinary page.
@@ -343,7 +344,7 @@ stop();                                                       // or button.event
 - The method is called first, then the listeners in the order they were added. A listener receives the control,
   then what the event tells: `table.events.on('sort', (table, column) => …)`.
 - The events of the ready-made controls: `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
-  `answer`, `closing`, `closed`, `contextMenu`, and the six of the drag and drop. An unknown name is refused, so that a typing mistake does not stay silent.
+  `answer`, `closing`, `closed`, `contextMenu`, `select`, `deselect`, `remove`, and the six of the drag and drop. An unknown name is refused, so that a typing mistake does not stay silent.
 - The events of every control, told after it did its own work:
 
 | Event | What the listener receives after the control |
@@ -409,6 +410,37 @@ Controls.register(FactoryGauge);
 - `control.write()` is the JSON of one control; `JSON.stringify(control)` gives the same, except for a rich text,
   whose `toJSON()` is its document alone, as before.
 - Not there yet: a menu of the right click, the target of a splitter.
+
+## Designing a screen: the selection
+
+An editor needs to point at a control without using it. A control whose `selecting` is true is being designed: while
+the desktop is edited, a click on what it contains selects instead of pressing.
+
+```js
+Core.editing = true;
+screen.selecting = true;                       // the controls of this window are selected by a click
+
+Core.events.on('select', (desktop, control, before) => panel.show(control));   // control is null when nothing is selected
+Core.events.on('remove', (desktop, control, event) => { if(control === screen) event.cancel = true; });
+Core.selection = screen.find('play');          // the code selects too, any control
+```
+
+| What the user does | What happens |
+|---|---|
+| A left click on a control of the screen | it is selected and outlined; it is not pressed, and no control has the focus |
+| A second click on the selected control | the control is used as usual |
+| The right button | selects too, then moves and resizes as it does in edit mode |
+| The arrows | move the selected control by one pixel, ten with Shift, if `canMove` is true |
+| Delete | tells `remove` with `{ cancel: false }`, then removes the control unless a listener refused |
+| Escape | selects nothing |
+
+- `selecting` is false by default: nothing changes for a program that does not set it. Only the controls inside the
+  one that selects are concerned, so the panels of the editor around it stay ordinary controls.
+- A part of a control, such as the scroll bar of a list, selects the control it belongs to.
+- The keys act on the selection only while no control has the focus; a click elsewhere gives the keys back.
+- The control tells `select` and `deselect`; the desktop tells `select` and `remove` through `Core.events`.
+- `selecting` and the selection are not written in JSON.
+- In use (`editing` false), the mouse selects nothing.
 
 ## How it is organised
 

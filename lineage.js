@@ -132,6 +132,7 @@ export class Lineage {
         const dnd = desktop.dragdrop;
 
         if(mine(desktop.focus)) desktop.focus = null;
+        if(mine(desktop.selection)) desktop.selection = null;
         if(mine(mousehover.control)){
             const hovered = mousehover.control;
             mousehover.control = null;

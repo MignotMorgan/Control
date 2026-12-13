@@ -40,11 +40,17 @@
  *   - drop, to the target: for a drop coming from the host, data is { text, files }.
  *   - dragEnd, to the source, with result: 'dropped', 'refused' or 'cancelled'.
  *
+ * The control selected to be designed (desktop.selection) tells select when it takes the selection and deselect when
+ * it loses it. Before the Delete key removes it, it tells remove with { cancel: false }: event.cancel = true keeps it.
+ * The desktop has listeners too, for a program that follows every control at once:
+ * desktop.events.on('select', (desktop, control, before) => …) and on('remove', (desktop, control, event) => …).
+ *
  * The names are known: an unknown one is refused, so that a typing mistake does not stay silent. A control of
  * your own declares its events once: Events.register('launch'), then this.notify('launch') calls onLaunch()
  * and the listeners.
  */
 const names = new Set(['click', 'change', 'move', 'resize', 'sort', 'expand', 'collapse', 'hide', 'answer', 'closing', 'closed', 'contextMenu',
+    'select', 'deselect', 'remove',
     'dragStart', 'dragEnter', 'dragOver', 'dragLeave', 'drop', 'dragEnd',
     'mouseEnter', 'mouseLeave', 'mouseMove', 'mouseDown', 'mouseUp', 'mouseClick', 'mouseWheel', 'keyDown', 'keyUp', 'focus', 'blur']);
 

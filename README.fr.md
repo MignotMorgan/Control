@@ -25,6 +25,7 @@ Puis ouvrir :
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
 - <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau, boîtes de dialogue, liste déroulante, onglets ;
+- <http://localhost:5501/examples/editor.html> : le début d'un éditeur d'écrans : les contrôles d'une fenêtre sont sélectionnés, déplacés et supprimés ;
 - <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
@@ -346,7 +347,7 @@ stop();                                                       // ou button.event
 - La méthode est appelée en premier, puis les abonnés dans l'ordre où ils ont été ajoutés. Un abonné reçoit le contrôle,
   puis ce que dit l'événement : `table.events.on('sort', (table, column) => …)`.
 - Les événements des contrôles fournis : `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
-  `answer`, `closing`, `closed`, `contextMenu`, et les six du glisser-déposer. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
+  `answer`, `closing`, `closed`, `contextMenu`, `select`, `deselect`, `remove`, et les six du glisser-déposer. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
 - Les événements de tout contrôle, dits après qu'il a fait son propre travail :
 
 | Événement | Ce que l'abonné reçoit après le contrôle |
@@ -412,6 +413,37 @@ Controls.register(FactoryGauge);
 - `control.write()` est le JSON d'un contrôle ; `JSON.stringify(control)` donne la même chose, sauf pour un texte enrichi,
   dont `toJSON()` est son document seul, comme avant.
 - Pas encore là : le menu du clic droit, la cible d'une séparation.
+
+## Concevoir un écran : la sélection
+
+Un éditeur doit pouvoir désigner un contrôle sans s'en servir. Un contrôle dont `selecting` vaut true est en cours de
+conception : tant que le bureau est en édition, un clic sur ce qu'il contient sélectionne au lieu d'appuyer.
+
+```js
+Core.editing = true;
+screen.selecting = true;                       // les contrôles de cette fenêtre sont sélectionnés par un clic
+
+Core.events.on('select', (desktop, control, before) => panel.show(control));   // control vaut null quand rien n'est sélectionné
+Core.events.on('remove', (desktop, control, event) => { if(control === screen) event.cancel = true; });
+Core.selection = screen.find('play');          // le code sélectionne aussi, n'importe quel contrôle
+```
+
+| Ce que fait l'utilisateur | Ce qui se passe |
+|---|---|
+| Un clic gauche sur un contrôle de l'écran | il est sélectionné et entouré ; il n'est pas pressé, et aucun contrôle n'a le focus |
+| Un second clic sur le contrôle sélectionné | le contrôle sert comme d'habitude |
+| Le bouton droit | sélectionne aussi, puis déplace et redimensionne comme en mode édition |
+| Les flèches | déplacent le contrôle sélectionné d'un pixel, de dix avec Maj, si `canMove` vaut true |
+| Suppr | annonce `remove` avec `{ cancel: false }`, puis supprime le contrôle sauf si un abonné a refusé |
+| Échap | ne sélectionne plus rien |
+
+- `selecting` vaut false par défaut : rien ne change pour un programme qui ne le règle pas. Seuls les contrôles placés
+  dans celui qui sélectionne sont concernés : les panneaux de l'éditeur, autour, restent des contrôles ordinaires.
+- Une partie d'un contrôle, comme la barre de défilement d'une liste, sélectionne le contrôle auquel elle appartient.
+- Les touches agissent sur la sélection seulement quand aucun contrôle n'a le focus ; un clic ailleurs rend les touches.
+- Le contrôle annonce `select` et `deselect` ; le bureau annonce `select` et `remove` par `Core.events`.
+- `selecting` et la sélection ne sont pas écrits en JSON.
+- En utilisation (`editing` à false), la souris ne sélectionne rien.
 
 ## Organisation
 

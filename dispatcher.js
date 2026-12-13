@@ -1,5 +1,5 @@
 import { Core } from './core.js';
-import { byUser, putBack } from './transformation.js';
+import { byUser, putBack, nudge } from './transformation.js';
 
 /**
  * The dispatcher: what Control does with a mouse, a keyboard and a frame.
@@ -13,6 +13,8 @@ import { byUser, putBack } from './transformation.js';
  *   - x, y: position from the corner of what contains the windows: the page, or one of its elements
  *     (the adapter adds the scrolling);
  *   - a finger or a pen touching the screen acts as the left button; after a long press, as the right one (longPress);
+ *   - while the desktop is edited, a left click in a control that is being designed (control.selecting) selects
+ *     instead of using; the arrows, Delete and Escape then act on the selected control (desktop.selection);
  *   - the right button moves and resizes while the desktop is edited (desktop.editing); otherwise it opens the menu
  *     of the control (control.contextMenu), and so do the Menu key and Shift+F10;
  *   - button: 'left', 'middle', 'right', or 'other' for any other button, which does nothing;
@@ -184,6 +186,11 @@ export class Dispatcher {
             if(control.desktop === this.#desktop) putBack(control, origin);
             return true;
         }
+        if(this.#selectionKey(keys) !== null){
+            this.#readKeys(keys);
+            this.#selectionKey(keys)();
+            return true;
+        }
         if(this.#cancelsDrag(keys)){
             this.#readKeys(keys);
             this.#desktop.dragDropManager.cancel();
@@ -219,11 +226,51 @@ export class Dispatcher {
     }
 
     /** Would Control use this key: the control that has the focus, or Tab to change it? Same answer as keyDown, without sending the key. */
-    acceptsKey(keys){ return this.#cancels(keys) || this.#cancelsDrag(keys) || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null || this.#shortcut(keys) !== null; }
+    acceptsKey(keys){ return this.#cancels(keys) || this.#cancelsDrag(keys) || this.#selectionKey(keys) !== null || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null || this.#shortcut(keys) !== null; }
     /** Is it Escape while the user moves or resizes a control? */
     #cancels(keys){
         const transformation = this.#desktop.transformation;
         return keys.key === 'Escape' && transformation.control !== null && transformation.origin !== null;
+    }
+
+    /**
+     * What this key does to the selected control, or null: the arrows move it by one pixel (ten with Shift) if it
+     * can be moved, Delete removes it unless a listener of remove refuses, Escape selects nothing. Only while the
+     * desktop is edited, no control has the focus, and no gesture is in progress.
+     */
+    #selectionKey(keys){
+        const desktop = this.#desktop;
+        const selected = desktop.selection;
+        if(selected === null || !desktop.editing || (desktop.focus !== null && desktop.focus !== undefined)) return null;
+        if(desktop.transformation.control !== null || desktop.dragdrop.dragging || keys.ctrl || keys.alt || keys.meta) return null;
+        const step = keys.shift ? 10 : 1;
+        switch(keys.key){
+            case 'ArrowLeft': return selected.canMove ? () => nudge(selected, -step, 0) : null;
+            case 'ArrowRight': return selected.canMove ? () => nudge(selected, step, 0) : null;
+            case 'ArrowUp': return selected.canMove ? () => nudge(selected, 0, -step) : null;
+            case 'ArrowDown': return selected.canMove ? () => nudge(selected, 0, step) : null;
+            case 'Escape': return keys.shift ? null : () => { desktop.selection = null; };
+            case 'Delete': return keys.shift ? null : () => {
+                const event = { cancel: false };
+                if(selected.hears('remove')) selected.notify('remove', event);
+                desktop.events.emit('remove', selected, event);
+                // A listener may already have removed it, or selected another one.
+                if(event.cancel !== true && desktop.selection === selected) selected.dispose();
+            };
+            default: return null;
+        }
+    }
+    /**
+     * The control a click on this one selects, or null: itself, or the control it is a part of (the scroll bar
+     * of a list selects the list), if it is in a control that is being designed, while the desktop is edited.
+     */
+    #selectable(control){
+        if(!this.#desktop.editing) return null;
+        let target = control;
+        while(target !== null && target.owned) target = target.parent;
+        for(let current = target; current !== null; current = current.parent)
+            if(current.selecting === true) return target;
+        return null;
     }
 
     /** Is it Escape during a drag and drop? */
@@ -636,6 +683,24 @@ export class Dispatcher {
 
     #downLeft(){
         const mousehover = this.#desktop.mousehover;
+        const mouse = this.#desktop.mouse;
+        mouse.swallowed = false;
+        const selectable = mousehover.control === null ? null : this.#selectable(mousehover.control);
+        if(selectable !== null && this.#desktop.selection !== selectable){
+            // A control being designed: the click selects it, and the keys go to the selection. The press does nothing
+            // else, unless it grabs a window by its title bar or an edge.
+            this.#desktop.focus = null;
+            if(selectable.form.raise) selectable.form.toFront();
+            this.#desktop.selection = selectable;
+            if(mousehover.control === null || mousehover.control.desktop !== this.#desktop || !mousehover.control.mouse.grabs()){
+                mouse.leftControl = null;
+                mouse.swallowed = true;
+                return;
+            }
+            mouse.leftControl = mousehover.control;
+            this.#grabLeft(mousehover.control);
+            return;
+        }
         this.#desktop.mouse.leftControl = mousehover.control;
         if( mousehover.control !== null){
             mousehover.control.focus();
@@ -667,6 +732,12 @@ export class Dispatcher {
         const mouse = this.#desktop.mouse;
         const pressed = mouse.leftControl;
         let released = null; // the control that receives the release
+        if(mouse.swallowed){
+            // The press only selected a control: its release is nothing either.
+            mouse.swallowed = false;
+            mouse.leftControl = null;
+            return;
+        }
 
         if(dnd.armed && !dnd.dragging && dnd.control){
             const control = released = dnd.control;
@@ -720,7 +791,15 @@ export class Dispatcher {
         const mousehover = this.#desktop.mousehover;
         this.#desktop.mouse.rightControl = mousehover.control;
         if( mousehover.control !== null){
-            mousehover.control.focus();
+            // A control being designed is selected by the right button too, which then moves it. It does not take
+            // the focus: the keys stay with the selection.
+            const selectable = this.#selectable(mousehover.control);
+            if(selectable !== null){
+                this.#desktop.focus = null;
+                if(selectable.form.raise) selectable.form.toFront();
+                this.#desktop.selection = selectable;
+            }
+            else mousehover.control.focus();
             // The right button moves and resizes while the desktop is edited. Otherwise only a long press does, and only
             // where the left button would: a finger cannot reach the edges of a window without it.
             const edits = this.#desktop.editing || (this.#touching && mousehover.control.mouse.grabs());
