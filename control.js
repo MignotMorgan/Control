@@ -1,5 +1,3 @@
-import { Core } from './core.js';
-
 export class Control {
     constructor(){
         this.Geometric = null;
@@ -54,6 +52,8 @@ export class Control {
     get canDrop(){ return this.Lineage.Drop.active; }
     set canDrop(value){ this.Lineage.Drop.active = value; }
 
+    /** Le bureau (Desktop, core.js) où est la fenêtre de ce contrôle : la souris, le focus… ; null hors de toute fenêtre. */
+    get desktop(){ return this.form === null ? null : this.form.desktop; }
     get form(){ return this.Lineage.form; }
     get parent(){ return this.Lineage.parent; }
     get children(){ return this.Lineage.children; }   
@@ -83,7 +83,7 @@ export class Control {
 
     focus(){
         if( this.canFocus ){ 
-            Core.focus = this; 
+            if(this.desktop !== null) this.desktop.focus = this;
             if(this.parent !== null){ this.parent.Lineage.bringToFront(this); }
         } else if( this.parent !== null ){
             this.parent.focus();

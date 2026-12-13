@@ -1,4 +1,3 @@
-import { Core } from '../../core.js';
 import { Mouse, Keyboard } from '../../input.js';
 
 /** La souris d'un ControlRichText : clic, Maj+clic, glisser, double et triple clic, molette. */
@@ -29,7 +28,7 @@ export class KeyboardRichText extends Keyboard {
     keyDown(){
         super.keyDown();
         const control = this.control;
-        const modifiers = Core.modifiers;
+        const modifiers = this.control.desktop.modifiers;
         const key = modifiers.key;
         if(typeof key !== 'string' || key.length === 0) return;
 

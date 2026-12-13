@@ -77,7 +77,7 @@ export class PaintCanvas extends Paint {
     }
     open(){
         this.canvas.style.display = '';
-        // Déjà dans la page, le canvas y passe à la fin : au premier plan, comme la fenêtre dans Core.controls.
+        // Déjà dans la page, le canvas y passe à la fin : au premier plan, comme la fenêtre dans desktop.controls.
         document.body.appendChild(this.canvas);
     }
     close(){

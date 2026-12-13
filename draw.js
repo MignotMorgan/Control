@@ -1,4 +1,3 @@
-import { Core } from './core.js';
 import { ThemeImages } from './theme.js';
 
 export class Draw {
@@ -25,7 +24,7 @@ export class Draw {
     }
     set Paint(value){ this.#Paint = value; }    
     execute(){
-        const dnd = Core.dragdrop;
+        const dnd = this.control.desktop.dragdrop;
         // Teinté seulement pendant le glisser : un appui sans mouvement ne change rien.
         if(dnd.dragging && dnd.control === this.control){
             this.drawDrag();
@@ -36,7 +35,7 @@ export class Draw {
     drawChildren(){
         const control = this.control;
         const children = control.children;
-        const dnd = Core.dragdrop;
+        const dnd = this.control.desktop.dragdrop;
 
         // Le contrôle glissé n'est pas dessiné ici : sa fenêtre le dessine en dernier, par-dessus tout (DrawForm).
         for(let i = 0; i < children.length; i++)
@@ -46,8 +45,8 @@ export class Draw {
     draw(){
         const control = this.control;
         const paint = this.Paint;
-        const mousehover = Core.mousehover;
-        const transformation = Core.transformation;
+        const mousehover = this.control.desktop.mousehover;
+        const transformation = this.control.desktop.transformation;
         const rect = control.Rectangle.rectangleBackground();
         this.drawBackground();
         this.drawBorder();

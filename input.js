@@ -1,5 +1,3 @@
-import { Core } from './core.js';
-
 export class Mouse {
     #control;
     constructor(control){
@@ -10,9 +8,9 @@ export class Mouse {
         const control = this.control;
         const form = control.form;
         const children = control.children;
-        const mouse = Core.mouse;
-        const mousehover = Core.mousehover;
-        const dnd = Core.dragdrop;
+        const mouse = this.control.desktop.mouse;
+        const mousehover = this.control.desktop.mousehover;
+        const dnd = this.control.desktop.dragdrop;
 
         if(dnd.dragging && dnd.control === control) return;
 
@@ -37,7 +35,7 @@ export class Mouse {
     position(){
         const control = this.control;
         const form = control.form;
-        const mouse = Core.mouse;
+        const mouse = this.control.desktop.mouse;
         return  {
             x: mouse.x - form.Inside.x - control.Absolute.x,
             y: mouse.y - form.Inside.y - control.Absolute.y

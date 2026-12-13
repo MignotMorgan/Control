@@ -1,5 +1,3 @@
-import { Core } from './core.js';
-
 export class Point {
     constructor(x, y){
         this.x = x;
@@ -34,7 +32,9 @@ export class Rectangle {
     }
     get control(){ return this.#control; }
     containsMouse(){
-        const mouse = Core.mouse;
+        const desktop = this.control.desktop;
+        if(desktop === null) return false;
+        const mouse = desktop.mouse;
         return this.contains(mouse.x, mouse.y);
     }
     contains(x, y){

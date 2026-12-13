@@ -1,4 +1,6 @@
-// L'état de départ de Core : au chargement, et après Core.reset().
+import { DragDropManager } from './dragdropmanager.js';
+
+// L'état de départ d'un bureau : à sa création, et après reset().
 // middleControl : le contrôle qui a reçu l'appui du bouton du milieu ; le glisser et le relâchement vont à lui.
 const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null });
 const initialMousehover = () => ({ control:null, candidate:null });
@@ -8,36 +10,43 @@ const initialDragdrop = () => ({ armed:false, dragging:false, control:null, pare
 // grabX, grabY : la distance entre le doigt et le bord saisi, gardée pendant le geste ; 0 à la souris.
 const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX:0, grabY:0, resize:false, grip:5, touchGrip:20, left:false, top:false, right:false, bottom:false, lock:false });
 
-export class Core {
-    static #version = "1.0.0";
-    static #controls = [];
-    static #mouse = initialMouse();
-    static #mousehover = initialMousehover();
-    static #modifiers = initialModifiers();
-    static #dragdrop = initialDragdrop();
-    static #transformation = initialTransformation();
-    static #focus = null;
+/**
+ * Un bureau : des fenêtres, et ce qu'elles partagent (la souris, le focus, le clavier, le glisser-déposer,
+ * la transformation en cours). Deux bureaux ne partagent rien : chacun a ses fenêtres et son focus.
+ * Une fenêtre reçoit son bureau à sa création, new FactoryForm(desktop), et ses contrôles le lisent
+ * par control.desktop.
+ */
+export class Desktop {
+    dragDropManager = new DragDropManager(this);
+    #version = "1.0.0";
+    #controls = [];
+    #mouse = initialMouse();
+    #mousehover = initialMousehover();
+    #modifiers = initialModifiers();
+    #dragdrop = initialDragdrop();
+    #transformation = initialTransformation();
+    #focus = null;
 
-    static #DRAG_ACTIVATION = 6;
-    static #AUTOSCROLL = 20;
-    static #AUTOSCROLL_SPEED = 0.5;
+    #DRAG_ACTIVATION = 6;
+    #AUTOSCROLL = 20;
+    #AUTOSCROLL_SPEED = 0.5;
 
-    static get version(){ return this.#version; }
-    static get controls(){ return this.#controls; }
-    static get mouse(){ return this.#mouse; }
-    static get mousehover(){ return this.#mousehover; }
-    static get modifiers(){ return this.#modifiers; }
-    static get dragdrop(){ return this.#dragdrop; }
-    static get transformation(){ return this.#transformation; }
-    static get focus(){ return this.#focus; }
-    static set focus(value){ this.#focus = value; }
+    get version(){ return this.#version; }
+    get controls(){ return this.#controls; }
+    get mouse(){ return this.#mouse; }
+    get mousehover(){ return this.#mousehover; }
+    get modifiers(){ return this.#modifiers; }
+    get dragdrop(){ return this.#dragdrop; }
+    get transformation(){ return this.#transformation; }
+    get focus(){ return this.#focus; }
+    set focus(value){ this.#focus = value; }
 
     /**
      * Remet tout l'état à son départ, comme si rien n'avait été créé ni touché. Surtout pour les tests.
      * Les fenêtres sont oubliées, pas détruites : aucune de leurs méthodes n'est appelée et leur
      * surface reste en place. Pour les détruire, appeler d'abord leur dispose().
      */
-    static reset(){
+    reset(){
         this.#controls.length = 0;
         Object.assign(this.#mouse, initialMouse());
         Object.assign(this.#mousehover, initialMousehover());
@@ -47,7 +56,10 @@ export class Core {
         this.#focus = null;
     }
 
-    static get DRAG_ACTIVATION(){ return this.#DRAG_ACTIVATION; }
-    static get AUTOSCROLL(){ return this.#AUTOSCROLL; }
-    static get AUTOSCROLL_SPEED(){ return this.#AUTOSCROLL_SPEED; }
+    get DRAG_ACTIVATION(){ return this.#DRAG_ACTIVATION; }
+    get AUTOSCROLL(){ return this.#AUTOSCROLL; }
+    get AUTOSCROLL_SPEED(){ return this.#AUTOSCROLL_SPEED; }
 }
+
+/** Le bureau par défaut : celui des fenêtres créées sans en nommer un, new FactoryForm(). */
+export const Core = new Desktop();

@@ -1,5 +1,4 @@
 import { Control } from '../../control.js';
-import { Core } from '../../core.js';
 import { ControlText } from '../controltext.js';
 import { ParagraphStyle, MAX_INDENT } from './richstyle.js';
 import { RichDocument, OBJECT } from './richdocument.js';
@@ -564,7 +563,7 @@ export class ControlRichText extends Control {
     /** Appui du bouton gauche : place le curseur, ou saisit la barre de défilement. */
     mouseDown(){
         this.layout();
-        const mouse = Core.mouse;
+        const mouse = this.desktop.mouse;
         const inside = this.Mouse.position();
         if(this.#overScrollbar(inside)){
             const bar = this.scrollbarRectangle();
@@ -585,7 +584,7 @@ export class ControlRichText extends Control {
         const point = this.#mouseText();
         const hit = this.#layout.hit(point.x, point.y + this.#scroll);
         if(click.count === 1){
-            this.#moveTo(hit.position, Core.modifiers.shift, hit.rowEnd);
+            this.#moveTo(hit.position, this.desktop.modifiers.shift, hit.rowEnd);
             this.#drag = { mode: 'char', start: this.#anchor, end: this.#anchor };
         } else {
             const range = click.count === 2 ? this.#document.wordAt(hit.position) : this.#document.paragraphRange(hit.position);
@@ -605,7 +604,7 @@ export class ControlRichText extends Control {
     mouseDrag(){
         const drag = this.#drag;
         if(drag === null) return;
-        if(!Core.mouse.left || this.form === null){ this.#drag = null; return; }
+        if(this.desktop === null || !this.desktop.mouse.left){ this.#drag = null; return; }
         this.layout();
 
         if(drag.mode === 'scrollbar'){

@@ -1,5 +1,4 @@
 import { Control } from '../control.js';
-import { Core } from '../core.js';
 import { Draw } from '../draw.js';
 import { Mouse, Keyboard } from '../input.js';
 import { Resize, Scale } from '../transformation.js';
@@ -755,7 +754,7 @@ export class ControlText extends Control {
     /** Appui du bouton gauche : place le curseur, ou saisit la barre de défilement. */
     mouseDown(){
         this.layout();
-        const mouse = Core.mouse;
+        const mouse = this.desktop.mouse;
         const inside = this.Mouse.position();
         const bar = this.scrollbarRectangle();
         if(this.#overScrollbar(inside)){
@@ -777,7 +776,7 @@ export class ControlText extends Control {
         const point = this.#mouseText();
         const hit = this.#hit(point.x, point.y);
         if(click.count === 1){
-            this.#moveTo(hit.position, Core.modifiers.shift, hit.rowEnd);
+            this.#moveTo(hit.position, this.desktop.modifiers.shift, hit.rowEnd);
             this.#drag = { mode: 'char', start: this.#selection.anchor, end: this.#selection.anchor };
         } else {
             const range = click.count === 2 ? this.#wordAt(hit.position) : this.#paragraphAt(hit.position);
@@ -797,7 +796,7 @@ export class ControlText extends Control {
     mouseDrag(){
         const drag = this.#drag;
         if(drag === null) return;
-        if(!Core.mouse.left || this.form === null){ this.#drag = null; return; }
+        if(this.desktop === null || !this.desktop.mouse.left){ this.#drag = null; return; }
         this.layout();
 
         if(drag.mode === 'scrollbar'){
@@ -892,7 +891,7 @@ export class DrawText extends Draw {
         const text = control.text;
         const rows = control.rows;
         const scroll = control.scroll;
-        const alpha = control === Core.focus ? control.selectionAlpha : control.selectionAlpha / 2;
+        const alpha = control === this.control.desktop.focus ? control.selectionAlpha : control.selectionAlpha / 2;
         paint.withAlpha(alpha, () => {
             for(let i = 0; i < count; i++){
                 const row = rows[i + scroll];
@@ -912,7 +911,7 @@ export class DrawText extends Draw {
     drawCursor(rect, lineHeight){
         const control = this.control;
         if (control.readonly) return;
-        if (control !== Core.focus) return;
+        if (control !== this.control.desktop.focus) return;
         if (!control.caretVisible()) return;
 
         const paint = control.Paint;
@@ -970,7 +969,7 @@ export class KeyboardText extends Keyboard {
     keyDown() {
         super.keyDown();
         const control = this.control;
-        const modifiers = Core.modifiers;
+        const modifiers = this.control.desktop.modifiers;
         const key = modifiers.key;
         if(typeof key !== 'string' || key.length === 0) return;
 

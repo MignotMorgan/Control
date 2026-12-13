@@ -17,18 +17,25 @@ import { Factory } from './factory.js';
  *   onClosed()  : appelée une fois la fenêtre fermée, par close() ou dispose().
  */
 export class Form extends Control {
+    #desktop;
     #disposed = false;
     #closing = false;
+    /** desktop : le bureau où s'ouvre la fenêtre ; elle y reste toute sa vie. */
+    constructor(desktop = Core){
+        super();
+        this.#desktop = desktop;
+    }
+    get desktop(){ return this.#desktop; }
     initialize(){
         super.initialize();
         this.Lineage.becomeForm();
         // En dernier : la fenêtre a toutes ses pièces, elle peut être dessinée.
-        Core.controls.push(this);
+        this.desktop.controls.push(this);
     }    
 
     /** Demandée avant la fermeture par close(). Seul un false explicite refuse : la fenêtre reste ouverte, intacte. */
     onClosing(){ return true; }
-    /** Appelée après la fermeture : la fenêtre n'est plus dans Core.controls ni affichée. */
+    /** Appelée après la fermeture : la fenêtre n'est plus dans desktop.controls ni affichée. */
     onClosed(){}
 
     /**
@@ -39,8 +46,8 @@ export class Form extends Control {
     /** Rouvre la fenêtre, au premier plan. Déjà ouverte : rien. */
     open(){
         if(this.#disposed) throw new Error('Form.open(): the form has been disposed');
-        if(Core.controls.includes(this)) return;
-        Core.controls.push(this);
+        if(this.desktop.controls.includes(this)) return;
+        this.desktop.controls.push(this);
         this.Paint.open();
     }
     /**
@@ -60,7 +67,7 @@ export class Form extends Control {
      * appelé depuis onClosing ferme la fenêtre, et le close() en cours n'a plus rien à faire.
      */
     #close(ask){
-        if(!Core.controls.includes(this)) return false;
+        if(!this.desktop.controls.includes(this)) return false;
         if(ask){
             if(this.#closing) return false;
             this.#closing = true;
@@ -68,10 +75,10 @@ export class Form extends Control {
             try{ accepted = this.onClosing() !== false; }
             finally{ this.#closing = false; }
             if(!accepted) return false;
-            if(!Core.controls.includes(this)) return false;
+            if(!this.desktop.controls.includes(this)) return false;
         }
         this.Lineage.release();
-        const controls = Core.controls;
+        const controls = this.desktop.controls;
         const i = controls.indexOf(this);
         if(i !== -1) controls.splice(i, 1);
         this.Paint.close();
@@ -83,7 +90,7 @@ export class Form extends Control {
 export class DrawForm extends Draw {
     drawChildren(){
         super.drawChildren();
-        const dnd = Core.dragdrop;
+        const dnd = this.control.desktop.dragdrop;
         const dragged = dnd.control;
         if(dnd.dragging && dragged !== null && dragged.form === this.control && dragged.visible) dragged.Draw.execute();
     }
@@ -91,8 +98,8 @@ export class DrawForm extends Draw {
 
 export class MoveForm extends Move {
     toMouse(){
-        const mouse = Core.mouse;
-        const transformation = Core.transformation;
+        const mouse = this.control.desktop.mouse;
+        const transformation = this.control.desktop.transformation;
         let x = mouse.x - transformation.offsetX;
         let y = mouse.y - transformation.offsetY;
         this.to(x, y);
@@ -109,8 +116,8 @@ export class MoveForm extends Move {
 
 export class ResizeForm extends Resize {
     toMouse(){
-        const mouse = Core.mouse;
-        const transformation = Core.transformation;
+        const mouse = this.control.desktop.mouse;
+        const transformation = this.control.desktop.transformation;
         const control = this.control;
         const border = control.Border;
         let left = control.Inside.x;
@@ -187,7 +194,14 @@ export class ScaleForm extends Scale {
 }
 
 export class FactoryForm extends Factory {  
-    createControl(){return new Form(); }
+    #desktop;
+    /** desktop : le bureau des fenêtres créées par cette fabrique. */
+    constructor(desktop = Core){
+        super();
+        this.#desktop = desktop;
+    }
+    get desktop(){ return this.#desktop; }
+    createControl(){ return new Form(this.desktop); }
     createPaint(x, y, width, height){ return new PaintCanvas(x, y, width, height); }
     createAbsolute(x, y){ return new Point(0, 0); }
     createDraw(control){ return new DrawForm(control); }

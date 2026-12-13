@@ -1,6 +1,3 @@
-import { Core } from './core.js';
-import { DragDropManager } from './dragdropmanager.js';
-
 export class Lineage {
     Drag = null;
     Drop = null;
@@ -8,6 +5,7 @@ export class Lineage {
     #children = [];
     #parent = null;
     #form = null;
+    #desktop = null; // le bureau de la dernière fenêtre : un contrôle retiré y a peut-être encore le focus
     #max = -1; // -1 : illimité ; 0 : aucun enfant
     constructor(control){
         this.#control = control;
@@ -76,8 +74,11 @@ export class Lineage {
     onRemoved(){}
     /** Ce contrôle vient d'arriver chez ce parent : toute sa branche prend la fenêtre du parent, puis il se replace. */
     #added(parent){
+        const form = parent.Lineage.form;
+        // Il change de bureau : l'ancien ne doit plus pointer vers lui.
+        if(form !== null && this.#desktop !== null && this.#desktop !== form.desktop) this.release();
         this.#parent = parent;
-        this.#setForm(parent.Lineage.form);
+        this.#setForm(form);
         // Move.to replace aussi les enfants, et ceux-ci les leurs : un seul appel suffit pour toute la branche.
         this.control.Move.parentMove();
         this.onAdded();
@@ -91,6 +92,7 @@ export class Lineage {
     /** Donne cette fenêtre (ou null) au contrôle et à tous ses descendants. */
     #setForm(form){
         this.#form = form;
+        if(form !== null) this.#desktop = form.desktop;
         for(let i = 0; i < this.children.length; i++)
             this.children[i].Lineage.#setForm(form);
     }
@@ -119,13 +121,15 @@ export class Lineage {
      * Control.dispose() ; pas par remove(), qui ne fait que déplacer.
      */
     release(){
+        const desktop = this.#desktop;
+        if(desktop === null) return; // jamais venu dans une fenêtre : rien ne pointe vers lui
         const mine = control => control !== null && control !== undefined && control.Lineage.isWithin(this.control);
-        const mouse = Core.mouse;
-        const mousehover = Core.mousehover;
-        const transformation = Core.transformation;
-        const dnd = Core.dragdrop;
+        const mouse = desktop.mouse;
+        const mousehover = desktop.mousehover;
+        const transformation = desktop.transformation;
+        const dnd = desktop.dragdrop;
 
-        if(mine(Core.focus)) Core.focus = null;
+        if(mine(desktop.focus)) desktop.focus = null;
         if(mine(mousehover.control)){
             const hovered = mousehover.control;
             mousehover.control = null;
@@ -142,7 +146,7 @@ export class Lineage {
             transformation.resize = false;
             transformation.lock = false;
         }
-        if(mine(dnd.control)) DragDropManager.restore();
+        if(mine(dnd.control)) desktop.dragDropManager.restore();
         else if(mine(dnd.target)) dnd.target = null;
     }
     /** Ce contrôle est-il dans container ? Vrai aussi s'il est container lui-même. */

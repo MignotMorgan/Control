@@ -1,5 +1,3 @@
-import { Core } from './core.js';
-
 export class Move {
     #active = false;
     #control;
@@ -11,8 +9,8 @@ export class Move {
     set active(value){ this.#active = value; }
     toMouse(){
         const control = this.control;
-        const mouse = Core.mouse;
-        const transformation = Core.transformation;
+        const mouse = this.control.desktop.mouse;
+        const transformation = this.control.desktop.transformation;
         const x = mouse.x - control.form.Inside.x - transformation.offsetX;
         const y = mouse.y - control.form.Inside.y - transformation.offsetY;
 
@@ -103,8 +101,8 @@ export class Resize {
         const control = this.control;
         const parent = control.parent;
         const border = control.Border;
-        const mouse = Core.mouse;
-        const transformation = Core.transformation;
+        const mouse = this.control.desktop.mouse;
+        const transformation = this.control.desktop.transformation;
         let left = control.Absolute.x;
         let top = control.Absolute.y;
         let right = control.Absolute.x + control.Size.width;
@@ -254,8 +252,8 @@ export class Transformation {
     get control(){ return this.#control; }
     start(){
         const control = this.control;
-        const mouse = Core.mouse;
-        const transformation = Core.transformation;
+        const mouse = this.control.desktop.mouse;
+        const transformation = this.control.desktop.transformation;
         if(  transformation.left || transformation.top || transformation.right || transformation.bottom ){
             transformation.control = control;
             transformation.resize = true;

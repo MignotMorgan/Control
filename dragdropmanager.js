@@ -1,10 +1,13 @@
-import { Core } from './core.js';
-
+/** Le glisser-déposer d'un bureau : desktop.dragDropManager. */
 export class DragDropManager {
-    static start(){
-        const mouse = Core.mouse;
-        const dnd = Core.dragdrop;
-        const control = Core.mousehover.control;
+    #desktop;
+    constructor(desktop){
+        this.#desktop = desktop;
+    }
+    start(){
+        const mouse = this.#desktop.mouse;
+        const dnd = this.#desktop.dragdrop;
+        const control = this.#desktop.mousehover.control;
         dnd.control = control;
         dnd.parent = control.parent || null;
         dnd.startX = mouse.x;
@@ -17,16 +20,16 @@ export class DragDropManager {
         dnd.dragging = false;
         control.Drag.start();
     }
-    static move(){
-        const mouse = Core.mouse;
-        const dnd = Core.dragdrop;
+    move(){
+        const mouse = this.#desktop.mouse;
+        const dnd = this.#desktop.dragdrop;
         const control = dnd.control;
         // Le contrôle glissé a été retiré de sa fenêtre : le glisser-déposer s'arrête.
         if(control.form === null){ this.reset(); return; }
         if (dnd.armed && !dnd.dragging){
             const dx = Math.abs(mouse.x - dnd.startX);
             const dy = Math.abs(mouse.y - dnd.startY);
-            if (dx + dy >= Core.DRAG_ACTIVATION){
+            if (dx + dy >= this.#desktop.DRAG_ACTIVATION){
                 dnd.dragging = true;
             }
         }
@@ -38,9 +41,9 @@ export class DragDropManager {
         this.over();
         if(dnd.target && dnd.target.clip){ this.autoScroll(dnd.target, mouse.x, mouse.y); }
     }
-    static dropControl(){
-        const mouse = Core.mouse;
-        const dnd = Core.dragdrop;
+    dropControl(){
+        const mouse = this.#desktop.mouse;
+        const dnd = this.#desktop.dragdrop;
         const control = dnd.control;
         let target = dnd.target;
         if(!control || control.form === null){ this.reset(); return; }
@@ -69,13 +72,13 @@ export class DragDropManager {
         this.reset();
     }
 
-    static autoScroll(container, mouseX, mouseY){
+    autoScroll(container, mouseX, mouseY){
         if(!container || !container.clip) return;
         const innerW = container.Size.width - container.Border.left - container.Border.right;
         const innerH = container.Size.height - container.Border.top - container.Border.bottom;
         if(innerW <= 0 || innerH <= 0) return;
-        const threshold = Core.AUTOSCROLL;
-        const speed = Core.AUTOSCROLL_SPEED;
+        const threshold = this.#desktop.AUTOSCROLL;
+        const speed = this.#desktop.AUTOSCROLL_SPEED;
         const localX = mouseX - container.form.Inside.x - container.Absolute.x - container.Border.left;
         const localY = mouseY - container.form.Inside.y - container.Absolute.y - container.Border.top;
         let stepV = 0, stepH = 0;
@@ -87,16 +90,16 @@ export class DragDropManager {
 
         container.Move.scroll(stepH, stepV);
     }
-    static restore(){
-        const dnd = Core.dragdrop;
+    restore(){
+        const dnd = this.#desktop.dragdrop;
         const control = dnd.control;
         if(!control){ this.reset(); return; }
         control.Move.to(dnd.srcX, dnd.srcY);
         this.leaveTarget();
         this.reset();
     }
-    static reset(){
-        const dnd = Core.dragdrop;
+    reset(){
+        const dnd = this.#desktop.dragdrop;
         dnd.armed = false;
         dnd.dragging = false;
         dnd.control = null;
@@ -116,9 +119,9 @@ export class DragDropManager {
     // accepte les dépôts (Drop.target). Elle vaut pour un contrôle glissé comme pour un dépôt venu du support.
 
     /** Vise la cible sous la souris. Si elle a changé, l'ancienne est quittée (leave) et la nouvelle prévenue (enter). */
-    static retarget(){
-        const dnd = Core.dragdrop;
-        const hovered = Core.mousehover.control;
+    retarget(){
+        const dnd = this.#desktop.dragdrop;
+        const hovered = this.#desktop.mousehover.control;
         const target = hovered ? hovered.Drop.target() : null;
         if(target === dnd.target) return;
         this.leaveTarget();
@@ -128,8 +131,8 @@ export class DragDropManager {
         target.Drop.enter();
     }
     /** La cible n'est plus visée : la souris en est sortie, ou le glisser est abandonné. */
-    static leaveTarget(){
-        const dnd = Core.dragdrop;
+    leaveTarget(){
+        const dnd = this.#desktop.dragdrop;
         const target = dnd.target;
         if(target === null) return;
         dnd.target = null;
@@ -137,15 +140,15 @@ export class DragDropManager {
         target.Drop.leave();
     }
     /** Un mouvement au-dessus de la cible. */
-    static over(){
-        const dnd = Core.dragdrop;
+    over(){
+        const dnd = this.#desktop.dragdrop;
         if(dnd.target === null) return;
         if(dnd.control){ dnd.control.Drag.over(); }
         dnd.target.Drop.over();
     }
-    /** Un dépôt venu du support : la cible le lit dans Core.dragdrop.data, qui est vidé ensuite. */
-    static dropData(){
-        const dnd = Core.dragdrop;
+    /** Un dépôt venu du support : la cible le lit dans this.#desktop.dragdrop.data, qui est vidé ensuite. */
+    dropData(){
+        const dnd = this.#desktop.dragdrop;
         if(dnd.target !== null){ dnd.target.Drop.drop(); }
         this.reset();
     }

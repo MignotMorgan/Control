@@ -1,4 +1,3 @@
-import { Core } from '../../core.js';
 import { Draw } from '../../draw.js';
 import { ThemeImages } from '../../theme.js';
 
@@ -65,7 +64,7 @@ export class DrawRichText extends Draw {
         const text = control.text;
         const start = control.selectionStart;
         const end = control.selectionEnd;
-        const alpha = control === Core.focus ? control.selectionAlpha : control.selectionAlpha / 2;
+        const alpha = control === this.control.desktop.focus ? control.selectionAlpha : control.selectionAlpha / 2;
         paint.withAlpha(alpha, () => {
             for(let i = visible.first; i <= visible.last; i++){
                 const line = lines[i];
@@ -113,7 +112,7 @@ export class DrawRichText extends Draw {
     drawCursor(x, top){
         const control = this.control;
         if(control.readonly) return;
-        if(control !== Core.focus) return;
+        if(control !== this.control.desktop.focus) return;
         if(!control.caretVisible()) return;
         const paint = control.Paint;
         const caret = control.caret();

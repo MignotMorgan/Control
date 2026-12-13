@@ -1,5 +1,4 @@
 import { FactoryText, ControlText } from './controltext.js';
-import { Core } from '../core.js';
 
 export class ControlInfo extends ControlText {
     constructor(){
@@ -14,11 +13,11 @@ export class ControlInfo extends ControlText {
     }
     tick(){
         super.tick();
-        const mouse = Core.mouse;
-        const mousehover = Core.mousehover;
-        const dnd = Core.dragdrop;
-        const transformation = Core.transformation;
-        const focus = Core.focus;
+        const mouse = this.desktop.mouse;
+        const mousehover = this.desktop.mousehover;
+        const dnd = this.desktop.dragdrop;
+        const transformation = this.desktop.transformation;
+        const focus = this.desktop.focus;
 
         this.text = "mouse : " + mouse.x + " : " + mouse.y + " temps : " + mouse.duration + "\n";
         this.text += "focus : " + (focus === null ? "null" : focus.id) + "\n"; 

@@ -1,5 +1,4 @@
 import { Core } from './core.js';
-import { DragDropManager } from './dragdropmanager.js';
 
 /**
  * Le répartiteur : ce que Control fait d'une souris, d'un clavier et d'une image.
@@ -21,9 +20,13 @@ import { DragDropManager } from './dragdropmanager.js';
  *   - mouseCursor() sur le contrôle survolé : le curseur à afficher ('text', 'default'...).
  */
 export class Dispatcher {
+    #desktop;           // le bureau que ce répartiteur sert (core.js)
     #outside = true;    // la souris est hors de tout contrôle, et le curseur a été rendu au support
 
     #touching = false;  // un appui long commence : les bords se saisissent de plus loin
+
+    constructor(desktop = Core){ this.#desktop = desktop; }
+    get desktop(){ return this.#desktop; }
 
     // === SOURIS, DOIGT OU STYLET ===
 
@@ -46,7 +49,7 @@ export class Dispatcher {
      * automatique du bouton du milieu, dans un navigateur).
      */
     pointerDown(button, x = null, y = null){
-        const mouse = Core.mouse;
+        const mouse = this.#desktop.mouse;
         if(button !== 'left' && button !== 'middle' && button !== 'right') return false;
         if( x != null && y != null ) this.#move(x, y);
         mouse.downTime = Date.now();
@@ -65,7 +68,7 @@ export class Dispatcher {
 
     /** Un bouton est relâché en (x, y) ; sans position, celle du dernier mouvement sert. */
     pointerUp(button, x = null, y = null){
-        const mouse = Core.mouse;
+        const mouse = this.#desktop.mouse;
         if(button !== 'left' && button !== 'middle' && button !== 'right') return;
         if( x != null && y != null ) this.#move(x, y);
         mouse.upTime = Date.now();
@@ -81,14 +84,14 @@ export class Dispatcher {
 
     /**
      * Le doigt est resté posé sans bouger : il lâche le bouton gauche et tient le droit, qui déplace et
-     * redimensionne. Les bords se saisissent alors de plus loin (Core.transformation.touchGrip).
+     * redimensionne. Les bords se saisissent alors de plus loin (desktop.transformation.touchGrip).
      * Renvoie false si rien n'a changé : aucun contrôle sous le doigt, ou un contrôle déjà glissé. Sinon true :
      * jusqu'à la fin du geste, le support annonce le bouton droit au lieu du gauche.
      */
     longPress(){
-        const mouse = Core.mouse;
-        const transformation = Core.transformation;
-        if(!mouse.left || Core.mousehover.control === null || Core.dragdrop.dragging) return false;
+        const mouse = this.#desktop.mouse;
+        const transformation = this.#desktop.transformation;
+        if(!mouse.left || this.#desktop.mousehover.control === null || this.#desktop.dragdrop.dragging) return false;
         this.#abandonLeft();
         this.#touching = true;
         try{ this.pointerDown('right', mouse.x, mouse.y); }
@@ -114,7 +117,7 @@ export class Dispatcher {
 
     /** Le pointeur n'est plus nulle part (un doigt levé) : le contrôle survolé ne l'est plus. */
     pointerLeave(){
-        const mousehover = Core.mousehover;
+        const mousehover = this.#desktop.mousehover;
         const left = mousehover.control;
         mousehover.control = null;
         mousehover.candidate = null;
@@ -127,7 +130,7 @@ export class Dispatcher {
      * Renvoie true si le contrôle s'en est servi : la page ne doit pas défiler.
      */
     wheel(dx, dy){
-        const target = Core.mousehover.control;
+        const target = this.#desktop.mousehover.control;
         if(target && target.Input && target.Input.Mouse && typeof target.Input.Mouse.wheel === 'function')
             return target.Input.Mouse.wheel(dx, dy) === true;
         return false;
@@ -135,7 +138,7 @@ export class Dispatcher {
 
     /** Le support perd le focus : plus aucun relâchement n'arrivera, on relâche tous les boutons et les modificateurs. */
     blur(){
-        const modifiers = Core.modifiers;
+        const modifiers = this.#desktop.modifiers;
         this.#releaseLost(0);
         modifiers.shift = false;
         modifiers.ctrl = false;
@@ -153,7 +156,7 @@ export class Dispatcher {
      * pas s'en servir aussi (Tab qui quitte la page, Espace qui la fait défiler...).
      */
     keyDown(keys){
-        const focus = Core.focus;
+        const focus = this.#desktop.focus;
         // La réponse est calculée avant d'envoyer la touche : elle peut changer le focus.
         const used = this.#usesKey(keys);
 
@@ -166,7 +169,7 @@ export class Dispatcher {
 
     /** keys : { key, keyCode, shift, ctrl, alt, meta, capslock }. */
     keyUp(keys){
-        const focus = Core.focus;
+        const focus = this.#desktop.focus;
 
         this.#readKeys(keys);
         if(focus !== null){
@@ -229,28 +232,28 @@ export class Dispatcher {
     /** Ce qui est glissé bouge au-dessus du support. */
     dropOver(x, y){
         const cursor = this.#move(x, y);
-        if(Core.dragdrop.control === null){
-            DragDropManager.retarget();
-            DragDropManager.over();
+        if(this.#desktop.dragdrop.control === null){
+            this.#desktop.dragDropManager.retarget();
+            this.#desktop.dragDropManager.over();
         }
         return cursor;
     }
     /** Ce qui est glissé quitte le support, sans être déposé. */
     dropLeave(){
-        if(Core.dragdrop.control === null) DragDropManager.leaveTarget();
+        if(this.#desktop.dragdrop.control === null) this.#desktop.dragDropManager.leaveTarget();
         return null;
     }
     /** Le dépôt. data : { text, files } lus par le support, ou null s'il n'a rien pu lire. */
     drop(x, y, data){
-        const dnd = Core.dragdrop;
+        const dnd = this.#desktop.dragdrop;
         const cursor = this.#move(x, y);
         if(dnd.control !== null) return cursor;
-        DragDropManager.retarget();
+        this.#desktop.dragDropManager.retarget();
         if(data !== null){
             dnd.data.text = data.text;
             dnd.data.files = data.files;
         }
-        DragDropManager.dropData();
+        this.#desktop.dragDropManager.dropData();
         return cursor;
     }
 
@@ -261,7 +264,7 @@ export class Dispatcher {
      * On parcourt une copie de la liste : une fenêtre peut se fermer pendant sa mise à jour.
      */
     frame(){
-        const controls = Core.controls.slice();
+        const controls = this.#desktop.controls.slice();
         for(let i = 0; i < controls.length; i++){
             controls[i].Paint.clear();
             controls[i].update();
@@ -273,14 +276,14 @@ export class Dispatcher {
 
     /** Le mouvement lui-même : survol, glisser-déposer, déplacement, redimensionnement, curseur. */
     #move(x, y){
-        const mouse = Core.mouse;
+        const mouse = this.#desktop.mouse;
         mouse.x = x;
         mouse.y = y;
 
-        const mousehover = Core.mousehover;
-        const transformation = Core.transformation;
-        const controls = Core.controls;
-        const dnd = Core.dragdrop;
+        const mousehover = this.#desktop.mousehover;
+        const transformation = this.#desktop.transformation;
+        const controls = this.#desktop.controls;
+        const dnd = this.#desktop.dragdrop;
 
         mousehover.candidate = null;
         for(let i = controls.length - 1; i >= 0; i--)
@@ -299,7 +302,7 @@ export class Dispatcher {
             mousehover.control = mousehover.candidate;
         }
 
-        if(dnd.control){ DragDropManager.move(); }
+        if(dnd.control){ this.#desktop.dragDropManager.move(); }
 
         // Le contrôle déplacé ou redimensionné a été retiré de sa fenêtre : la transformation s'arrête.
         if(transformation.control !== null && transformation.control.form === null) this.#clear();
@@ -358,13 +361,13 @@ export class Dispatcher {
 
     /** L'épaisseur du bord à saisir. Au doigt, au plus un quart du contrôle : il reste de quoi le déplacer. */
     #grip(size){
-        const { grip, touchGrip } = Core.transformation;
+        const { grip, touchGrip } = this.#desktop.transformation;
         return this.#touching ? Math.max(grip, Math.min(touchGrip, size / 4)) : grip;
     }
 
-    /** Recopie dans Core.modifiers la touche et les modificateurs d'un événement du clavier. */
+    /** Recopie dans desktop.modifiers la touche et les modificateurs d'un événement du clavier. */
     #readKeys(keys){
-        const modifiers = Core.modifiers;
+        const modifiers = this.#desktop.modifiers;
         modifiers.shift = keys.shift;
         modifiers.ctrl = keys.ctrl;
         modifiers.alt = keys.alt;
@@ -384,7 +387,7 @@ export class Dispatcher {
 
     /** Le champ de texte qui a le focus, ou null. */
     #textTarget(){
-        const focus = Core.focus;
+        const focus = this.#desktop.focus;
         if(focus === null || focus === undefined) return null;
         return typeof focus.insertAtCursor === 'function' && typeof focus.paste === 'function' ? focus : null;
     }
@@ -411,7 +414,7 @@ export class Dispatcher {
      * buttons : l'état réel (1 gauche, 2 droit, 4 milieu). Le relâchement passe par pointerUp, comme un vrai.
      */
     #releaseLost(buttons){
-        const mouse = Core.mouse;
+        const mouse = this.#desktop.mouse;
         if(mouse.left && (buttons & 1) === 0) this.pointerUp('left');
         if(mouse.right && (buttons & 2) === 0) this.pointerUp('right');
         if(mouse.middle && (buttons & 4) === 0) this.pointerUp('middle');
@@ -422,40 +425,40 @@ export class Dispatcher {
      * n'a pas encore reçu leftDown : il ne reçoit rien. Les autres l'ont reçu : leftUp le termine.
      */
     #abandonLeft(){
-        const dnd = Core.dragdrop;
-        if(!Core.mouse.left) return;
+        const dnd = this.#desktop.dragdrop;
+        if(!this.#desktop.mouse.left) return;
         if(dnd.control === null){ this.pointerUp('left'); return; }
-        Core.mouse.left = false;
-        if(dnd.dragging && dnd.control.form !== null) DragDropManager.restore();
-        else DragDropManager.reset();
+        this.#desktop.mouse.left = false;
+        if(dnd.dragging && dnd.control.form !== null) this.#desktop.dragDropManager.restore();
+        else this.#desktop.dragDropManager.reset();
     }
 
     #downLeft(){
-        const mousehover = Core.mousehover;
+        const mousehover = this.#desktop.mousehover;
         if( mousehover.control !== null){
             mousehover.control.focus();
             if(mousehover.control.canDrag){
-                DragDropManager.start();
+                this.#desktop.dragDropManager.start();
             } else {
                 mousehover.control.Mouse.leftDown();
             }
         } else {
             // Un appui hors de tout contrôle : plus aucun contrôle n'a le focus, et les touches ne vont plus à personne.
-            Core.focus = null;
+            this.#desktop.focus = null;
         }
     }
 
     #upLeft(){
-        const dnd = Core.dragdrop;
-        const mousehover = Core.mousehover;
+        const dnd = this.#desktop.dragdrop;
+        const mousehover = this.#desktop.mousehover;
 
         if(dnd.armed && !dnd.dragging && dnd.control){
             dnd.control.Mouse.leftDown();
             dnd.control.Mouse.leftUp();
-            DragDropManager.reset();
+            this.#desktop.dragDropManager.reset();
         }
         else if(dnd.dragging && dnd.control){
-            DragDropManager.dropControl();
+            this.#desktop.dragDropManager.dropControl();
         }
         else if(mousehover.control !== null){
             mousehover.control.Mouse.leftUp();
@@ -463,18 +466,18 @@ export class Dispatcher {
     }
 
     #downRight(){
-        const mousehover = Core.mousehover;
+        const mousehover = this.#desktop.mousehover;
         if( mousehover.control !== null){
             mousehover.control.focus();
             mousehover.control.Transformation.start();
             mousehover.control.Mouse.rightDown();
         } else {
-            Core.focus = null;
+            this.#desktop.focus = null;
         }
     }
 
     #upRight(){
-        const mousehover = Core.mousehover;
+        const mousehover = this.#desktop.mousehover;
 
         if( mousehover.control !== null){
             mousehover.control.Mouse.rightUp();
@@ -483,8 +486,8 @@ export class Dispatcher {
     }
 
     #downMiddle(){
-        const mousehover = Core.mousehover;
-        Core.mouse.middleControl = mousehover.control;
+        const mousehover = this.#desktop.mousehover;
+        this.#desktop.mouse.middleControl = mousehover.control;
         if( mousehover.control !== null){
             mousehover.control.focus();
             mousehover.control.Mouse.middleDown();
@@ -492,15 +495,15 @@ export class Dispatcher {
     }
 
     #upMiddle(){
-        const control = Core.mouse.middleControl;
-        Core.mouse.middleControl = null;
+        const control = this.#desktop.mouse.middleControl;
+        this.#desktop.mouse.middleControl = null;
         if( control !== null){
             control.Mouse.middleUp();
         }
     }
 
     #clear(){
-        const transformation = Core.transformation;
+        const transformation = this.#desktop.transformation;
         transformation.control = null;
         transformation.resize = false;
         transformation.lock = false;
