@@ -73,9 +73,24 @@ La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
   remplaçables : souris, clavier, dessin, déplacement, thème…
 - `dispatcher.js` contient la logique et ne connaît pas le navigateur.
 - `runtime.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
-- `Controls/` contient les contrôles prêts à l'emploi, `examples/` les démos, `tests/` les tests (`npm test`).
+- `Controls/` contient les contrôles prêts à l'emploi, `examples/` les démos, `tests/` les tests.
 - Le dessin est net sur les écrans à haute densité (Retina, Windows à 125 % ou plus) : le canvas reçoit
   autant de pixels que l'écran en a, jusqu'à `PaintCanvas.maxDensity` (2 par défaut, réglable).
+
+## Tester
+
+`npm test` vérifie la logique en quelques secondes, sans navigateur et sans rien installer.
+
+`npm run test:browser` ouvre Control dans Chromium, Firefox et WebKit (le moteur de Safari), avec
+[Playwright](https://playwright.dev). Il faut Node 20 ou plus, et installer une fois l'outil et ses navigateurs
+(plus d'un gigaoctet) :
+
+```
+npm install
+npx playwright install
+```
+
+GitHub lance les deux à chaque envoi.
 
 ## État du projet
 

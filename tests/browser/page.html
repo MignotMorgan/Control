@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Control : la page des essais</title>
+    <style>body { margin: 0; height: 3000px; }</style>
+</head>
+<body>
+<script type="module">
+    // Une fenêtre en (10, 10), bords de 10 : dans la page, box est en (30, 30), drag en (170, 30), text en (30, 220).
+    import '../../runtime.js';
+    import { Core } from '../../core.js';
+    import { Factory } from '../../factory.js';
+    import { FactoryForm } from '../../form.js';
+    import { FactoryText } from '../../Controls/controltext.js';
+
+    const form = new FactoryForm().create(10, 10, 340, 400);
+    const box = new Factory().create(10, 10, 100, 100);
+    box.canMove = true;
+    box.canResize = true;
+    const drag = new Factory().create(150, 10, 60, 60);
+    drag.canDrag = true;
+    const text = new FactoryText().create(10, 200, 300, 120);
+    for(const control of [box, drag, text]) form.add(control);
+
+    // Control démarre à l'événement load : les essais attendent cet objet.
+    window.addEventListener('load', () => { window.scene = { Core, form, box, drag, text }; });
+</script>
+</body>
+</html>

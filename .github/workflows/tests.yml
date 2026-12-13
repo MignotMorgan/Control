@@ -33,3 +33,23 @@ jobs:
         with:
           node-version: 22
       - run: npm run coverage
+
+  # Les essais dans de vrais navigateurs. Sous Linux seulement : les trois moteurs y sont.
+  browsers:
+    name: Browsers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:browser
+      # L'enregistrement des essais échoués, à ouvrir avec « npx playwright show-trace ».
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: test-results/
