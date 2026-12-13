@@ -66,6 +66,8 @@ Chaque contrôle est dans son fichier, dans `Controls/`, avec sa fabrique :
 | Étiquette | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
 | Bouton | `FactoryButton` | `controlbutton.js` | `text`, `align` | `onClick()` |
 | Case à cocher | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
+| Barre de défilement | `FactoryScrollBar` | `controlscrollbar.js` | `value`, `max`, `page`, `step`, `horizontal` | `onChange()` |
+| Liste | `FactoryList` | `controllist.js` | `items`, `selectedIndex`, `selectedItem` | `onChange()` |
 
 ```js
 import { FactoryButton } from './Controls/controlbutton.js';
@@ -80,6 +82,8 @@ form.add(button);
   base pâlissent.
 - Leurs couleurs sont dans `Theme.control` : `button.customTheme().control.color = "#ffd54f"`.
 - Écrire une propriété (`checked = true`) n'appelle pas l'événement : il annonce ce que fait l'utilisateur.
+- Une liste ne dessine que ses lignes visibles. Ses éléments peuvent être des objets :
+  `list.itemText = user => user.name`. Au doigt, elle défile par sa barre, pas en glissant les lignes.
 - Pour son propre contrôle, remplacer `Mouse.click()`, et hériter de `DrawFlat` (`draw.js`) pour le même dessin.
 
 Ces contrôles sont dessinés : un lecteur d'écran ne les voit pas.

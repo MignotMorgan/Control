@@ -127,6 +127,34 @@ test.describe('partout', () => {
         expect(await count()).toBe('Compteur : 3');
     });
 
+    test('la barre se glisse hors d\'elle-même ; la liste se parcourt au clavier et à la molette', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'à la souris');
+        await page.goto('/examples/basic-controls.html');
+        await page.evaluate(async () => {
+            document.body.style.height = '4000px';
+            const { Core } = await import('/core.js');
+            window.find = text => Core.controls[0].children.find(control => String(control.text).startsWith(text));
+            window.list = Core.controls[0].children.find(control => control.items);
+        });
+        // La barre : 170 px, une poignée de 16 au moins, à 30 %.
+        await page.mouse.move(225, 178);
+        await page.mouse.down();
+        await page.mouse.move(600, 500, { steps: 4 });
+        await page.waitForTimeout(100);
+        expect(await page.evaluate(() => window.find('Volume').text)).toBe('Volume : 100');
+        await page.mouse.up();
+
+        await page.mouse.click(100, 222);
+        await page.keyboard.press('ArrowDown');
+        expect(await page.evaluate(() => window.find('Choisie').text)).toBe('Choisie : Ligne 2');
+        await page.keyboard.press('End');
+        expect(await page.evaluate(() => [window.find('Choisie').text, window.scrollY])).toEqual(['Choisie : Ligne 1000', 0]);
+        await page.keyboard.press('Home');
+        await page.mouse.wheel(0, 100);
+        await expect.poll(() => page.evaluate(() => window.list.scrollBar.value)).toBeGreaterThan(0);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
+
     test('Espace va au champ de la page qui a le focus, pas au bouton de Control', async ({ page }) => {
         await page.goto('/examples/basic-controls.html');
         await page.evaluate(async () => {

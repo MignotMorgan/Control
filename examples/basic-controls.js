@@ -1,9 +1,11 @@
-/** Les contrôles de base dans une fenêtre : un compteur, et une case qui désactive les boutons. */
+/** Les contrôles de base dans une fenêtre : un compteur, et une case qui désactive les boutons, une barre et une liste. */
 import '../runtime.js';
 import { FactoryForm } from '../form.js';
 import { FactoryLabel } from '../Controls/controllabel.js';
 import { FactoryButton } from '../Controls/controlbutton.js';
 import { FactoryCheckBox } from '../Controls/controlcheckbox.js';
+import { FactoryScrollBar } from '../Controls/controlscrollbar.js';
+import { FactoryList } from '../Controls/controllist.js';
 
 const form = new FactoryForm().create(20, 20, 340, 400, 1);
 form.canMove = true;
@@ -32,3 +34,12 @@ function add(step){
 less.onClick = () => add(-1);
 more.onClick = () => add(1);
 enabled.onChange = () => { less.enabled = more.enabled = enabled.checked; };
+
+const volume = put(new FactoryLabel(), 20, 145, 120, 24);
+const slider = put(new FactoryScrollBar(), 150, 149, 170, 16, { horizontal: true, value: 30 });
+slider.onChange = () => { volume.text = "Volume : " + Math.round(slider.value); };
+slider.onChange();
+
+const list = put(new FactoryList(), 20, 185, 300, 160, { items: Array.from({ length: 1000 }, (_, i) => "Ligne " + (i + 1)) });
+const chosen = put(new FactoryLabel(), 20, 355, 300, 24, { text: "Aucune ligne choisie" });
+list.onChange = () => { chosen.text = "Choisie : " + list.selectedItem; };
