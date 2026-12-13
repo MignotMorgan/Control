@@ -146,6 +146,7 @@ export class ControlTable extends ControlList {
 export class MouseTable extends MouseList {
     leftDown(){ this.control.mouseDown(); }
     leftUp(){ this.control.mouseDrag(); }
+    leftUpOutside(){ this.control.mouseDrag(); }
     hover(){
         super.hover();
         this.control.mouseDrag();

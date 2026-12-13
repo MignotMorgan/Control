@@ -89,6 +89,7 @@ export class ControlSplitter extends Control {
 export class MouseSplitter extends Mouse {
     leftDown(){ this.control.mouseDown(); }
     leftUp(){ this.control.mouseDrag(); }
+    leftUpOutside(){ this.control.mouseDrag(); }
     hover(){
         super.hover();
         this.control.mouseDrag();

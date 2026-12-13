@@ -61,6 +61,13 @@ describe('ControlSplitter', () => {
         assert.equal(panel.size.width, 575, 'the inside, less the bar');
         dispatcher.pointerUp('left', 901, 200);
     });
+    it('released away from the bar before any frame, it still takes the last move', () => {
+        scene();
+        dispatcher.pointerDown('left', 212, 200);
+        dispatcher.pointerMove(262, 300, 1);
+        dispatcher.pointerUp('left', 262, 300);
+        assert.deepEqual([panel.size.width, changes], [150, 1]);
+    });
     it('on the right and at the bottom, the panel grows when the mouse goes back', () => {
         scene('right');
         assert.deepEqual(box(splitter), [485, 10, 5, 380]);

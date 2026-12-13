@@ -529,21 +529,29 @@ export class Dispatcher {
         const mousehover = this.#desktop.mousehover;
         const mouse = this.#desktop.mouse;
         const pressed = mouse.leftControl;
+        let released = null; // the control that receives the release
 
         if(dnd.armed && !dnd.dragging && dnd.control){
-            const control = dnd.control;
+            const control = released = dnd.control;
             control.mouse.leftDown();
             control.mouse.leftUp();
             this.#desktop.dragDropManager.reset();
             this.#click(pressed, control);
         }
         else if(dnd.dragging && dnd.control){
+            released = pressed;
             this.#desktop.dragDropManager.dropControl();
         }
         else if(mousehover.control !== null){
-            const control = mousehover.control;
+            const control = released = mousehover.control;
             control.mouse.leftUp();
             this.#click(pressed, control);
+        }
+        // The control of the press is told when the release goes elsewhere: a bar being dragged takes the last move.
+        // The click above may have forgotten the press: it still holds for this last call.
+        if(pressed !== null && pressed !== released){
+            mouse.leftControl = pressed;
+            pressed.mouse.leftUpOutside();
         }
         mouse.leftControl = null;
         if(this.#desktop.transformation.button === 'left') this.#clear();

@@ -69,6 +69,13 @@ describe('ControlTable: the headers', () => {
         click(400, HEADER);
         assert.equal(sorts.length, 3, 'a column that is not sorted, then the empty part of the headers');
     });
+    it('released away from the headers before any frame, the column still takes the last move', () => {
+        scene();
+        dispatcher.pointerDown('left', 214, HEADER);
+        dispatcher.pointerMove(264, 300, 1);
+        dispatcher.pointerUp('left', 264, 300);
+        assert.equal(table.columns[0].width, 150);
+    });
     it('the right edge of a header is dragged to resize its column, down to a minimum', () => {
         scene();
         assert.equal(dispatcher.pointerMove(214, HEADER, 0), 'ew-resize');

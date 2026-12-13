@@ -765,3 +765,26 @@ describe('Dispatcher: frame', () => {
         assert.deepEqual(order, ['A clear', 'A update', 'A draw', 'B clear', 'B update', 'B draw']);
     });
 });
+
+describe('Dispatcher: the left release away from the control of the press', () => {
+    it('leftUpOutside tells the control of the press, after the leftUp of the other; not when released on itself', async () => {
+        const { createForm, createControl } = await import('./helpers.js');
+        const { Dispatcher } = await import('../dispatcher.js');
+        const form = createForm();
+        const dispatcher = new Dispatcher();
+        const calls = [];
+        const [a, b] = [createControl(form, 'a', 0, 0, 100, 100), createControl(form, 'b', 200, 0, 100, 100)];
+        for(const control of [a, b]) for(const name of ['leftUp', 'leftUpOutside', 'click']) control.mouse[name] = () => calls.push(control.id + ' ' + name);
+        dispatcher.pointerDown('left', 150, 100);
+        dispatcher.pointerUp('left', 150, 100);
+        assert.deepEqual(calls.splice(0), ['a leftUp', 'a click']);
+        dispatcher.pointerDown('left', 150, 100);
+        dispatcher.pointerMove(350, 100, 1);
+        dispatcher.pointerUp('left', 350, 100);
+        assert.deepEqual(calls.splice(0), ['b leftUp', 'a leftUpOutside']);
+        dispatcher.pointerDown('left', 150, 100);
+        dispatcher.pointerMove(5, 5, 1);
+        dispatcher.pointerUp('left', 5, 5);
+        assert.deepEqual(calls.splice(0), ['a leftUpOutside'], 'released outside every window');
+    });
+});

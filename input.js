@@ -46,14 +46,19 @@ export class Mouse {
     // Presses and releases. The press goes to the control under the mouse.
     // The left or right release goes, like a drop, to the control under the
     // mouse at that moment, like the mouseup of a browser: it
-    // did not necessarily receive the press, and the control of the press is not
-    // told about a release elsewhere. Exception: a drag and drop
+    // did not necessarily receive the press; the control of the press is then
+    // told by leftUpOutside. Exception: a drag and drop
     // (canDrag) goes through DragDropManager; released without having moved, its
     // control receives leftDown then leftUp.
     // The middle button, however, is used to drag: dragMiddle and
     // middleUp go to the control of the press, even if the mouse leaves it.
     leftDown(){}
     leftUp(){}
+    /**
+     * The left button, pressed on this control, is released elsewhere: on another control or on none. Called
+     * after the leftUp of that other control. Nothing by default; a bar that is dragged ends its move here.
+     */
+    leftUpOutside(){}
     /**
      * Does a left press here move or resize the control, as the right button does? Asked at each left press;
      * false by default. The title bar and the edges of a window (ControlWindow) answer true.

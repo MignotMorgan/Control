@@ -68,6 +68,15 @@ describe('ControlScrollBar', () => {
         dispatcher.pointerMove(120, 70, 0); dispatcher.frame();
         assert.deepEqual([b.value, b.dragging], [100, false]);
     });
+    it('released outside the bar before any frame, the thumb still takes the last move', () => {
+        const b = bar();
+        down(120, 80);
+        move(400, 140);
+        up(400, 140);
+        assert.deepEqual([b.value, b.changes], [60, 1]);
+        dispatcher.frame();
+        assert.equal(b.dragging, false);
+    });
     it('pressing beside the thumb brings it under the mouse, and holds it', () => {
         const b = bar();
         down(120, 210);
