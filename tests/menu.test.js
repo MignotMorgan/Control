@@ -3,7 +3,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Core } from '../core.js';
 import { Dispatcher } from '../dispatcher.js';
-import { FactoryMenu, FactoryMenuBar } from '../Controls/controlmenu.js';
+import { FactoryMenu, FactoryMenuBar, matchesShortcut, findShortcut } from '../Controls/controlmenu.js';
+import { FactoryText } from '../Controls/controltext.js';
 import { FactoryButton } from '../Controls/controlbutton.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
 import { PaintRecorder, createForm, createControl, ids } from './helpers.js';
@@ -254,5 +255,208 @@ describe('ControlMenuBar', () => {
         assert.deepEqual(w.paint.named('withAlpha'), []);
         assert.deepEqual(ids(Core.controls.slice(-1)), ['']);
         popup.close();
+    });
+});
+
+describe('ControlMenu: sub-menus', () => {
+    // The menu is at (300, 200): 'Open', 'Recent' (a sub-menu), a separator, 'Close'. Rows of 28, a border of 1.
+    // 'Recent' is the longest text: 6 characters of 8, 14 on each side and 14 for the arrow: under 120, so 122 wide.
+    let sub;
+    function subScene(){
+        scene();
+        menu.createSubMenu = () => Object.assign(new FactoryMenuRecorder().create(), { id: 'sub' });
+        menu.items = [{ text: 'Open', onClick: () => chosen.push('Open') },
+            { text: 'Recent', items: [{ text: 'a.txt', onClick: () => chosen.push('a.txt') }, { text: 'More', items: [{ text: 'b.txt', onClick: () => chosen.push('b.txt') }] }] },
+            { separator: true }, { text: 'Close', onClick: () => chosen.push('Close') }];
+        under.focus();
+        menu.show(300, 200);
+        sub = () => menu.subMenu;
+    }
+    const RECENT = [320, 201 + 28 + 14], OPEN = [320, 201 + 14];
+    function over(x, y){ dispatcher.pointerMove(x, y, 0); dispatcher.frame(); }
+    it('the mouse over an item opens its sub-menu beside it; over another item, it closes', () => {
+        subScene();
+        assert.deepEqual([menu.subMenu, menu.subIndex], [null, -1]);
+        over(...RECENT);
+        assert.deepEqual([menu.subIndex, sub().shown, menu.shown, Core.popup, Core.focus], [1, true, true, sub(), sub()]);
+        // On the right of the menu, covering it by 2, at the height of its item.
+        assert.deepEqual(place(sub()).slice(0, 2), [300 + 122 - 2, 200 + 28]);
+        assert.deepEqual(ids(Core.controls), ['form', 'menu', 'sub']);
+        over(...OPEN);
+        assert.deepEqual([menu.subIndex, sub().shown, menu.shown, Core.popup, Core.focus], [-1, false, true, menu, menu]);
+    });
+    it('an item of the sub-menu is chosen: every menu closes, and the focus goes back', () => {
+        subScene();
+        over(...RECENT);
+        click(440, 229 + 14);
+        assert.deepEqual([chosen, menu.shown, sub().shown, Core.popup, Core.focus, ids(Core.controls)], [['a.txt'], false, false, null, under, ['form']]);
+    });
+    it('a click on the item of a sub-menu opens it and chooses nothing; a press in the first menu is not a press outside', () => {
+        subScene();
+        click(...RECENT);
+        assert.deepEqual([chosen, menu.subIndex, menu.shown], [[], 1, true]);
+        over(440, 229 + 14);
+        click(...OPEN);
+        assert.deepEqual([chosen, Core.popup], [['Open'], null]);
+    });
+    it('a press outside closes them all, and goes no further', () => {
+        subScene();
+        over(...RECENT);
+        click(150, 300);
+        assert.deepEqual([menu.shown, sub().shown, Core.popup, under.calls.filter(name => name !== 'leftUp'), ids(Core.controls)], [false, false, null, [], ['form']]);
+    });
+    it('with the keyboard: Right opens the sub-menu on its first item, Left and Escape close it alone', () => {
+        subScene();
+        press('ArrowDown', 'ArrowDown', 'ArrowRight');
+        assert.deepEqual([menu.index, menu.subIndex, sub().index, Core.focus], [1, 1, 0, sub()]);
+        press('ArrowLeft');
+        assert.deepEqual([menu.subIndex, menu.shown, Core.focus, menu.index], [-1, true, menu, 1]);
+        press('Enter');
+        assert.deepEqual([menu.subIndex, sub().index], [1, 0]);
+        press('Escape');
+        assert.deepEqual([menu.subIndex, menu.shown, Core.focus], [-1, true, menu]);
+        press('ArrowRight', 'Enter');
+        assert.deepEqual([chosen, Core.popup, Core.focus], [['a.txt'], null, under]);
+    });
+    it('a sub-menu has its own sub-menus', () => {
+        subScene();
+        press('ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight');
+        const deep = sub().subMenu;
+        assert.deepEqual([sub().subIndex, deep.shown, Core.popup, deep.items.map(item => item.text), menu.shown], [1, true, deep, ['b.txt'], true]);
+        assert.deepEqual([deep.root, deep.holds(menu), menu.holds(deep)], [menu, true, false]);
+        press('Enter');
+        assert.deepEqual([chosen, Core.popup, ids(Core.controls)], [['b.txt'], null, ['form']]);
+    });
+    it('without room on the right, the sub-menu opens on the left', () => {
+        subScene();
+        menu.close();
+        Core.area = () => ({ x: 0, y: 0, width: 800, height: 600 });
+        menu.show(700, 200);
+        assert.equal(menu.inside.x, 800 - 122);
+        press('ArrowDown', 'ArrowDown', 'ArrowRight');
+        assert.equal(sub().inside.x, 678 - sub().size.width + 2);
+    });
+    it('showing the menu again, closing it or destroying it takes its sub-menu along', () => {
+        subScene();
+        over(...RECENT);
+        menu.show(100, 100);
+        assert.deepEqual([sub().shown, menu.shown, Core.popup], [false, true, menu]);
+        press('ArrowDown', 'ArrowDown', 'ArrowRight');
+        menu.close();
+        assert.deepEqual([sub().shown, Core.popup, Core.focus], [false, null, under]);
+        const child = sub();
+        menu.dispose();
+        assert.deepEqual([child.paint.named('dispose').length, menu.subMenu], [1, null]);
+    });
+    it('the item whose sub-menu is open stays highlighted, and has an arrow instead of a shortcut', () => {
+        subScene();
+        over(...RECENT);
+        over(440, 229 + 14);
+        menu.paint.calls = [];
+        dispatcher.frame();
+        assert.deepEqual(menu.paint.named('fillRectangle')[1], [1, 29, 120, 28, '#1a66d6']);
+        assert.equal(menu.paint.named('drawLine').length, 2);
+    });
+    it('a window keeps its plain title under a menu and its sub-menu', () => {
+        subScene();
+        const w = new FactoryWindowRecorder().create(100, 50, 400, 300);
+        w.title = 'Title';
+        menu.show(300, 200);
+        press('ArrowDown', 'ArrowDown', 'ArrowRight');
+        w.paint.calls = [];
+        dispatcher.frame();
+        assert.deepEqual([sub().shown, w.paint.named('withAlpha')], [true, []]);
+    });
+});
+
+describe('ControlMenu: shortcuts', () => {
+    const k = (key, more = {}) => ({ ...keys(key), ...more });
+    it('matchesShortcut reads "Ctrl+S", whatever the case, with the usual short names', () => {
+        assert.equal(matchesShortcut('Ctrl+S', k('s', { ctrl: true })), true);
+        assert.equal(matchesShortcut('ctrl+shift+n', k('N', { ctrl: true, shift: true })), true);
+        assert.equal(matchesShortcut('Ctrl+S', k('s')), false);
+        assert.equal(matchesShortcut('Ctrl+S', k('s', { ctrl: true, shift: true })), false);
+        assert.equal(matchesShortcut('Del', k('Delete')), true);
+        assert.equal(matchesShortcut('F2', k('F2')), true);
+        assert.equal(matchesShortcut('Esc', k('Escape')), true);
+        assert.equal(matchesShortcut('Ctrl++', k('+', { ctrl: true })), true);
+        assert.equal(matchesShortcut('Alt+Space', k(' ', { alt: true })), true);
+        assert.deepEqual([matchesShortcut('', k('a')), matchesShortcut(undefined, k('a'))], [false, false]);
+    });
+    it('findShortcut looks in the sub-menus, and leaves out what cannot be chosen', () => {
+        const save = { text: 'Save', shortcut: 'Ctrl+S' }, deep = { text: 'Deep', shortcut: 'F5' };
+        const items = [{ text: 'Off', shortcut: 'F2', enabled: false }, { separator: true }, save, { text: 'More', shortcut: 'F9', items: [deep] },
+            { text: 'Closed', enabled: false, items: [{ text: 'Hidden', shortcut: 'F6' }] }];
+        assert.equal(findShortcut(items, k('s', { ctrl: true })), save);
+        assert.equal(findShortcut(items, k('F5')), deep);
+        assert.deepEqual([findShortcut(items, k('F2')), findShortcut(items, k('F6')), findShortcut(items, k('F9')), findShortcut(undefined, k('a'))], [null, null, null, null]);
+    });
+    it('the shortcut is written on the right of its item, and widens the menu', () => {
+        scene();
+        menu.items = [{ text: 'Save', shortcut: 'Ctrl+S' }, { text: 'Save everything' }];
+        menu.show(300, 200);
+        // 'Save everything': 15 characters of 8; 'Ctrl+S': 6; 24 between them, 14 on each side, a border of 1.
+        assert.equal(menu.size.width, 120 + 24 + 48 + 28 + 2);
+        menu.paint.calls = [];
+        dispatcher.frame();
+        const texts = menu.paint.named('drawText');
+        assert.deepEqual(texts.map(call => call[2]), ['Save', 'Ctrl+S', 'Save everything']);
+        assert.equal(texts[1][0], 1 + 14 + (222 - 2 - 28) - 48, 'against the right edge');
+    });
+
+    let bar, button, field;
+    function barScene(){
+        scene();
+        form.remove(under);
+        bar = Object.assign(new FactoryMenuBar().create(), { id: 'bar', dock: 'top' });
+        bar.createMenu = () => Object.assign(new FactoryMenuRecorder().create(), { id: 'popup' });
+        bar.menus = [{ text: 'File', items: [{ text: 'Save', shortcut: 'Ctrl+S', onClick: () => chosen.push('Save') },
+            { text: 'Delete', shortcut: 'Del', onClick: () => chosen.push('Delete') },
+            { text: 'Export', items: [{ text: 'As text', shortcut: 'Ctrl+Shift+T', onClick: () => chosen.push('Text') }] }] }];
+        form.add(bar);
+        button = new FactoryButton().create(20, 60, 100, 30);
+        form.add(button);
+        field = new FactoryText().create(20, 120, 200, 30);
+        form.add(field);
+        dispatcher.frame();
+        button.focus();
+    }
+    it('the shortcuts of a menu bar work while its window has the focus', () => {
+        barScene();
+        const save = k('s', { ctrl: true });
+        assert.equal(dispatcher.acceptsKey(save), true);
+        assert.deepEqual([dispatcher.keyDown(save), chosen], [true, ['Save']]);
+        assert.deepEqual([dispatcher.keyDown(k('T', { ctrl: true, shift: true })), chosen], [true, ['Save', 'Text']], 'in a sub-menu');
+        assert.deepEqual([dispatcher.keyDown(k('x', { ctrl: true })), dispatcher.acceptsKey(k('x', { ctrl: true }))], [false, false]);
+        bar.menus[0].items[0].enabled = false;
+        assert.deepEqual([dispatcher.keyDown(save), chosen.length], [false, 2], 'a faded item has no shortcut');
+    });
+    it('the control that has the focus keeps the keys it uses', () => {
+        barScene();
+        field.focus();
+        field.setText('abc');
+        assert.deepEqual([dispatcher.keyDown(k('Delete')), chosen], [true, []], 'Delete is for the text field');
+        assert.deepEqual([dispatcher.keyDown(k('s', { ctrl: true })), chosen], [true, ['Save']]);
+        button.focus();
+        assert.deepEqual([dispatcher.keyDown(k('Delete')), chosen], [true, ['Save', 'Delete']]);
+    });
+    it('without a focus, the window in front answers; a disabled bar and a window behind a modal one do not', () => {
+        barScene();
+        Core.focus = null;
+        assert.deepEqual([dispatcher.keyDown(k('s', { ctrl: true })), chosen], [true, ['Save']]);
+        bar.enabled = false;
+        assert.equal(dispatcher.keyDown(k('s', { ctrl: true })), false);
+        bar.enabled = true;
+        button.focus();
+        const modal = Object.assign(new FactoryWindowRecorder().create(300, 150, 200, 150), { modal: true });
+        assert.deepEqual([dispatcher.keyDown(k('s', { ctrl: true })), chosen], [false, ['Save']]);
+        modal.close();
+    });
+    it('an open menu is closed by the shortcut', () => {
+        barScene();
+        bar.open(0);
+        assert.equal(bar.openIndex, 0);
+        dispatcher.keyDown(k('s', { ctrl: true }));
+        assert.deepEqual([chosen, Core.popup], [[], bar.menu], 'the open menu has the focus: it is not the window of the bar');
     });
 });

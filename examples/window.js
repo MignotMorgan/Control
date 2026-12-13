@@ -4,6 +4,7 @@
  * fills what is left. Resize it: everything follows. A drop-down list chooses the type of files shown, and
  * dialogue boxes ask for the name of a new file and before deleting one. The second window holds tabs.
  *
+ * The menus show their shortcuts, which work (Alt+N, Del, Alt+M), and "View" has a sub-menu.
  * A file of the table can be dragged onto a folder of the tree: it moves there.
  *
  * The desktop is in use, not edited: the right button opens the menu of the table of files. Check "Edit mode": the
@@ -172,15 +173,18 @@ files.events.on('contextMenu', (table, event) => {
 
 menuBar.menus = [
     { text: "File", items: [
-        { text: "New file", onClick: newFile },
-        { text: "Delete", onClick: deleteFile },
+        { text: "New file", shortcut: "Alt+N", onClick: newFile },
+        { text: "Delete", shortcut: "Del", onClick: deleteFile },
         { separator: true },
         { text: "Close", onClick: () => explorer.close() }
     ] },
     { text: "View", items: [
-        { text: "Maximise or restore", onClick: () => explorer.toggleMaximize() },
-        { text: "Open every folder", onClick: () => { const open = nodes => nodes.forEach(node => { folders.expand(node); open(node.children); }); open(ROOTS); } },
-        { text: "Close every folder", onClick: () => { const shut = nodes => nodes.forEach(node => { shut(node.children); folders.collapse(node); }); shut(ROOTS); } }
+        { text: "Maximise or restore", shortcut: "Alt+M", onClick: () => explorer.toggleMaximize() },
+        // A sub-menu: the item opens it beside the menu.
+        { text: "Folders", items: [
+            { text: "Open every folder", onClick: () => { const open = nodes => nodes.forEach(node => { folders.expand(node); open(node.children); }); open(ROOTS); } },
+            { text: "Close every folder", onClick: () => { const shut = nodes => nodes.forEach(node => { shut(node.children); folders.collapse(node); }); shut(ROOTS); } }
+        ] }
     ] }
 ];
 folders.selectedNode = ROOTS[0];

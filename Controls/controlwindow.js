@@ -200,7 +200,7 @@ export class DrawWindow extends DrawForm {
         const left = control.absolute.x + border.left + 10;
         const right = buttons.length > 0 ? control.absolute.x + buttons.at(-1).x : control.absolute.x + control.size.width - border.right;
         // An open menu, or the label of a drag and drop, is in front of everything: the window below it is the one in front.
-        const windows = control.desktop.controls.filter(form => form !== control.desktop.popup && form !== control.desktop.dragDropManager.label);
+        const windows = control.desktop.controls.filter(form => !(control.desktop.popup !== null && control.desktop.popup.holds(form)) && form !== control.desktop.dragDropManager.label);
         const front = windows.at(-1) === control;
         const text = () => this.drawLabel(control.title, left, control.absolute.y, right - left - 10, border.top, 'left');
         // The window in front of the others has a plain title; the others, a faded one.

@@ -3,7 +3,8 @@ import { Form, FactoryForm } from '../form.js';
 /**
  * ControlPopup: a small window that opens over everything, at a point of the page: a menu, the list of a
  * drop-down list. It can go past the window that opens it. A press elsewhere closes it and goes no further;
- * so does the loss of the focus of the host. Only one is open at a time.
+ * so does the loss of the focus of the host. Only one is open at a time, with those it opened itself:
+ * a popup whose parentPopup is open stays over it (a sub-menu), and closes with it.
  *   - show(x, y, width, height): opens it there, moved if needed to stay in the area given by the host.
  *   - close()      : closes it; the focus goes back where it was, if nobody took it meanwhile.
  *   - shown (read-only), onHide(): to override; called once it is closed.
@@ -14,7 +15,14 @@ export class ControlPopup extends Form {
     #previous = null; // the control that had the focus before it opened
     /** To override. */
     onHide(){}
-    get shown(){ return this.desktop.popup === this; }
+    /** The popup this one opened from, which stays open under it; null for the first one. Set before show(). */
+    parentPopup = null;
+    /** Is it open: itself in front, or under a popup it opened? */
+    get shown(){ return this.desktop.popup !== null && this.desktop.popup.holds(this); }
+    /** Is this window this popup, or one of those it opened from? */
+    holds(form){ return form === this || (this.parentPopup !== null && this.parentPopup.holds(form)); }
+    /** The first popup of the chain: closing it closes them all. */
+    get root(){ return this.parentPopup !== null && this.parentPopup.shown ? this.parentPopup.root : this; }
 
     show(x, y, width, height){
         const desktop = this.desktop;
@@ -24,8 +32,14 @@ export class ControlPopup extends Form {
             x = Math.max(area.x, Math.min(x, area.x + area.width - width));
             y = Math.max(area.y, Math.min(y, area.y + area.height - height));
         }
-        if(desktop.popup !== null && desktop.popup !== this) desktop.popup.close();
-        if(!this.shown) this.#previous = desktop.focus;
+        const parent = this.parentPopup !== null && this.parentPopup.shown ? this.parentPopup : null;
+        // Whatever is open closes, down to the popup this one opens from.
+        while(desktop.popup !== null && desktop.popup !== this && desktop.popup !== parent){
+            const front = desktop.popup;
+            front.close();
+            if(desktop.popup === front) desktop.popup = null;
+        }
+        if(desktop.popup !== this) this.#previous = desktop.focus;
         this.move.to(x, y);
         this.resize.to(width, height);
         this.open();
@@ -36,7 +50,14 @@ export class ControlPopup extends Form {
         const desktop = this.desktop;
         const previous = this.#previous;
         this.#previous = null;
-        if(desktop.popup === this) desktop.popup = null;
+        // A popup opened from this one closes with it.
+        while(desktop.popup !== null && desktop.popup !== this && desktop.popup.holds(this)){
+            const front = desktop.popup;
+            front.close();
+            if(desktop.popup === front) break;
+        }
+        const parent = this.parentPopup;
+        if(desktop.popup === this) desktop.popup = parent !== null && desktop.controls.includes(parent) ? parent : null;
         // The focus goes back where it was, if that control is still shown.
         if(desktop.focus === null && previous !== null && previous.form !== null && desktop.controls.includes(previous.form)) desktop.focus = previous;
         this.notify('hide');

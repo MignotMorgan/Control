@@ -100,6 +100,12 @@ export class Keyboard {
      * use it as well (Space scrolling the page). A text field answers through its own acceptsKey method.
      */
     accepts(keys){ return false; }
+    /**
+     * A shortcut of the window: a key the control that has the focus does not use is offered to every control of
+     * its window. Returns the function to run for this key, or null. keys: { key, shift, ctrl, alt, meta }.
+     * Null by default; a menu bar answers for the shortcuts of its menus.
+     */
+    shortcut(keys){ return null; }
 }
 
 export class Input {

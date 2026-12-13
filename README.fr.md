@@ -161,7 +161,13 @@ bar.menus = [{ text: "Fichier", items: [{ text: "Nouveau", onClick: () => {} }, 
 - La séparation redimensionne le contrôle ancré placé juste avant elle, du même côté.
 - Un menu s'ouvre par-dessus tout et peut dépasser de sa fenêtre. Un appui ailleurs ou Échap le ferme, et cet
   appui ne fait rien d'autre. Pour le menu d'un clic droit, voir « Édition ou utilisation » plus bas.
-- Pas encore là : les sous-menus, les icônes, les raccourcis affichés dans les menus.
+- Un élément qui a `items` ouvre un sous-menu à côté du menu : `{ text: "Exporter", items: [{ text: "En texte", onClick }] }`.
+  Il s'ouvre quand la souris passe dessus, sur un clic, ou avec Droite ; Gauche ou Échap le ferme seul.
+- Un élément affiche son raccourci à sa droite : `{ text: "Enregistrer", shortcut: "Ctrl+S", onClick }`. Les raccourcis d'une
+  barre de menus fonctionnent tant que sa fenêtre a le focus, pour les touches que le contrôle qui a le focus n'utilise pas
+  lui-même (Suppr dans un champ de texte reste dans le champ). Un navigateur en garde certains (Ctrl+N, Ctrl+T, Ctrl+W) :
+  choisissez-en d'autres. Pour un menu sans barre : `findShortcut(menu.items, keys)`, ou la pièce `Keyboard.shortcut(keys)` d'un contrôle.
+- Pas encore là : les icônes, les coches dans les menus.
 
 ## Boîtes de dialogue, fenêtres modales et liste déroulante
 

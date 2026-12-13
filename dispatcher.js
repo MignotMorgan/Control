@@ -153,7 +153,7 @@ export class Dispatcher {
     /** The host loses the focus: no release will come any more, every button and modifier is released. */
     blur(){
         const modifiers = this.#desktop.modifiers;
-        if(this.#desktop.popup !== null) this.#desktop.popup.close();
+        if(this.#desktop.popup !== null) this.#desktop.popup.root.close();
         this.#releaseLost(0);
         modifiers.shift = false;
         modifiers.ctrl = false;
@@ -201,6 +201,11 @@ export class Dispatcher {
             next.focus();
             return true;
         }
+        const shortcut = used || this.#menuOwner(keys) !== null ? null : this.#shortcut(keys);
+        if(shortcut !== null){
+            shortcut();
+            return true;
+        }
         if(!used && this.#menuOwner(keys) !== null){
             // Near the corner of the control: a listener of contextMenu can choose a better place.
             this.#openMenu(focus, Math.min(16, focus.size.width / 2), Math.min(16, focus.size.height / 2), true);
@@ -214,7 +219,7 @@ export class Dispatcher {
     }
 
     /** Would Control use this key: the control that has the focus, or Tab to change it? Same answer as keyDown, without sending the key. */
-    acceptsKey(keys){ return this.#cancels(keys) || this.#cancelsDrag(keys) || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null; }
+    acceptsKey(keys){ return this.#cancels(keys) || this.#cancelsDrag(keys) || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null || this.#shortcut(keys) !== null; }
     /** Is it Escape while the user moves or resizes a control? */
     #cancels(keys){
         const transformation = this.#desktop.transformation;
@@ -517,6 +522,36 @@ export class Dispatcher {
         return focus === null ? null : this.#menuOf(focus);
     }
 
+    /**
+     * What a control of the window does with this key as a shortcut (Keyboard.shortcut), or null. The window is the
+     * one of the control that has the focus; without a focus, the window in front. The controls that cannot be
+     * used are not asked.
+     */
+    #shortcut(keys){
+        const desktop = this.#desktop;
+        const focus = this.#focused();
+        let form = focus === null ? null : focus.form;
+        if(focus === null && (desktop.focus === null || desktop.focus === undefined)){
+            const windows = desktop.controls.filter(control => control !== desktop.dragDropManager.label);
+            form = windows.length === 0 ? null : windows.at(-1);
+        }
+        if(form === null || form === undefined) return null;
+        const ask = control => {
+            const keyboard = control.input === null ? null : control.input.keyboard;
+            if(keyboard !== null && keyboard !== undefined && typeof keyboard.shortcut === 'function'){
+                const action = keyboard.shortcut(keys);
+                if(typeof action === 'function') return action;
+            }
+            for(const child of control.children){
+                if(child.enabled === false) continue;
+                const action = ask(child);
+                if(action !== null) return action;
+            }
+            return null;
+        };
+        return ask(form);
+    }
+
     /** The control that answers for the menu of this one: itself or the first that contains it, with a menu or hearing contextMenu. */
     #menuOf(control){
         for(let owner = control; owner !== null; owner = owner.parent)
@@ -590,8 +625,9 @@ export class Dispatcher {
     #dismissPopup(){
         const popup = this.#desktop.popup;
         const hovered = this.#desktop.mousehover.control;
-        if(popup === null || (hovered !== null && hovered.form === popup)) return false;
-        popup.close();
+        // A press on the menu a sub-menu opened from is a press in the menus.
+        if(popup === null || (hovered !== null && popup.holds(hovered.form))) return false;
+        popup.root.close();
         this.#desktop.popup = null;
         this.#desktop.mouse.leftControl = null;
         this.#desktop.mouse.rightControl = null;

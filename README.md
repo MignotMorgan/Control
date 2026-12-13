@@ -159,7 +159,13 @@ bar.menus = [{ text: "File", items: [{ text: "New", onClick: () => {} }, { separ
 - The splitter resizes the docked control placed just before it, on the same side.
 - A menu opens over everything and can go past its window. A press elsewhere or Escape closes it, and that
   press does nothing else. For the menu of a right click, see "Editing or in use" below.
-- Not there yet: sub-menus, icons, shortcut keys shown in the menus.
+- An item with `items` opens a sub-menu beside the menu: `{ text: "Export", items: [{ text: "As text", onClick }] }`.
+  It opens when the mouse comes over it, on a click, or with Right; Left or Escape closes it alone.
+- An item shows its shortcut on its right: `{ text: "Save", shortcut: "Ctrl+S", onClick }`. The shortcuts of a menu
+  bar work while its window has the focus, for the keys the focused control does not use itself (Del in a text
+  field stays in the field). A browser keeps some for itself (Ctrl+N, Ctrl+T, Ctrl+W): choose others.
+  For a menu without a bar: `findShortcut(menu.items, keys)`, or the part `Keyboard.shortcut(keys)` of a control.
+- Not there yet: icons, check marks in the menus.
 
 ## Dialogue boxes, modal windows and a drop-down list
 

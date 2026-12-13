@@ -390,6 +390,50 @@ test.describe('with the mouse', () => {
         expect((await state()).menu).toBe(null);
     });
 
+    test('the menus: a sub-menu, and the shortcuts written in them', async ({ page }) => {
+        await page.goto('/examples/window.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const explorer = Core.controls.find(c => c.id === 'explorer');
+            if(explorer === undefined) return null;
+            const [folders, files] = ['folders', 'files'].map(id => explorer.children.find(c => c.id === id));
+            const popup = Core.popup;
+            return { menus: Core.controls.filter(form => popup !== null && popup.holds(form)).map(form => form.items.map(item => item.text ?? '-')),
+                modal: Core.modal !== null, folders: folders.items.length, files: files.items.length, maximized: explorer.maximized };
+        });
+        await expect.poll(state).toEqual({ menus: [], modal: false, folders: 5, files: 3, maximized: false });
+
+        // 'View', then the mouse over 'Folders': its sub-menu opens beside the menu.
+        await page.mouse.click(110, 86);
+        expect((await state()).menus).toEqual([['Maximise or restore', 'Folders']]);
+        await page.mouse.move(120, 101 + 28 + 14, { steps: 3 });
+        await expect.poll(async () => (await state()).menus).toEqual([['Maximise or restore', 'Folders'], ['Open every folder', 'Close every folder']]);
+        // Its first item opens every folder, and closes both menus.
+        const menu = await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            return [Core.popup.inside.x, Core.popup.inside.y];
+        });
+        await page.mouse.move(menu[0] + 30, menu[1] + 15, { steps: 3 });
+        await page.mouse.click(menu[0] + 30, menu[1] + 15);
+        await expect.poll(state).toMatchObject({ menus: [], folders: 6 });
+
+        // The shortcuts: Alt+M maximises, Alt+N asks for the name of a new file, Del asks before deleting.
+        await page.mouse.click(450, 186);
+        await page.keyboard.press('Alt+m');
+        await expect.poll(async () => (await state()).maximized).toBe(true);
+        await page.keyboard.press('Alt+m');
+        await expect.poll(async () => (await state()).maximized).toBe(false);
+        await page.keyboard.press('Alt+n');
+        expect((await state()).modal).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect.poll(state).toMatchObject({ modal: false, files: 4 });
+        await page.mouse.click(450, 186);
+        await page.keyboard.press('Delete');
+        expect((await state()).modal).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect.poll(state).toMatchObject({ modal: false, files: 3 });
+    });
+
     test('drag and drop: a file of the table is carried to a folder of the tree', async ({ page }) => {
         await page.goto('/examples/window.html');
         const state = () => page.evaluate(async () => {

@@ -9,27 +9,118 @@ const PADDING = 14;    // on each side of the text of a menu item
 const SEPARATOR = 9;   // the height of a separator
 const TITLE = 10;      // on each side of a title of the menu bar
 const WIDTH_MIN = 120; // the smallest width of a menu
+const GAP = 24;        // between the text of an item and its shortcut
+const ARROW = 14;      // the room of the arrow of a sub-menu
+const OVERLAP = 2;     // how far a sub-menu covers the menu it opens from
+
+const ALIASES = { del: 'delete', esc: 'escape', ins: 'insert', space: ' ', spacebar: ' ', plus: '+', control: 'ctrl', cmd: 'meta', command: 'meta', option: 'alt' };
+/**
+ * Is this key the shortcut written in a menu? shortcut: "Ctrl+S", "Ctrl+Shift+N", "F2", "Del"…, whatever the case;
+ * keys: { key, shift, ctrl, alt, meta }.
+ */
+export function matchesShortcut(shortcut, keys){
+    if(typeof shortcut !== 'string' || shortcut === '' || typeof keys.key !== 'string') return false;
+    // "Ctrl++" is Ctrl with the plus key.
+    const parts = shortcut.replace(/\+\+$/, '+plus').split('+').map(part => part.trim().toLowerCase()).map(part => ALIASES[part] ?? part);
+    const key = parts.pop();
+    for(const modifier of ['ctrl', 'shift', 'alt', 'meta'])
+        if(parts.includes(modifier) !== (keys[modifier] === true)) return false;
+    return key === keys.key.toLowerCase();
+}
+/**
+ * The item of these menu items, or of their sub-menus, whose shortcut is this key and which can be chosen; or null.
+ */
+export function findShortcut(items, keys){
+    for(const item of items ?? []){
+        if(item.separator === true || item.enabled === false) continue;
+        if(Array.isArray(item.items)){
+            const found = findShortcut(item.items, keys);
+            if(found !== null) return found;
+        }
+        else if(matchesShortcut(item.shortcut, keys)) return item;
+    }
+    return null;
+}
 
 /**
  * ControlMenu: a menu that opens over everything, at a point of the page. It is a small window of its own: it can
  * go past the window that opens it. A press elsewhere, Escape, or the choice of an item close it.
- *   - items ([])   : [{ text, onClick, enabled, separator }]. onClick(item) is called when the item is chosen;
- *                    enabled: false fades it; separator: true draws a line instead.
+ *   - items ([])   : [{ text, onClick, enabled, separator, shortcut, items }]. onClick(item) is called when the item
+ *                    is chosen; enabled: false fades it; separator: true draws a line instead.
+ *                    shortcut ("Ctrl+S"): written on the right of the item. The menu only shows it: a menu bar
+ *                    makes the shortcuts of its menus work; elsewhere, see findShortcut().
+ *                    items: the item opens a sub-menu with them, beside it, instead of being chosen.
  *   - show(x, y)   : opens it at this point, moved if needed to stay in the area given by the host. It takes the
  *                    focus, and gives it back when it closes.
  *   - close()      : closes it. onHide(): to override; called once it is closed.
  *   - index (-1)   : the highlighted item.
- * With the keyboard: Up, Down, Home, End, then Enter or Space; Escape closes.
+ * With the keyboard: Up, Down, Home, End, then Enter or Space; Escape closes. Right opens the sub-menu of the item,
+ * Left or Escape closes it. With the mouse, a sub-menu opens when the mouse comes over its item, or on a click.
  * Create it with new FactoryMenu(desktop).create(): it is created closed. For the menu of a right click:
  * control.contextMenu = menu, on a desktop in use (desktop.editing = false).
  */
 export class ControlMenu extends ControlPopup {
     #mouseX = -1;
     #mouseY = -1;
+    #sub = null;      // the sub-menu, created the first time one opens
+    #subIndex = -1;   // the item whose sub-menu is open
     constructor(desktop){
         super(desktop);
         this.items = [];
         this.index = -1;
+    }
+    /** The sub-menu this menu opens, created the first time it is needed. To override for another kind of menu. */
+    createSubMenu(){ return new FactoryMenu(this.desktop).create(); }
+    get subMenu(){ return this.#sub; }
+    /** The item whose sub-menu is open, or -1. */
+    get subIndex(){ return this.#sub !== null && this.#sub.shown ? this.#subIndex : -1; }
+    hasSubMenu(item){ return item !== undefined && Array.isArray(item.items); }
+    /** The size the menu takes for its items: { width, height }. */
+    measure(){
+        const font = this.theme.text.font;
+        const border = this.border;
+        const measure = text => text === undefined || text === null || text === '' ? 0 : Math.ceil(this.paint.measureText(String(text), font).width);
+        const items = this.items.filter(item => item.separator !== true);
+        const text = Math.max(0, ...items.map(item => measure(item.text)));
+        const shortcut = Math.max(0, ...items.map(item => measure(item.shortcut)));
+        const arrow = items.some(item => this.hasSubMenu(item)) ? ARROW : 0;
+        return {
+            width: Math.max(WIDTH_MIN, text + (shortcut > 0 ? GAP + shortcut : 0) + arrow + 2 * PADDING) + border.left + border.right,
+            height: this.items.reduce((sum, item) => sum + this.itemHeight(item), 0) + border.top + border.bottom
+        };
+    }
+    /** Opens the sub-menu of this item beside it: on its right, or on its left when the area of the host has no room. */
+    openSubMenu(index){
+        const item = this.items[index];
+        if(!this.shown || !this.canChoose(item) || !this.hasSubMenu(item)) return;
+        if(this.subIndex === index) return;
+        if(this.#sub === null){
+            this.#sub = this.createSubMenu();
+            // Its own sub-menus are created the same way.
+            if(Object.hasOwn(this, 'createSubMenu')) this.#sub.createSubMenu = this.createSubMenu;
+        }
+        const sub = this.#sub;
+        sub.drawing.theme = this.theme;
+        sub.items = item.items;
+        sub.parentPopup = this;
+        let top = this.inside.y;
+        for(let i = 0; i < index; i++) top += this.itemHeight(this.items[i]);
+        let x = this.inside.x + this.size.width - OVERLAP;
+        const area = this.desktop.area();
+        const width = sub.measure().width;
+        if(area !== null && x + width > area.x + area.width && this.inside.x - width + OVERLAP >= area.x) x = this.inside.x - width + OVERLAP;
+        this.#subIndex = index;
+        this.index = index;
+        sub.show(x, top);
+    }
+    closeSubMenu(){
+        if(this.#sub !== null && this.#sub.shown) this.#sub.close();
+    }
+    /** Its sub-menu is destroyed with it. */
+    dispose(){
+        if(this.#sub !== null) this.#sub.dispose();
+        this.#sub = null;
+        super.dispose();
     }
     /** Called by Left (-1) and Right (1): a menu bar goes to the menu beside. */
     onSide(direction){}
@@ -40,11 +131,8 @@ export class ControlMenu extends ControlPopup {
 
     show(x, y){
         const desktop = this.desktop;
-        const font = this.theme.text.font;
-        const border = this.border;
-        const texts = this.items.filter(item => item.separator !== true).map(item => this.paint.measureText(String(item.text), font).width);
-        const width = Math.max(WIDTH_MIN, Math.ceil(Math.max(0, ...texts)) + 2 * PADDING) + border.left + border.right;
-        const height = this.items.reduce((sum, item) => sum + this.itemHeight(item), 0) + border.top + border.bottom;
+        this.closeSubMenu();
+        const { width, height } = this.measure();
         super.show(x, y, width, height);
         desktop.focus = this;
         this.index = -1;
@@ -63,11 +151,15 @@ export class ControlMenu extends ControlPopup {
         }
         return -1;
     }
-    /** Chooses this item: the menu closes, then onClick is called. A separator or a disabled item: nothing. */
+    /**
+     * Chooses this item: the menus close, then onClick is called. A separator or a disabled item: nothing.
+     * An item with a sub-menu opens it instead.
+     */
     choose(index){
         const item = this.items[index];
         if(!this.canChoose(item)) return;
-        this.close();
+        if(this.hasSubMenu(item)){ this.openSubMenu(index); return; }
+        this.root.close();
         if(typeof item.onClick === 'function') item.onClick(item);
     }
     /** Highlights the next item that can be chosen, forwards (1) or backwards (-1), from this one; the end leads to the start. */
@@ -88,6 +180,12 @@ export class ControlMenu extends ControlPopup {
         if(this.desktop.mousehover.control !== this) return;
         const index = this.itemAtMouse();
         this.index = this.canChoose(this.items[index]) ? index : -1;
+        // The mouse over an item opens its sub-menu, and closes the one of another item.
+        if(this.index !== -1 && this.hasSubMenu(this.items[this.index])) this.openSubMenu(this.index);
+        else if(this.subIndex !== -1){
+            this.closeSubMenu();
+            this.desktop.focus = this;
+        }
     }
 }
 
@@ -110,9 +208,23 @@ export class KeyboardMenu extends Keyboard {
             case 'ArrowDown': control.step(1); break;
             case 'Home': control.step(1, -1); break;
             case 'End': control.step(-1, 0); break;
-            case 'ArrowLeft': control.onSide(-1); break;
-            case 'ArrowRight': control.onSide(1); break;
-            case 'Enter': case ' ': control.choose(control.index); break;
+            case 'ArrowLeft':
+                // In a sub-menu, Left goes back to the menu it opened from.
+                if(control.parentPopup instanceof ControlMenu && control.parentPopup.shown) control.close();
+                else control.onSide(-1);
+                break;
+            case 'ArrowRight':
+                if(control.canChoose(control.items[control.index]) && control.hasSubMenu(control.items[control.index])){
+                    control.openSubMenu(control.index);
+                    if(control.subIndex !== -1) control.subMenu.step(1, -1);
+                }
+                else control.root.onSide(1);
+                break;
+            case 'Enter': case ' ':
+                control.choose(control.index);
+                // Opened with the keyboard, a sub-menu has its first item highlighted.
+                if(control.subIndex !== -1 && control.subIndex === control.index && control.subMenu.index === -1) control.subMenu.step(1, -1);
+                break;
             default: control.close();
         }
     }
@@ -133,9 +245,23 @@ export class DrawMenu extends DrawForm {
             if(item.separator === true){
                 paint.fillRectangle(border.left + 6, y + Math.floor(rowHeight / 2), inner - 12, 1, theme.rectangle.color);
             } else {
-                const highlighted = i === control.index;
+                // The item whose sub-menu is open stays highlighted while the mouse is in the sub-menu.
+                const highlighted = i === control.index || i === control.subIndex;
                 if(highlighted) paint.fillRectangle(border.left, y, inner, rowHeight, theme.accent);
-                const label = () => this.drawLabel(item.text, border.left + PADDING, y, inner - 2 * PADDING, rowHeight, 'left', highlighted ? theme.accentText : undefined);
+                const color = highlighted ? theme.accentText : undefined;
+                const sub = control.hasSubMenu(item);
+                const label = () => {
+                    this.drawLabel(item.text, border.left + PADDING, y, inner - 2 * PADDING, rowHeight, 'left', color);
+                    if(sub){
+                        // The arrow of a sub-menu.
+                        const ax = border.left + inner - PADDING, ay = y + Math.floor(rowHeight / 2);
+                        const line = color ?? this.theme.text.font.color;
+                        paint.drawLine(ax - 4, ay - 4, ax, ay, line, 1);
+                        paint.drawLine(ax, ay, ax - 4, ay + 4, line, 1);
+                    }
+                    else if(typeof item.shortcut === 'string' && item.shortcut !== '')
+                        this.drawLabel(item.shortcut, border.left + PADDING, y, inner - 2 * PADDING, rowHeight, 'right', color);
+                };
                 if(item.enabled === false) paint.withAlpha(theme.disabled.alpha, label);
                 else label();
             }
@@ -163,6 +289,8 @@ export class FactoryMenu extends FactoryForm {
  *   - open(index), close(), openIndex (read-only, -1 if none).
  * A press on a title opens its menu; while one is open, the mouse over another title opens that one, and Left
  * and Right go to the menu beside. The bar does not take the focus: it goes back where it was when the menu closes.
+ * The shortcuts written in its menus (shortcut: "Ctrl+S") work while its window is the one that has the focus,
+ * for the keys the control that has the focus does not use itself.
  * Dock it at the top of its window: bar.dock = 'top'.
  */
 export class ControlMenuBar extends Control {
@@ -241,6 +369,18 @@ export class MouseMenuBar extends Mouse {
     }
 }
 
+export class KeyboardMenuBar extends Keyboard {
+    /** The shortcut of an item of its menus: choosing it calls its onClick. */
+    shortcut(keys){
+        const bar = this.control;
+        for(const menu of bar.menus){
+            const item = findShortcut(menu.items, keys);
+            if(item !== null) return () => { bar.close(); if(typeof item.onClick === 'function') item.onClick(item); };
+        }
+        return null;
+    }
+}
+
 export class DrawMenuBar extends Draw {
     draw(){
         const control = this.control;
@@ -267,5 +407,6 @@ export class FactoryMenuBar extends Factory {
     }
     createControl(){ return new ControlMenuBar(); }
     createMouse(control){ return new MouseMenuBar(control); }
+    createKeyboard(control){ return new KeyboardMenuBar(control); }
     createDraw(control){ return new DrawMenuBar(control); }
 }
