@@ -17,6 +17,9 @@ export const MARGIN = 6;  // between the edge of a row and its text
  *   - select(index)        : chooses it as the user would.
  *   - rowHeight (0)        : the height of a row; 0: from the font.
  *   - scrollBar (read-only): its scroll bar, hidden when everything fits; its unit is the row.
+ *   - dragRows (false)     : can the user drag a row to another control? The item is carried as data: the target
+ *                            reads it in the event drop (event.data), and the list tells dragStart and dragEnd.
+ *   - dragText(index)      : the text of the label that follows the mouse; the text of the row by default.
  * With the mouse: click, wheel, bar. With the keyboard: arrows, Page Up/Down, Home and End.
  * Only the visible rows are drawn.
  * To build another control made of rows (ControlTree, ControlTable): extend it, override DrawList.drawRow(),
@@ -30,7 +33,9 @@ export class ControlList extends Control {
         this.tabStop = true;
         this.items = [];
         this.rowHeight = 0;
+        this.dragRows = false;
     }
+    dragText(index){ return String(this.itemText(this.items[index])); }
     initialize(){
         super.initialize();
         const bar = new FactoryScrollBar().create(0, 0, BAR);
@@ -121,6 +126,22 @@ export class ControlList extends Control {
 }
 
 export class MouseList extends Mouse {
+    #press = null; // where the left button was pressed, and on which row: { x, y, row }
+    leftDown(){
+        const mouse = this.control.desktop.mouse;
+        this.#press = { x: mouse.x, y: mouse.y, row: this.control.rowAtMouse() };
+    }
+    /** The pressed row is carried once the mouse has moved enough (dragRows). */
+    dragLeft(){
+        const control = this.control;
+        const desktop = control.desktop;
+        const press = this.#press;
+        if(press === null || !control.dragRows || press.row === -1 || !control.usable) return;
+        if(Math.abs(desktop.mouse.x - press.x) + Math.abs(desktop.mouse.y - press.y) < desktop.DRAG_ACTIVATION) return;
+        this.#press = null;
+        if(press.row >= control.items.length) return;
+        desktop.dragDropManager.carry(control, control.items[press.row], control.dragText(press.row));
+    }
     click(){ this.control.select(this.control.rowAtMouse()); }
     /** At the end, the wheel is not taken: the page scrolls. */
     wheel(deltaX, deltaY){ return this.control.scrollBar.mouse.wheel(0, deltaY); }

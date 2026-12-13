@@ -26,7 +26,7 @@ export class Draw {
     execute(){
         const dnd = this.control.desktop.dragdrop;
         // Tinted only while being dragged: a press without a move changes nothing.
-        if(dnd.dragging && dnd.control === this.control){
+        if(dnd.dragging && dnd.moves && dnd.control === this.control){
             this.drawDrag();
         }else{
             this.draw();
@@ -39,7 +39,7 @@ export class Draw {
 
         // The dragged control is not drawn here: its window draws it last, over everything (DrawForm).
         for(let i = 0; i < children.length; i++)
-            if ( children[i].visible && !(dnd.dragging && dnd.control === children[i]) )
+            if ( children[i].visible && !(dnd.dragging && dnd.moves && dnd.control === children[i]) )
                 children[i].drawing.execute();
     }
     draw(){

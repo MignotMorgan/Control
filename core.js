@@ -7,7 +7,12 @@ import { DragDropManager } from './dragdropmanager.js';
 const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null, leftControl:null, rightControl:null });
 const initialMousehover = () => ({ control:null, candidate:null });
 const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"", repeat:false });
-const initialDragdrop = () => ({ armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0, data:{ text:"", files: null } });
+// control: the control being dragged, or the one the carried data comes from; null for a drop coming from the host.
+// moves: the control follows the mouse and will change parent; false: it stays, and carries payload (text: its label).
+// accepted: would the target under the mouse take the drop? vetoed: a listener of dragEnter or dragOver refused it.
+// blocked: a listener of dragStart refused this press: it will not become a drag.
+const initialDragdrop = () => ({ armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0,
+    moves:true, payload:null, text:"", accepted:false, vetoed:false, blocked:false, data:{ text:"", files: null } });
 // grip: the thickness of the edge that is grabbed to resize; touchGrip: the same for a long press.
 // grabX, grabY: the distance between the finger and the grabbed edge, kept during the gesture; 0 with the mouse.
 // button: the button that started the move or the resize, 'left' or 'right'; its release ends it.
@@ -110,6 +115,7 @@ export class Desktop {
         Object.assign(this.#mousehover, initialMousehover());
         Object.assign(this.#modifiers, initialModifiers());
         Object.assign(this.#dragdrop, initialDragdrop());
+        this.dragDropManager.label = null;
         Object.assign(this.#transformation, initialTransformation());
         this.#focus = null;
         this.popup = null;

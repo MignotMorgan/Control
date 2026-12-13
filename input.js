@@ -12,7 +12,7 @@ export class Mouse {
         const mousehover = this.control.desktop.mousehover;
         const dnd = this.control.desktop.dragdrop;
 
-        if(dnd.dragging && dnd.control === control) return;
+        if(dnd.dragging && dnd.moves && dnd.control === control) return;
 
         mousehover.candidate = control;
 
@@ -25,7 +25,7 @@ export class Mouse {
             for(let i = children.length - 1; i >= 0; i--){
                 const child = children[i];
                 if ( child && child.enabled && child.containsMouse() ){
-                    if(dnd.dragging && dnd.control === child)continue;
+                    if(dnd.dragging && dnd.moves && dnd.control === child)continue;
                     child.mouse.hover();
                     return;
                 }
@@ -74,6 +74,12 @@ export class Mouse {
     middleDown(){}
     middleUp(){}
     dragMiddle(){}
+    /**
+     * The mouse moves while the left button, pressed on this control, is held: called at each move, even if the mouse
+     * leaves the control. Not called for a control that is itself dragged (canDrag). Nothing by default; a list
+     * starts carrying its row here.
+     */
+    dragLeft(){}
     /**
      * The wheel over this control. Returns true if the control used it:
      * the page then does not scroll. By default, nothing is done and the page scrolls.

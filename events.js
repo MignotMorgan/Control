@@ -31,11 +31,21 @@
  * target, the control under the mouse; x and y, where it opens, in the control, which a listener can change;
  * keyboard, true if a key asked for it (the Menu key, Shift+F10). event.cancel = true: no menu.
  *
+ * The drag and drop tells six events, with { source, target, data, text, x, y, cancel: false }: source, the control
+ * dragged or the one the data comes from (null for a drop coming from the host); target, the control that would
+ * receive the drop; data, what is carried; x and y, the mouse in the control that is told.
+ *   - dragStart, to the source: the drag begins. A listener gives event.data and event.text: the control then stays
+ *     in place and a label with this text follows the mouse. event.cancel = true: no drag.
+ *   - dragEnter, dragOver, dragLeave, to the target. event.cancel = true in dragEnter or dragOver refuses the drop.
+ *   - drop, to the target: for a drop coming from the host, data is { text, files }.
+ *   - dragEnd, to the source, with result: 'dropped', 'refused' or 'cancelled'.
+ *
  * The names are known: an unknown one is refused, so that a typing mistake does not stay silent. A control of
  * your own declares its events once: Events.register('launch'), then this.notify('launch') calls onLaunch()
  * and the listeners.
  */
 const names = new Set(['click', 'change', 'move', 'resize', 'sort', 'expand', 'collapse', 'hide', 'answer', 'closing', 'closed', 'contextMenu',
+    'dragStart', 'dragEnter', 'dragOver', 'dragLeave', 'drop', 'dragEnd',
     'mouseEnter', 'mouseLeave', 'mouseMove', 'mouseDown', 'mouseUp', 'mouseClick', 'mouseWheel', 'keyDown', 'keyUp', 'focus', 'blur']);
 
 export class Events {

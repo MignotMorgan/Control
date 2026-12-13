@@ -4,6 +4,8 @@
  * fills what is left. Resize it: everything follows. A drop-down list chooses the type of files shown, and
  * dialogue boxes ask for the name of a new file and before deleting one. The second window holds tabs.
  *
+ * A file of the table can be dragged onto a folder of the tree: it moves there.
+ *
  * The desktop is in use, not edited: the right button opens the menu of the table of files. Check "Edit mode": the
  * right button then moves the controls of the toolbar instead.
  */
@@ -126,6 +128,29 @@ files.onSort = column => {
 add.onClick = newFile;
 remove.onClick = deleteFile;
 
+// Drag and drop: a row of the table is carried as data, and a folder of the tree takes it. The tree refuses
+// anything else, the folder the file is already in, and the room under its rows: the cursor then forbids.
+files.dragRows = true;
+folders.canDrop = true;
+function folderForDrop(event){
+    if(event.source !== files) return null;
+    const row = folders.rowAtMouse();
+    const node = row === -1 ? null : folders.items[row];
+    return node === folders.selectedNode ? null : node;
+}
+folders.events.on('dragOver', (tree, event) => { event.cancel = folderForDrop(event) === null; });
+folders.events.on('drop', (tree, event) => {
+    const to = folderForDrop(event), from = folders.selectedNode;
+    if(to === null || from === null) return;
+    const index = from.files.indexOf(event.data);
+    if(index === -1) return;
+    from.files.splice(index, 1);
+    to.files.push(event.data);
+    files.selectedIndex = -1;
+    show();
+    status.text = '"' + event.data.name + '" moved to ' + to.text;
+});
+
 // The menu of the right click on the table. Before it opens, the row under the mouse is chosen and the menu says
 // what can be done with it. With the Menu key, it serves the row already chosen.
 files.contextMenu = new FactoryMenu().create();
@@ -173,4 +198,4 @@ tabs.addPage("Notes", text);
 const help = new FactoryLabel().create(0, 0, 100, 100, 12);
 help.text = "Left and Right change the tab\nwhen the bar has the focus.\n\nEscape cancels a move.";
 tabs.addPage("Keyboard", help);
-text.setText("Move a window by its title bar, resize it by its edges, with the left button.\n\nDouble click a title bar to maximise the window.\n\nRight click a file for its menu.");
+text.setText("Move a window by its title bar, resize it by its edges, with the left button.\n\nDouble click a title bar to maximise the window.\n\nRight click a file for its menu.\n\nDrag a file onto a folder to move it.");

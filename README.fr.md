@@ -292,6 +292,39 @@ table.events.on('contextMenu', (table, event) => { // juste avant qu'il s'ouvre
 - Tant que le bureau est en édition, aucun menu ne s'ouvre : le bouton droit appartient au déplacement.
 - Pas encore là : le menu s'ouvre quand le doigt se lève, pas pendant l'appui long.
 
+### Glisser-déposer : un contrôle, ou des données
+
+| Ce qui est glissé | Comment | Ce qui se passe au dépôt |
+|---|---|---|
+| Un contrôle | `control.canDrag = true` | il suit la souris, et devient un enfant de la cible |
+| Des données | un abonné de `dragStart` donne `event.data` ; ou `list.dragRows = true` | le contrôle reste en place, une étiquette suit la souris, la cible lit `event.data` |
+| Du texte ou des fichiers de l'ordinateur | rien à régler | la cible lit `event.data.text` et `event.data.files` |
+
+La cible est le contrôle sous la souris, ou le premier qui le contient, avec `canDrop = true`.
+
+```js
+table.dragRows = true;                 // une ligne de liste, de tableau ou d'arbre est transportée : son élément est la donnée
+tree.canDrop = true;
+
+tree.events.on('dragOver', (tree, event) => { event.cancel = !canTake(event.data); });   // refuser : le curseur interdit
+tree.events.on('drop', (tree, event) => move(event.data, tree.items[tree.rowAtMouse()]));
+table.events.on('dragEnd', (table, event) => log(event.result));   // 'dropped', 'refused' ou 'cancelled'
+
+slot.canDrag = true;                   // n'importe quel contrôle : il reste en place et transporte ce que donne son abonné
+slot.events.on('dragStart', (slot, event) => { event.data = slot.item; event.text = slot.item.name; });
+```
+
+- Six événements : `dragStart` et `dragEnd` pour la source ; `dragEnter`, `dragOver`, `dragLeave` et `drop` pour la
+  cible. Chaque abonné reçoit `{ source, target, data, text, x, y, cancel }` ; `x` et `y` sont dans son contrôle.
+- `event.cancel = true` dans `dragStart` refuse le glissement ; dans `dragEnter` ou `dragOver`, il refuse le dépôt.
+  Les pièces décident toujours aussi : `control.drag.validate(target)` et `control.drop.validate(source)`.
+- Le curseur interdit là où le dépôt serait refusé, et hors de toute cible. Échap abandonne : un contrôle glissé
+  retourne à sa place.
+- `event.text` est l'étiquette qui suit la souris ; sans texte, pas d'étiquette. `list.dragText(index)` la choisit pour une ligne.
+- Un contrôle à vous commence à transporter depuis son code : `desktop.dragDropManager.carry(control, data, text)`, dans
+  `Mouse.dragLeft()`, appelée à chaque mouvement tant que le bouton gauche pressé sur lui est tenu.
+- Pas encore là : une image à la place de l'étiquette ; glisser vers une autre application.
+
 ## Les événements
 
 Un contrôle dit ce que fait l'utilisateur de deux façons, qui marchent ensemble :
@@ -307,7 +340,7 @@ stop();                                                       // ou button.event
 - La méthode est appelée en premier, puis les abonnés dans l'ordre où ils ont été ajoutés. Un abonné reçoit le contrôle,
   puis ce que dit l'événement : `table.events.on('sort', (table, column) => …)`.
 - Les événements des contrôles fournis : `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
-  `answer`, `closing`, `closed`, `contextMenu`. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
+  `answer`, `closing`, `closed`, `contextMenu`, et les six du glisser-déposer. Un nom inconnu est refusé, pour qu'une faute de frappe ne passe pas inaperçue.
 - Les événements de tout contrôle, dits après qu'il a fait son propre travail :
 
 | Événement | Ce que l'abonné reçoit après le contrôle |

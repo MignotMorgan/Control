@@ -390,6 +390,43 @@ test.describe('with the mouse', () => {
         expect((await state()).menu).toBe(null);
     });
 
+    test('drag and drop: a file of the table is carried to a folder of the tree', async ({ page }) => {
+        await page.goto('/examples/window.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const explorer = Core.controls.find(c => c.id === 'explorer');
+            if(explorer === undefined) return null;
+            const [folders, files] = ['folders', 'files'].map(id => explorer.children.find(c => c.id === id));
+            const label = Core.dragDropManager.label;
+            return { files: files.items.map(item => item.name), invoices: folders.roots[0].children[0].files.map(item => item.name),
+                dragging: Core.dragdrop.dragging, label: label !== null && Core.controls.includes(label) ? label.text : null };
+        });
+        await expect.poll(state).toEqual({ files: ['Letter.txt', 'Report.txt', 'Budget.txt'], invoices: ['January.pdf', 'February.pdf'], dragging: false, label: null });
+
+        // 'Report.txt' is pressed and dragged: a label follows the mouse. Over the table, nothing takes it.
+        await page.mouse.move(300, 207);
+        await page.mouse.down();
+        await page.mouse.move(320, 215, { steps: 3 });
+        expect(await state()).toMatchObject({ dragging: true, label: 'Report.txt' });
+        await expect(page.locator('body')).toHaveCSS('cursor', 'not-allowed');
+        // Over 'Documents', the folder it is in: refused. Over 'Invoices': taken.
+        await page.mouse.move(140, 158, { steps: 3 });
+        await expect(page.locator('body')).toHaveCSS('cursor', 'not-allowed');
+        await page.mouse.move(140, 182, { steps: 3 });
+        await expect(page.locator('body')).toHaveCSS('cursor', 'default');
+        await page.mouse.up();
+        expect(await state()).toEqual({ files: ['Letter.txt', 'Budget.txt'], invoices: ['January.pdf', 'February.pdf', 'Report.txt'], dragging: false, label: null });
+
+        // Escape gives up: nothing moves.
+        await page.mouse.move(300, 186);
+        await page.mouse.down();
+        await page.mouse.move(140, 182, { steps: 4 });
+        expect((await state()).label).toBe('Letter.txt');
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        expect(await state()).toEqual({ files: ['Letter.txt', 'Budget.txt'], invoices: ['January.pdf', 'February.pdf', 'Report.txt'], dragging: false, label: null });
+    });
+
     test('two buttons held together are followed separately', async ({ page }) => {
         const held = () => page.evaluate(() => [window.scene.Core.mouse.left, window.scene.Core.mouse.right]);
         await page.mouse.move(...inBox);

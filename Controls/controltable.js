@@ -39,6 +39,8 @@ export class ControlTable extends ControlList {
     get horizontalBar(){ return this.#bar; }
     /** To override. */
     onSort(column){}
+    /** The label of a dragged row: its first cell. */
+    dragText(index){ return this.columns.length === 0 ? "" : String(this.cellText(this.items[index], this.columns[0])); }
     cellText(item, column){
         const value = typeof column.text === 'function' ? column.text(item) : item[column.key];
         return value == null ? '' : String(value);
@@ -144,7 +146,7 @@ export class ControlTable extends ControlList {
 }
 
 export class MouseTable extends MouseList {
-    leftDown(){ this.control.mouseDown(); }
+    leftDown(){ super.leftDown(); this.control.mouseDown(); }
     leftUp(){ this.control.mouseDrag(); }
     leftUpOutside(){ this.control.mouseDrag(); }
     hover(){

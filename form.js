@@ -5,6 +5,7 @@ import { Move, Resize, Scale } from './transformation.js';
 import { Point } from './geometric.js';
 import { PaintCanvas } from './paint.js';
 import { Factory } from './factory.js';
+import { DragDropManager } from './dragdropmanager.js';
 
 /**
  * A window. It is open as soon as it is created.
@@ -153,7 +154,7 @@ export class DrawForm extends Draw {
         super.drawChildren();
         const dnd = this.control.desktop.dragdrop;
         const dragged = dnd.control;
-        if(dnd.dragging && dragged !== null && dragged.form === this.control && dragged.visible) dragged.drawing.execute();
+        if(dnd.dragging && dnd.moves && dragged !== null && dragged.form === this.control && dragged.visible) dragged.drawing.execute();
     }
 }
 
@@ -282,4 +283,61 @@ export class FactoryForm extends Factory {
     createScale(control){ return new ScaleForm(control); }
 }
 
+const LABEL_PADDING = 8;  // on each side of the text of the label
+const LABEL_AWAY = 14;    // between the mouse and the label
 
+/**
+ * DragLabel: the small window that follows the mouse while data is dragged, and says what is carried. The mouse goes
+ * through it. The drag and drop creates one for its desktop (DragDropManager.labelFactory), and closes it at the end.
+ *   - text      : what it shows.
+ *   - place(x, y): shows it beside this point of the page, sized for its text, kept in the area given by the host.
+ */
+export class DragLabel extends Form {
+    constructor(desktop){
+        super(desktop);
+        this.canFocus = false;
+        this.text = "";
+    }
+    /** The mouse never is on it: what is under it receives the drop. */
+    containsMouse(){ return false; }
+    place(x, y){
+        const font = this.theme.text.font;
+        const border = this.border;
+        const width = Math.ceil(this.paint.measureText(this.text, font).width) + 2 * LABEL_PADDING + border.left + border.right;
+        const height = Math.round(font.size * 1.75) + border.top + border.bottom;
+        x += LABEL_AWAY;
+        y += LABEL_AWAY;
+        const area = this.desktop.area();
+        if(area !== null){
+            x = Math.max(area.x, Math.min(x, area.x + area.width - width));
+            y = Math.max(area.y, Math.min(y, area.y + area.height - height));
+        }
+        if(this.inside.x !== x || this.inside.y !== y) this.move.to(x, y);
+        if(this.size.width !== width || this.size.height !== height) this.resize.to(width, height);
+        this.open();
+        this.toFront();
+    }
+}
+
+export class DrawDragLabel extends DrawForm {
+    draw(){
+        const control = this.control;
+        const { width, height } = control.size;
+        this.drawPanel(0, 0, width, height, this.theme.control.field);
+        this.drawLabel(control.text, control.border.left + LABEL_PADDING, 0, width - control.border.left - control.border.right - 2 * LABEL_PADDING, height);
+    }
+}
+
+export class FactoryDragLabel extends FactoryForm {
+    /** Created closed, with a line for border; place() shows and sizes it. */
+    create(){
+        const control = super.create(0, 0, 40, 20, 1);
+        control.close();
+        return control;
+    }
+    createControl(){ return new DragLabel(this.desktop); }
+    createDraw(control){ return new DrawDragLabel(control); }
+}
+
+// The drag and drop shows what is carried with this label.
+DragDropManager.labelFactory = desktop => new FactoryDragLabel(desktop).create();

@@ -170,6 +170,7 @@ export class Dispatcher {
      * A disabled control (usable) receives no key.
      * Tab and Shift+Tab, if the control does not use them, go to the next or previous control of the window.
      * Escape, while the user moves or resizes a control, cancels the gesture and goes to no control.
+     * Escape during a drag and drop cancels it too: a dragged control goes back to its place.
      * The Menu key and Shift+F10, if the control does not use them, open its menu (contextMenu) when the desktop is not edited.
      * Returns true if the control that has the focus uses this key: the host must not
      * use it as well (Tab leaving the page, Space scrolling it...).
@@ -181,6 +182,13 @@ export class Dispatcher {
             this.#readKeys(keys);
             this.#clear();
             if(control.desktop === this.#desktop) putBack(control, origin);
+            return true;
+        }
+        if(this.#cancelsDrag(keys)){
+            this.#readKeys(keys);
+            this.#desktop.dragDropManager.cancel();
+            // The button is still held: its release will not be a click.
+            this.#desktop.mouse.leftControl = null;
             return true;
         }
         const focus = this.#focused();
@@ -206,12 +214,15 @@ export class Dispatcher {
     }
 
     /** Would Control use this key: the control that has the focus, or Tab to change it? Same answer as keyDown, without sending the key. */
-    acceptsKey(keys){ return this.#cancels(keys) || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null; }
+    acceptsKey(keys){ return this.#cancels(keys) || this.#cancelsDrag(keys) || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null; }
     /** Is it Escape while the user moves or resizes a control? */
     #cancels(keys){
         const transformation = this.#desktop.transformation;
         return keys.key === 'Escape' && transformation.control !== null && transformation.origin !== null;
     }
+
+    /** Is it Escape during a drag and drop? */
+    #cancelsDrag(keys){ return keys.key === 'Escape' && this.#desktop.dragdrop.dragging; }
 
     /** keys: { key, keyCode, shift, ctrl, alt, meta, capslock }. */
     keyUp(keys){
@@ -364,6 +375,9 @@ export class Dispatcher {
         }
         if(moved && mousehover.control !== null) this.#tell(mousehover.control, 'mouseMove');
 
+        // The control of the left press follows the mouse, even outside it: a list starts carrying its row there.
+        const held = mouse.leftControl;
+        if(mouse.left && held !== null && dnd.control === null && held.desktop === this.#desktop) held.mouse.dragLeft();
         if(dnd.control){ this.#desktop.dragDropManager.move(); }
 
         // The control being moved or resized was removed from its window: the transformation stops.
@@ -407,12 +421,14 @@ export class Dispatcher {
             mouse.middleControl.mouse.dragMiddle();
 
         // Outside every control, the cursor belongs to the host: it is given back once, then left alone.
-        if(mousehover.control === null && transformation.control === null){
+        if(mousehover.control === null && transformation.control === null && !dnd.dragging){
             const outside = this.#outside;
             this.#outside = true;
             return outside ? null : "";
         }
         this.#outside = false;
+        // During a drag and drop, the cursor tells whether the drop would be taken here.
+        if(dnd.dragging) return dnd.accepted ? "default" : "not-allowed";
 
         let cursor = "default";
         if(transformation.control === null && mousehover.control && mousehover.control.canResize){

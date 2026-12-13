@@ -17,7 +17,7 @@ const DOUBLE_CLICK = 400;
  *   - minWidth (160), minHeight (80): the smallest size the user can give, as for any control.
  *   - onMove(), onResize(): as for any control; also called when the user maximises or restores it.
  * With the left button, the title bar moves the window and its edges resize it (canMove, canResize, true by
- * default); the right button still does it everywhere, as for any control. A click brings it in front of the others.
+ * default); while the desktop is edited, the right button still does it everywhere, as for any control. A click brings it in front of the others.
  * Its colours come from Theme.control, and the background of its content from Theme.background.color.
  */
 export class ControlWindow extends Form {
@@ -199,8 +199,8 @@ export class DrawWindow extends DrawForm {
         const buttons = control.titleButtons();
         const left = control.absolute.x + border.left + 10;
         const right = buttons.length > 0 ? control.absolute.x + buttons.at(-1).x : control.absolute.x + control.size.width - border.right;
-        // An open menu is in front of everything: the window below it is the one in front.
-        const windows = control.desktop.controls.filter(form => form !== control.desktop.popup);
+        // An open menu, or the label of a drag and drop, is in front of everything: the window below it is the one in front.
+        const windows = control.desktop.controls.filter(form => form !== control.desktop.popup && form !== control.desktop.dragDropManager.label);
         const front = windows.at(-1) === control;
         const text = () => this.drawLabel(control.title, left, control.absolute.y, right - left - 10, border.top, 'left');
         // The window in front of the others has a plain title; the others, a faded one.

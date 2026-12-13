@@ -9,6 +9,7 @@ export class Drag {
     set active(value){ this.#active = value; }
 
     // Override to react (desktop: this.control.desktop). These are about the dragged control; the target is desktop.dragdrop.target.
+    // The events dragStart and dragEnd (events.js) tell the same to listeners, and let the control carry data instead.
     /** The drag is armed: the button is down on this control. */
     start(){}
     /** Does this control accept being dropped in target? */
@@ -38,6 +39,7 @@ export class Drop {
         else if(this.control.parent){ return this.control.parent.drop.target(); }
         else{ return null; }
     }
+    // The events dragEnter, dragOver, dragLeave and drop (events.js) tell the same to listeners.
     // Override to react (desktop: this.control.desktop). These are about the target. What is dragged is desktop.dragdrop.control (a control),
     // or null for a drop coming from the host: its content is then in desktop.dragdrop.data, when drop() is called.
     /** Does this target accept this control? */

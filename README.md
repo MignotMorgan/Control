@@ -289,6 +289,39 @@ table.events.on('contextMenu', (table, event) => { // just before it opens
 - While the desktop is edited, no menu opens: the right button belongs to the move.
 - Not there yet: the menu opens when the finger is lifted, not during the long press.
 
+### Drag and drop: a control, or data
+
+| What is dragged | How | What happens at the drop |
+|---|---|---|
+| A control | `control.canDrag = true` | it follows the mouse, and becomes a child of the target |
+| Data | a listener of `dragStart` gives `event.data`; or `list.dragRows = true` | the control stays in place, a label follows the mouse, the target reads `event.data` |
+| Text or files from the computer | nothing to set | the target reads `event.data.text` and `event.data.files` |
+
+The target is the control under the mouse, or the first one that contains it, with `canDrop = true`.
+
+```js
+table.dragRows = true;                 // a row of a list, a table or a tree is carried: its item is the data
+tree.canDrop = true;
+
+tree.events.on('dragOver', (tree, event) => { event.cancel = !canTake(event.data); });   // refuse: the cursor forbids
+tree.events.on('drop', (tree, event) => move(event.data, tree.items[tree.rowAtMouse()]));
+table.events.on('dragEnd', (table, event) => log(event.result));   // 'dropped', 'refused' or 'cancelled'
+
+slot.canDrag = true;                   // any control: it stays in place and carries what its listener gives
+slot.events.on('dragStart', (slot, event) => { event.data = slot.item; event.text = slot.item.name; });
+```
+
+- Six events: `dragStart` and `dragEnd` for the source; `dragEnter`, `dragOver`, `dragLeave` and `drop` for the
+  target. Each listener receives `{ source, target, data, text, x, y, cancel }`; `x` and `y` are in its control.
+- `event.cancel = true` in `dragStart` refuses the drag; in `dragEnter` or `dragOver`, it refuses the drop.
+  The parts still decide too: `control.drag.validate(target)` and `control.drop.validate(source)`.
+- The cursor forbids where the drop would be refused, and outside every target. Escape gives up: a dragged control
+  goes back to its place.
+- `event.text` is the label that follows the mouse; without a text, no label. `list.dragText(index)` chooses it for a row.
+- A control of your own starts carrying from its code: `desktop.dragDropManager.carry(control, data, text)`, in
+  `Mouse.dragLeft()`, called at each move while the left button pressed on it is held.
+- Not there yet: an image instead of the label; dragging towards another application.
+
 ## Events
 
 A control tells what the user does in two ways, which work together:
@@ -304,7 +337,7 @@ stop();                                                       // or button.event
 - The method is called first, then the listeners in the order they were added. A listener receives the control,
   then what the event tells: `table.events.on('sort', (table, column) => …)`.
 - The events of the ready-made controls: `click`, `change`, `move`, `resize`, `sort`, `expand`, `collapse`, `hide`,
-  `answer`, `closing`, `closed`, `contextMenu`. An unknown name is refused, so that a typing mistake does not stay silent.
+  `answer`, `closing`, `closed`, `contextMenu`, and the six of the drag and drop. An unknown name is refused, so that a typing mistake does not stay silent.
 - The events of every control, told after it did its own work:
 
 | Event | What the listener receives after the control |
