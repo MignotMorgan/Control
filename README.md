@@ -21,7 +21,8 @@ python -m http.server 5501
 Puis ouvrir :
 
 - <http://localhost:5501/examples/> : la liste des démos ;
-- <http://localhost:5501/examples/controls.html> : les contrôles ;
+- <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
+- <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
 
@@ -55,6 +56,33 @@ HTML posée dans le dossier `Control` :
 </body>
 </html>
 ```
+
+## Les contrôles de base
+
+Chaque contrôle est dans son fichier, dans `Controls/`, avec sa fabrique :
+
+| Contrôle | Fabrique | Fichier | Propriétés | Événement |
+|---|---|---|---|---|
+| Étiquette | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
+| Bouton | `FactoryButton` | `controlbutton.js` | `text`, `align` | `onClick()` |
+| Case à cocher | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
+
+```js
+import { FactoryButton } from './Controls/controlbutton.js';
+
+const button = new FactoryButton().create(20, 20, 120, 36);
+button.text = "Valider";
+button.onClick = () => console.log("cliqué");
+form.add(button);
+```
+
+- `enabled = false` désactive un contrôle et tout ce qu'il contient : ni souris, ni clavier, et les contrôles de
+  base pâlissent.
+- Leurs couleurs sont dans `Theme.control` : `button.customTheme().control.color = "#ffd54f"`.
+- Écrire une propriété (`checked = true`) n'appelle pas l'événement : il annonce ce que fait l'utilisateur.
+- Pour son propre contrôle, remplacer `Mouse.click()`, et hériter de `DrawFlat` (`draw.js`) pour le même dessin.
+
+Ces contrôles sont dessinés : un lecteur d'écran ne les voit pas.
 
 ## Dans une partie de la page
 

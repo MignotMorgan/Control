@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Theme, Themes } from '../theme.js';
 import { Factory } from '../factory.js';
 
-const GROUPS = ['background', 'drag', 'text'];
+const GROUPS = ['background', 'drag', 'control', 'text'];
 const text = value => JSON.parse(JSON.stringify(value));
 
 /** Les chemins des valeurs simples d'un thème : [['background', 'color'], ...]. */
@@ -66,6 +66,15 @@ describe('Theme : toJSON et fromJSON', () => {
             assert.throws(() => new Theme().fromJSON(json), TypeError);
     });
 
+    it('un thème sauvegardé avant les contrôles de base (sans control) se relit : leurs couleurs restent', () => {
+        const json = text(new Theme('json-old'));
+        delete json.control;
+        const theme = new Theme('json-old');
+        theme.control.color = '#123456';
+        theme.fromJSON(json);
+        assert.equal(theme.control.color, '#123456');
+    });
+
     it('un thème posé sur un autre garde le nom de sa base et ses seules modifications', () => {
         const base = Themes.add(new Theme('json-base')), theme = base.derive();
         theme.background.border.color = 'orange';
@@ -73,7 +82,7 @@ describe('Theme : toJSON et fromJSON', () => {
         const json = text(theme);
         assert.deepEqual(json, { version: 1, base: 'json-base',
             background: { image: {}, rectangle: { lineWidth: 0 }, border: { color: 'orange', rectangle: {} } },
-            drag: {}, text: { font: {}, cursor: {}, margin: {} } });
+            drag: {}, control: { rectangle: {}, hover: {}, pressed: {}, focus: {}, disabled: {} }, text: { font: {}, cursor: {}, margin: {} } });
 
         // Relu par un thème posé ailleurs, avec d'autres modifications : elles disparaissent.
         const other = Themes.default.derive();

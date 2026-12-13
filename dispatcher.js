@@ -151,13 +151,14 @@ export class Dispatcher {
     // === CLAVIER ===
 
     /**
-     * keys : { key, keyCode, shift, ctrl, alt, meta, capslock }. capslock : l'état du verrouillage des
-     * majuscules, ou null si le support ne le dit pas.
-     * Renvoie true si un champ de texte a le focus et se sert de cette touche : le support ne doit
+     * keys : { key, keyCode, shift, ctrl, alt, meta, capslock, repeat }. capslock : l'état du verrouillage des
+     * majuscules, ou null si le support ne le dit pas. repeat : la touche est tenue, elle se répète.
+     * Un contrôle désactivé (usable) ne reçoit aucune touche.
+     * Renvoie true si le contrôle qui a le focus se sert de cette touche : le support ne doit
      * pas s'en servir aussi (Tab qui quitte la page, Espace qui la fait défiler...).
      */
     keyDown(keys){
-        const focus = this.#desktop.focus;
+        const focus = this.#focused();
         // La réponse est calculée avant d'envoyer la touche : elle peut changer le focus.
         const used = this.#usesKey(keys);
 
@@ -168,9 +169,12 @@ export class Dispatcher {
         return used;
     }
 
+    /** Le contrôle qui a le focus se servirait-il de cette touche ? Comme la réponse de keyDown, sans l'envoyer. */
+    acceptsKey(keys){ return this.#usesKey(keys); }
+
     /** keys : { key, keyCode, shift, ctrl, alt, meta, capslock }. */
     keyUp(keys){
-        const focus = this.#desktop.focus;
+        const focus = this.#focused();
 
         this.#readKeys(keys);
         if(focus !== null){
@@ -385,6 +389,7 @@ export class Dispatcher {
         modifiers.keyCode = keys.keyCode;
         if( keys.capslock != null ) modifiers.capslock = keys.capslock;
         modifiers.key = keys.key;
+        modifiers.repeat = keys.repeat === true;
         // Le raccourci en texte (« Ctrl+Shift+a ») : une touche qui est elle-même un modificateur n'y est pas répétée.
         const parts = [];
         if(modifiers.ctrl) parts.push('Ctrl');
@@ -395,17 +400,29 @@ export class Dispatcher {
         modifiers.shortcut = parts.join('+');
     }
 
+    /** Le contrôle à qui vont les touches : celui qui a le focus, ou null s'il n'y en a pas ou s'il est désactivé. */
+    #focused(){
+        const focus = this.#desktop.focus;
+        return focus === null || focus === undefined || focus.usable === false ? null : focus;
+    }
+
     /** Le champ de texte qui a le focus, ou null. */
     #textTarget(){
-        const focus = this.#desktop.focus;
-        if(focus === null || focus === undefined) return null;
+        const focus = this.#focused();
+        if(focus === null) return null;
         return typeof focus.insertAtCursor === 'function' && typeof focus.paste === 'function' ? focus : null;
     }
 
-    /** Le champ de texte se sert-il de cette touche ? Il le dit par acceptsKey ; sinon, les touches d'un champ de texte. */
+    /**
+     * Le contrôle qui a le focus se sert-il de cette touche ? Il le dit par Keyboard.accepts ; un champ de texte,
+     * par acceptsKey ; sinon, les touches d'un champ de texte.
+     */
     #usesKey(keys){
         const target = this.#textTarget();
-        if(target === null) return false;
+        if(target === null){
+            const focus = this.#focused();
+            return focus !== null && focus.Input.Keyboard.accepts(keys) === true;
+        }
         if(typeof target.acceptsKey === 'function') return target.acceptsKey(keys) === true;
         const key = keys.key;
         if(typeof key !== 'string' || key.length === 0) return false;
@@ -425,7 +442,8 @@ export class Dispatcher {
      */
     #releaseLost(buttons){
         const mouse = this.#desktop.mouse;
-        if(mouse.left && (buttons & 1) === 0) this.pointerUp('left');
+        // Un relâchement rattrapé n'est pas un clic : on ne sait ni où ni quand il a eu lieu.
+        if(mouse.left && (buttons & 1) === 0){ mouse.leftControl = null; this.pointerUp('left'); }
         if(mouse.right && (buttons & 2) === 0) this.pointerUp('right');
         if(mouse.middle && (buttons & 4) === 0) this.pointerUp('middle');
     }
@@ -437,6 +455,7 @@ export class Dispatcher {
     #abandonLeft(){
         const dnd = this.#desktop.dragdrop;
         if(!this.#desktop.mouse.left) return;
+        this.#desktop.mouse.leftControl = null;
         if(dnd.control === null){ this.pointerUp('left'); return; }
         this.#desktop.mouse.left = false;
         if(dnd.dragging && dnd.control.form !== null) this.#desktop.dragDropManager.restore();
@@ -445,6 +464,7 @@ export class Dispatcher {
 
     #downLeft(){
         const mousehover = this.#desktop.mousehover;
+        this.#desktop.mouse.leftControl = mousehover.control;
         if( mousehover.control !== null){
             mousehover.control.focus();
             if(mousehover.control.canDrag){
@@ -461,18 +481,31 @@ export class Dispatcher {
     #upLeft(){
         const dnd = this.#desktop.dragdrop;
         const mousehover = this.#desktop.mousehover;
+        const mouse = this.#desktop.mouse;
+        const pressed = mouse.leftControl;
 
         if(dnd.armed && !dnd.dragging && dnd.control){
-            dnd.control.Mouse.leftDown();
-            dnd.control.Mouse.leftUp();
+            const control = dnd.control;
+            control.Mouse.leftDown();
+            control.Mouse.leftUp();
             this.#desktop.dragDropManager.reset();
+            this.#click(pressed, control);
         }
         else if(dnd.dragging && dnd.control){
             this.#desktop.dragDropManager.dropControl();
         }
         else if(mousehover.control !== null){
-            mousehover.control.Mouse.leftUp();
+            const control = mousehover.control;
+            control.Mouse.leftUp();
+            this.#click(pressed, control);
         }
+        mouse.leftControl = null;
+    }
+
+    /** Le bouton gauche est relâché sur released : un clic s'il avait été appuyé sur lui, et que leftUp ne l'a pas retiré. */
+    #click(pressed, released){
+        this.#desktop.mouse.leftControl = null;
+        if(pressed !== null && pressed === released && released.desktop === this.#desktop) released.Mouse.click();
     }
 
     #downRight(){

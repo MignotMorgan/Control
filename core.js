@@ -2,9 +2,10 @@ import { DragDropManager } from './dragdropmanager.js';
 
 // L'état de départ d'un bureau : à sa création, et après reset().
 // middleControl : le contrôle qui a reçu l'appui du bouton du milieu ; le glisser et le relâchement vont à lui.
-const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null });
+// leftControl : le contrôle qui a reçu l'appui du bouton gauche, null si l'appui est abandonné ; relâché sur lui, c'est un clic.
+const initialMouse = () => ({ x:0, y:0, downTime:Date.now(), upTime:Date.now(), duration:0, left:false, middle:false, right:false, middleControl:null, leftControl:null });
 const initialMousehover = () => ({ control:null, candidate:null });
-const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"" });
+const initialModifiers = () => ({ shift:false, ctrl:false, alt:false, meta:false, capslock:false, keyCode:0, key:"", shortcut:"", repeat:false });
 const initialDragdrop = () => ({ armed:false, dragging:false, control:null, parent:null, target:null, srcX:0, srcY:0, startX:0, startY:0, offsetX:0, offsetY:0, data:{ text:"", files: null } });
 // grip : l'épaisseur du bord qui se saisit pour redimensionner ; touchGrip : la même pour un appui long.
 // grabX, grabY : la distance entre le doigt et le bord saisi, gardée pendant le geste ; 0 à la souris.

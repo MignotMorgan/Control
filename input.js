@@ -54,6 +54,11 @@ export class Mouse {
     // middleUp vont au contrôle de l'appui, même si la souris en sort.
     leftDown(){}
     leftUp(){}
+    /**
+     * Un clic : le bouton gauche appuyé puis relâché sur ce contrôle. Appelée après leftUp. Un appui relâché
+     * ailleurs, un appui long, un geste interrompu ou un glisser-déposer n'en sont pas.
+     */
+    click(){}
     rightDown(){}
     rightUp(){}
     middleDown(){}
@@ -74,6 +79,11 @@ export class Keyboard {
     get control(){ return this.#control; }
     keyDown(){}
     keyUp(){}
+    /**
+     * Ce contrôle se sert-il de cette touche ? keys : { key, shift, ctrl, alt, meta }. Le support ne doit alors
+     * pas s'en servir aussi (Espace qui fait défiler la page). Un champ de texte répond par sa propre méthode acceptsKey.
+     */
+    accepts(keys){ return false; }
 }
 
 export class Input {

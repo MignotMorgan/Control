@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Theme, Themes } from '../theme.js';
 import { Factory } from '../factory.js';
 
-const GROUPS = ['background', 'drag', 'text'];
+const GROUPS = ['background', 'drag', 'control', 'text'];
 
 /** Les chemins des valeurs simples, héritées comprises (for...in). */
 function leaves(object, path = []){

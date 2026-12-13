@@ -33,10 +33,10 @@ const tap = (page, hasTouch, x, y) => hasTouch ? page.touchscreen.tap(x, y) : pa
 test.describe('partout', () => {
     test('la liste des démos s\'ouvre sans erreur', async ({ page }) => {
         await page.goto('/examples/');
-        await expect(page.getByRole('link')).toHaveCount(3);
+        await expect(page.getByRole('link')).toHaveCount(4);
     });
 
-    for(const demo of ['controls.html', 'rich-text.html', 'embedded.html'])
+    for(const demo of ['basic-controls.html', 'controls.html', 'rich-text.html', 'embedded.html'])
         test(`la démo ${demo} s'ouvre sans erreur`, async ({ page }) => {
             await page.goto('/examples/' + demo);
             await expect(page.locator('canvas').first()).toBeVisible();
@@ -100,6 +100,46 @@ test.describe('partout', () => {
         await page.keyboard.type('é');
         // Le curseur clignote : il peut changer entre les deux lectures, d'où le deuxième essai.
         expect(await exact() || await exact()).toBe(true);
+    });
+
+    test('les contrôles de base : clic, case à cocher, Espace sans défiler', async ({ page, hasTouch }) => {
+        await page.goto('/examples/basic-controls.html');
+        // La page peut défiler : Espace le ferait, si le bouton ne s'en servait pas.
+        await page.evaluate(async () => {
+            document.body.style.height = '4000px';
+            const { Core } = await import('/core.js');
+            window.find = text => Core.controls[0].children.find(control => String(control.text).startsWith(text));
+        });
+        const count = () => page.evaluate(() => window.find('Compteur').text);
+        const more = [185, 93];
+        await tap(page, hasTouch, ...more);
+        expect(await count()).toBe('Compteur : 1');
+        await page.keyboard.press(' ');
+        await page.keyboard.press('Enter');
+        expect(await count()).toBe('Compteur : 3');
+        await page.waitForTimeout(300);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+        // La case désactive les boutons.
+        await tap(page, hasTouch, 50, 140);
+        expect(await page.evaluate(() => [window.find('Boutons').checked, window.find('+1').enabled])).toEqual([false, false]);
+        await tap(page, hasTouch, ...more);
+        expect(await count()).toBe('Compteur : 3');
+    });
+
+    test('Espace va au champ de la page qui a le focus, pas au bouton de Control', async ({ page }) => {
+        await page.goto('/examples/basic-controls.html');
+        await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            Core.controls[0].children.find(control => control.text === '+1').focus();
+            const host = document.createElement('input');
+            document.body.append(host);
+            host.focus();
+            window.title = Core.controls[0].children[0];
+        });
+        await page.keyboard.type('a b');
+        expect(await page.evaluate(() => document.querySelector('input').value)).toBe('a b');
+        expect(await page.evaluate(() => window.title.text)).toBe('Compteur : 0');
     });
 
     test('écrire : lettres, accents, émojis, et les touches que le navigateur ne doit pas prendre', async ({ page, hasTouch }) => {

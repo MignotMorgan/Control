@@ -99,6 +99,7 @@ export function start({ container = document.body } = {}){
     function keysOf(e){
         return { key: e.key, keyCode: e.keyCode ? e.keyCode : e.which,
             shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey,
+            repeat: e.repeat === true,
             capslock: typeof e.getModifierState === 'function' ? e.getModifierState('CapsLock') : null };
     }
 
@@ -135,6 +136,12 @@ export function start({ container = document.body } = {}){
     /** La zone de saisie a-t-elle le focus du navigateur ? */
     function inputReady(){
         return input !== null && document.activeElement === input;
+    }
+
+    /** Aucun élément de la page (un <input> de l'hôte…) n'a le focus du navigateur : les touches sont pour Control. */
+    function pageIsFree(){
+        const active = document.activeElement;
+        return active === null || active === document.body || active === container || active === input;
     }
 
     /**
@@ -368,8 +375,12 @@ export function start({ container = document.body } = {}){
                 if(producesText(e)) return;
             }
         }
-        // Le champ s'est servi de la touche : le navigateur ne doit pas s'en servir aussi.
-        if(dispatcher.keyDown(keysOf(e)) && ready) e.preventDefault();
+        // Un contrôle sans texte (un bouton) : ses touches sont annulées, sauf si un élément de la page a le focus du navigateur.
+        const free = !dispatcher.acceptsText() && pageIsFree();
+        // Un champ de la page a le focus : Espace ou Entrée y écrivent, sans actionner en plus le bouton de Control.
+        if(!free && !dispatcher.acceptsText() && dispatcher.acceptsKey(keysOf(e))) return;
+        // Le contrôle s'est servi de la touche : le navigateur ne doit pas s'en servir aussi.
+        if(dispatcher.keyDown(keysOf(e)) && (ready || free)) e.preventDefault();
     }
 
     function onKeyUp(e){

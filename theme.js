@@ -79,6 +79,18 @@ export class Theme {
         border: { color: "#cf2929ff", rectangle:{ color: "#000", lineWidth: 2} }
     };
     #drag = { color: "#2979ff", alpha: 0.5 };
+    // Les contrôles de base (bouton, case à cocher…), dessinés à plat : ils n'utilisent ni background ni la bordure.
+    #control = {
+        color: "#f0f0f0", // le fond d'un bouton
+        field: "#ffffff", // le fond de ce qui se remplit : la case, la liste
+        rectangle: { color: "#8a8a8a", lineWidth: 1 },
+        accent: "#1a66d6", // ce qui est choisi : la coche, la ligne sélectionnée
+        accentText: "#ffffff", // le texte posé sur accent
+        hover: { color: "#000000", alpha: 0.08 },
+        pressed: { color: "#000000", alpha: 0.2 },
+        focus: { color: "#1a66d6", lineWidth: 2 },
+        disabled: { alpha: 0.4 }
+    };
     #text = { 
         font : { family: "Arial", size: 16, style: "bold", color: "#000" },
         cursor:{ color: "#000", lineWidth: 1 },
@@ -89,6 +101,7 @@ export class Theme {
         this.#name = name;
         this.#lock(this.#background);
         this.#lock(this.#drag);
+        this.#lock(this.#control);
         this.#lock(this.#text);
     }
     
@@ -96,6 +109,7 @@ export class Theme {
     get base(){ return this.#base; }
     get background(){ return this.#background;}
     get drag(){ return this.#drag;}
+    get control(){ return this.#control; }
     get text(){ return this.#text;}
 
     get customized(){ return this.#customized; }
@@ -110,6 +124,7 @@ export class Theme {
         theme.#base = this;
         theme.#background = this.#layer(this.#background);
         theme.#drag = this.#layer(this.#drag);
+        theme.#control = this.#layer(this.#control);
         theme.#text = this.#layer(this.#text);
         return theme;
     }
@@ -118,6 +133,7 @@ export class Theme {
         if(this.#base === null) throw new Error('Theme.setBase(base): this theme has no base');
         this.#attach(this.#background, base.#background);
         this.#attach(this.#drag, base.#drag);
+        this.#attach(this.#control, base.#control);
         this.#attach(this.#text, base.#text);
         this.#base = base;
     }
@@ -148,6 +164,7 @@ export class Theme {
         const theme = new Theme(name);
         this.#copy(theme.#background, this.#background);
         this.#copy(theme.#drag, this.#drag);
+        this.#copy(theme.#control, this.#control);
         this.#copy(theme.#text, this.#text);
         return theme;
     }
@@ -158,6 +175,7 @@ export class Theme {
         else json.base = this.#base.name;
         json.background = structuredClone(this.#background);
         json.drag = structuredClone(this.#drag);
+        json.control = structuredClone(this.#control);
         json.text = structuredClone(this.#text);
         return json;
     }
@@ -175,16 +193,19 @@ export class Theme {
             }
             this.#clear(this.#background);
             this.#clear(this.#drag);
+            this.#clear(this.#control);
             this.#clear(this.#text);
         }
         this.#copy(this.#background, json.background);
         this.#copy(this.#drag, json.drag);
+        this.#copy(this.#control, json.control);
         this.#copy(this.#text, json.text);
     }
     #check(json){
         if(json === null || typeof json !== 'object' || json.version !== 1) throw new TypeError('Theme.fromJSON(json): unknown version');
         this.#checkGroup(this.#background, json.background, 'background');
         this.#checkGroup(this.#drag, json.drag, 'drag');
+        this.#checkGroup(this.#control, json.control, 'control');
         this.#checkGroup(this.#text, json.text, 'text');
     }
     /** Chaque valeur présente doit être du même type que celle du thème : un texte, un nombre ou un groupe. */

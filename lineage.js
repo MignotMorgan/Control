@@ -136,6 +136,7 @@ export class Lineage {
             mousehover.candidate = null;
             hovered.Mouse.leave();
         }
+        if(mine(mouse.leftControl)) mouse.leftControl = null;
         if(mine(mouse.middleControl)){
             const pressed = mouse.middleControl;
             mouse.middleControl = null;

@@ -2,7 +2,7 @@
  * Theme.clone (point 24) : le clone doit reprendre toutes les valeurs de
  * l'original, et rester indépendant de lui.
  *
- * Le test parcourt les trois familles de réglages (background, drag, text)
+ * Le test parcourt les familles de réglages (GROUPS)
  * feuille par feuille : un réglage ajouté plus tard dans l'une d'elles et
  * oublié dans clone() fera échouer le test.
  */
@@ -10,7 +10,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Theme } from '../theme.js';
 
-const GROUPS = ['background', 'drag', 'text'];
+const GROUPS = ['background', 'drag', 'control', 'text'];
 
 /** Liste les chemins des valeurs simples d'un objet : [['font', 'size'], ...]. */
 function leaves(object, path = []){

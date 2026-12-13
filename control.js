@@ -10,6 +10,7 @@ export class Control {
         //   visible : le voit-on ? À false, il n'est pas dessiné (draw.js), mais il reste utilisable :
         //             une zone cliquable invisible, par exemple. Pour le cacher et le couper, mettre les deux à false.
         // Une fenêtre (Form) ignore aujourd'hui les deux : elle est toujours dessinée et reçoit toujours la souris.
+        //   Ses descendants le sont avec lui : usable dit si un contrôle et tous ceux qui le contiennent sont utilisables.
         this.enabled = true;
         this.visible = true;
         this.canFocus = true;
@@ -62,6 +63,9 @@ export class Control {
 
     get clip(){ return this.Draw.clip; }
     set clip(value){ this.Draw.clip = value; }
+
+    /** Peut-on s'en servir ? Faux s'il est désactivé (enabled), ou dans un contrôle qui l'est. Une fenêtre l'est toujours. */
+    get usable(){ return this.isForm() || (this.enabled && (this.parent === null || this.parent.usable)); }
 
     isForm(){ return this.Lineage.form === this; }
 
