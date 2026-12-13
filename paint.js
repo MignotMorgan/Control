@@ -29,21 +29,24 @@ export class PaintCanvas extends Paint {
     #width;
     #height;
     #density = 0;
+    #container;
 
-    constructor(x, y, width, height){
+    /** container : l'élément de la page qui reçoit le canvas ; (x, y) se compte depuis son coin. */
+    constructor(x, y, width, height, container = document.body){
         super();
+        this.#container = container;
         this.canvas = document.createElement('canvas');
         this.canvas.style.position = 'absolute';
         this.canvas.style.left = x+"px";
         this.canvas.style.top = y+"px";
         // Un doigt posé ici est pour Control : la page ne défile pas, ne zoome pas et ne sélectionne rien.
         Object.assign(this.canvas.style, { touchAction: 'none', userSelect: 'none', webkitUserSelect: 'none', webkitTouchCallout: 'none' });
-        // runtime.js reconnaît ainsi un canvas de Control.
+        // browser.js reconnaît ainsi un canvas de Control.
         this.canvas.className = 'control-canvas';
         this.canvas.oncontextmenu = ()=> { return false; };
         this.context = this.canvas.getContext("2d");
         this.resize(width, height);
-        document.body.appendChild(this.canvas);
+        this.#container.appendChild(this.canvas);
     }
 
     /** La densité de l'écran : le nombre de pixels réels par pixel de page (1, 1.25, 2…). */
@@ -78,7 +81,7 @@ export class PaintCanvas extends Paint {
     open(){
         this.canvas.style.display = '';
         // Déjà dans la page, le canvas y passe à la fin : au premier plan, comme la fenêtre dans desktop.controls.
-        document.body.appendChild(this.canvas);
+        this.#container.appendChild(this.canvas);
     }
     close(){
         this.canvas.style.display = 'none';

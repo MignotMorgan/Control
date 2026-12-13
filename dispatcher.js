@@ -3,13 +3,14 @@ import { Core } from './core.js';
 /**
  * Le répartiteur : ce que Control fait d'une souris, d'un clavier et d'une image.
  *
- * Il ne connaît aucun navigateur. runtime.js (l'adaptateur) écoute le support,
+ * Il ne connaît aucun navigateur. browser.js (l'adaptateur) écoute le support,
  * traduit chaque événement en un appel ci-dessous, et applique la réponse
  * (annuler l'effet du navigateur, changer le curseur). Un autre support
  * (mobile, application) n'a qu'à fournir son propre adaptateur.
  *
  * Conventions de Control :
- *   - x, y : position en coordonnées de page (l'adaptateur ajoute le défilement) ;
+ *   - x, y : position depuis le coin de ce qui contient les fenêtres : la page, ou un de ses éléments
+ *     (l'adaptateur ajoute le défilement) ;
  *   - un doigt ou un stylet qui touche l'écran vaut le bouton gauche ; après un appui long, le droit (longPress) ;
  *   - button : 'left', 'middle', 'right', ou 'other' pour tout autre bouton, qui ne fait rien ;
  *   - buttons : les boutons tenus, 1 gauche + 2 droit + 4 milieu, ou null si le support ne le dit pas.
@@ -261,14 +262,16 @@ export class Dispatcher {
 
     /**
      * Une image : effacer, mettre à jour, dessiner chaque fenêtre. Le support décide quand.
-     * On parcourt une copie de la liste : une fenêtre peut se fermer pendant sa mise à jour.
+     * On parcourt une copie de la liste : une fenêtre peut se fermer pendant une mise à jour. Fermée ou
+     * détruite, elle n'est plus dessinée.
      */
     frame(){
         const controls = this.#desktop.controls.slice();
         for(let i = 0; i < controls.length; i++){
+            if(!this.#desktop.controls.includes(controls[i])) continue;
             controls[i].Paint.clear();
             controls[i].update();
-            controls[i].draw();
+            if(this.#desktop.controls.includes(controls[i])) controls[i].draw();
         }
     }
 

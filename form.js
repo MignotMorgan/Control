@@ -202,7 +202,7 @@ export class FactoryForm extends Factory {
     }
     get desktop(){ return this.#desktop; }
     createControl(){ return new Form(this.desktop); }
-    createPaint(x, y, width, height){ return new PaintCanvas(x, y, width, height); }
+    createPaint(x, y, width, height){ return new PaintCanvas(x, y, width, height, this.desktop.container ?? undefined); }
     createAbsolute(x, y){ return new Point(0, 0); }
     createDraw(control){ return new DrawForm(control); }
     createMove(control){ return new MoveForm(control); }

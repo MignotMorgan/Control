@@ -1,5 +1,5 @@
 /**
- * L'adaptateur du navigateur (Control/runtime.js), pour ce qu'il apporte aux champs de texte :
+ * L'adaptateur du navigateur (browser.js, démarré par runtime.js), pour ce qu'il apporte aux champs de texte :
  * la zone de saisie invisible, les touches annulées, les caractères composés, le presse-papiers
  * du système et le curseur de souris. Le navigateur est remplacé par un faux window et un faux document.
  *
@@ -16,7 +16,7 @@ import { FactoryRichText } from '../Controls/RichText/factoryrichtext.js';
 const context = new Proxy({ font: '', measureText(text){ return { width: text.length * 8 }; } },
     { get: (target, key) => key in target ? target[key] : () => undefined, set: (target, key, value) => { target[key] = value; return true; } });
 
-// Les écouteurs posés par runtime.js sur window et document, et ceux posés sur la zone de saisie.
+// Les écouteurs posés par browser.js sur window et document, et ceux posés sur la zone de saisie.
 const listeners = new Map();
 const listen = (type, listener) => listeners.set(type, listener);
 let area = null;
@@ -48,7 +48,7 @@ globalThis.Image = class { src = ''; complete = true; naturalWidth = 10; };
 await import('../runtime.js');
 listeners.get('load')();
 
-/** Envoie un faux événement à l'écouteur de runtime.js ; renvoie l'événement. */
+/** Envoie un faux événement à l'écouteur de browser.js ; renvoie l'événement. */
 function send(type, properties = {}){
     const event = { clientX: 0, clientY: 0, button: 0, buttons: 0, defaultPrevented: false, ...properties };
     event.preventDefault = () => { event.defaultPrevented = true; };
@@ -81,7 +81,7 @@ function spy(control){
     return calls;
 }
 
-/** Une touche ; renvoie true si runtime.js a annulé l'effet du navigateur. */
+/** Une touche ; renvoie true si browser.js a annulé l'effet du navigateur. */
 function key(name, ...mods){
     const init = { key: name, keyCode: 0, shiftKey: mods.includes('shift'), ctrlKey: mods.includes('ctrl'), altKey: mods.includes('alt'), metaKey: mods.includes('meta'), isComposing: mods.includes('composing') };
     const prevented = send('keydown', init).defaultPrevented;

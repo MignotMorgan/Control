@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Control : la page des essais, avec des conteneurs</title>
+    <style>
+        body { margin: 0; height: 2000px; }
+        #host { position: absolute; left: 20px; top: 10px; }
+        .place { position: absolute; top: 60px; width: 360px; height: 420px; border: 3px solid; overflow: hidden; }
+        #a { left: 20px; }
+        #b { left: 420px; }
+        #scroller { position: absolute; top: 500px; left: 20px; width: 300px; height: 200px; overflow: auto; }
+        #c { height: 600px; }
+    </style>
+</head>
+<body>
+<input id="host">
+<div class="place" id="a"></div>
+<div class="place" id="b"></div>
+<div id="scroller"><div id="c"></div></div>
+<script type="module">
+    // Dans chaque conteneur : une fenêtre en (10, 10), bords de 10 ; box est en (30, 30), text en (30, 220).
+    import { start } from '../../browser.js';
+    import { Core } from '../../core.js';
+    import { Factory } from '../../factory.js';
+    import { FactoryForm } from '../../form.js';
+    import { FactoryText } from '../../Controls/controltext.js';
+
+    function create(container){
+        const app = start({ container });
+        const form = new FactoryForm(app.desktop).create(10, 10, 340, 400);
+        const box = new Factory().create(10, 10, 100, 100);
+        box.canMove = true;
+        const text = new FactoryText().create(10, 200, 300, 120);
+        form.add(box);
+        form.add(text);
+        return { ...app, form, box, text };
+    }
+    window.create = id => create(id === null ? undefined : document.getElementById(id));
+    window.start = start;
+    window.Core = Core;
+    window.apps = { a: window.create('a'), b: window.create('b') };
+</script>
+</body>
+</html>

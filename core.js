@@ -17,6 +17,8 @@ const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX
  * par control.desktop.
  */
 export class Desktop {
+    /** L'élément de la page où s'affichent les fenêtres, choisi par start() (browser.js) ; null : la page entière. */
+    container = null;
     dragDropManager = new DragDropManager(this);
     #version = "1.0.0";
     #controls = [];

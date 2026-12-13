@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/png" href="./favicon.ico">
+    <title>Control : dans une page</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font: 16px sans-serif; margin: 20px; }
+        .editors { display: flex; flex-wrap: wrap; gap: 20px; }
+        .editor { width: 320px; height: 300px; border: 1px solid #888; overflow: hidden; }
+    </style>
+</head>
+<body>
+    <h1>Deux Control dans une page</h1>
+    <p>Chaque cadre a ses fenêtres et son focus. Le reste de la page marche comme d'habitude :
+        <input placeholder="un champ ordinaire"></p>
+    <div class="editors">
+        <section>
+            <p><button data-for="first">Arrêter</button></p>
+            <div class="editor" id="first"></div>
+        </section>
+        <section>
+            <p><button data-for="second">Arrêter</button></p>
+            <div class="editor" id="second"></div>
+        </section>
+    </div>
+    <script type="module" src="./embedded.js"></script>
+</body>
+</html>

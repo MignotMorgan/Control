@@ -1,7 +1,7 @@
 /**
  * Les premiers tests de Control : le Dispatcher, appelé directement.
  *
- * Aucun événement de navigateur, aucun runtime.js : on donne au Dispatcher
+ * Aucun événement de navigateur, aucun browser.js : on donne au Dispatcher
  * des positions, des noms de boutons et des touches, comme le ferait
  * n'importe quel adaptateur. Les fenêtres et les contrôles sont réels ; seul
  * le canvas est faux, car PaintCanvas en demande un au document.
@@ -746,6 +746,14 @@ describe('Dispatcher : dépôt venu du support', () => {
 });
 
 describe('Dispatcher : image', () => {
+    it('une fenêtre détruite pendant une mise à jour n\'est plus dessinée, et rien ne lève', () => {
+        let draws = 0;
+        A.tick = () => { A.dispose(); B.dispose(); };
+        A.draw = B.draw = () => draws++;
+        dispatcher.frame();
+        assert.deepEqual([draws, Core.controls.length], [0, 0]);
+    });
+
     it('frame efface, met à jour puis dessine chaque fenêtre, dans l\'ordre', () => {
         const order = [];
         for(const form of [A, B]){

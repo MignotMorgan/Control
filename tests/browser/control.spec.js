@@ -33,10 +33,10 @@ const tap = (page, hasTouch, x, y) => hasTouch ? page.touchscreen.tap(x, y) : pa
 test.describe('partout', () => {
     test('la liste des démos s\'ouvre sans erreur', async ({ page }) => {
         await page.goto('/examples/');
-        await expect(page.getByRole('link')).toHaveCount(2);
+        await expect(page.getByRole('link')).toHaveCount(3);
     });
 
-    for(const demo of ['controls.html', 'rich-text.html'])
+    for(const demo of ['controls.html', 'rich-text.html', 'embedded.html'])
         test(`la démo ${demo} s'ouvre sans erreur`, async ({ page }) => {
             await page.goto('/examples/' + demo);
             await expect(page.locator('canvas').first()).toBeVisible();

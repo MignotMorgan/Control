@@ -22,7 +22,8 @@ Puis ouvrir :
 
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/controls.html> : les contrôles ;
-- <http://localhost:5501/examples/rich-text.html> : le texte enrichi.
+- <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
+- <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
 
 Ouvrir ces fichiers directement ne fonctionne pas : le navigateur refuse de charger
 des modules depuis un fichier local.
@@ -55,6 +56,23 @@ HTML posée dans le dossier `Control` :
 </html>
 ```
 
+## Dans une partie de la page
+
+Importer `runtime.js` donne toute la page à Control. Pour le mettre dans un élément, et pouvoir l'arrêter,
+utiliser `start()` à la place :
+
+```js
+import { start } from './browser.js';
+
+const app = start({ container: document.getElementById('editor') });
+const form = new FactoryForm(app.desktop).create(10, 10, 300, 200);   // depuis le coin de l'élément
+
+app.stop();   // retire les écouteurs et détruit les fenêtres
+```
+
+Chaque `start()` a son propre bureau (`app.desktop`) : ses fenêtres, sa souris, son focus. Plusieurs Control
+peuvent vivre dans la même page. Sans bureau, `new FactoryForm()` crée la fenêtre dans `Core`, celui de la page entière.
+
 ## À la souris et au doigt
 
 | Action | Souris | Doigt ou stylet |
@@ -72,7 +90,8 @@ La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
 - Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces
   remplaçables : souris, clavier, dessin, déplacement, thème…
 - `dispatcher.js` contient la logique et ne connaît pas le navigateur.
-- `runtime.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
+- `core.js` contient les bureaux : ce que les fenêtres partagent.
+- `browser.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
 - `Controls/` contient les contrôles prêts à l'emploi, `examples/` les démos, `tests/` les tests.
 - Le dessin est net sur les écrans à haute densité (Retina, Windows à 125 % ou plus) : le canvas reçoit
   autant de pixels que l'écran en a, jusqu'à `PaintCanvas.maxDensity` (2 par défaut, réglable).
