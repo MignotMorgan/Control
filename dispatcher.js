@@ -1,5 +1,5 @@
 import { Core } from './core.js';
-import { byUser } from './transformation.js';
+import { byUser, putBack } from './transformation.js';
 
 /**
  * The dispatcher: what Control does with a mouse, a keyboard and a frame.
@@ -165,10 +165,19 @@ export class Dispatcher {
      * lock, or null if the host does not tell. repeat: the key is held, it repeats.
      * A disabled control (usable) receives no key.
      * Tab and Shift+Tab, if the control does not use them, go to the next or previous control of the window.
+     * Escape, while the user moves or resizes a control, cancels the gesture and goes to no control.
      * Returns true if the control that has the focus uses this key: the host must not
      * use it as well (Tab leaving the page, Space scrolling it...).
      */
     keyDown(keys){
+        if(this.#cancels(keys)){
+            // Escape during a move or a resize: the control goes back to its place and its size, and the gesture is over.
+            const { control, origin } = this.#desktop.transformation;
+            this.#readKeys(keys);
+            this.#clear();
+            if(control.desktop === this.#desktop) putBack(control, origin);
+            return true;
+        }
         const focus = this.#focused();
         // The answer is computed before sending the key: the key may change the focus.
         const used = this.#usesKey(keys);
@@ -187,7 +196,12 @@ export class Dispatcher {
     }
 
     /** Would Control use this key: the control that has the focus, or Tab to change it? Same answer as keyDown, without sending the key. */
-    acceptsKey(keys){ return this.#usesKey(keys) || this.#tabTarget(keys) !== null; }
+    acceptsKey(keys){ return this.#cancels(keys) || this.#usesKey(keys) || this.#tabTarget(keys) !== null; }
+    /** Is it Escape while the user moves or resizes a control? */
+    #cancels(keys){
+        const transformation = this.#desktop.transformation;
+        return keys.key === 'Escape' && transformation.control !== null && transformation.origin !== null;
+    }
 
     /** keys: { key, keyCode, shift, ctrl, alt, meta, capslock }. */
     keyUp(keys){
@@ -641,6 +655,7 @@ export class Dispatcher {
     #clear(){
         const transformation = this.#desktop.transformation;
         transformation.control = null;
+        transformation.origin = null;
         transformation.resize = false;
         transformation.button = null;
         transformation.lock = false;

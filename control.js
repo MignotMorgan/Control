@@ -26,6 +26,9 @@ export class Control {
         // to grab its edges. A size written by the code (resize.to, the docking) is not held back.
         this.minWidth = 0;
         this.minHeight = 0;
+        // The largest size the user can give it, in the same way. Under the smallest, the smallest wins.
+        this.maxWidth = Infinity;
+        this.maxHeight = Infinity;
     }
     /** The user moved the control: called at each step of the move, with its place before: { x, y }. To override; nothing by default. */
     onMove(before){}

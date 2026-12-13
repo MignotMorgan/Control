@@ -193,18 +193,22 @@ peuvent vivre dans la même page. Sans bureau, `new FactoryForm()` crée la fen�
 Un doigt posé sur une fenêtre de Control ne fait ni défiler ni zoomer la page. Un seul doigt est suivi à la fois.
 La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
 
-Tout contrôle, fenêtre ou non, dit ce que l'utilisateur lui fait, et peut avoir une taille minimale :
+Tout contrôle, fenêtre ou non, dit ce que l'utilisateur lui fait, et peut être tenu entre deux tailles :
 
 ```js
 control.onMove = () => save(control.inside.x, control.inside.y);         // à chaque pas d'un déplacement
 control.onResize = () => save(control.size.width, control.size.height);  // à chaque pas d'un redimensionnement
 control.minWidth = 120;                                                   // 0 par défaut
 control.minHeight = 80;
+control.maxWidth = 600;                                                   // pas de limite par défaut
 ```
 
 - `onMove` et `onResize` ne rapportent que l'utilisateur : la souris, le doigt, une séparation, le bouton agrandir d'une fenêtre.
   Une place ou une taille écrite par le code (`move.to`, `resize.to`, l'ancrage) n'appelle rien.
-- `minWidth` et `minHeight` retiennent l'utilisateur de la même façon, et pas le code.
+- `minWidth`, `minHeight`, `maxWidth` et `maxHeight` retiennent l'utilisateur de la même façon, et pas le code.
+- Échap, pendant un déplacement ou un redimensionnement, remet le contrôle où il était et comme il était.
+- Une fenêtre ne peut pas être glissée là où on ne pourrait plus la saisir : son haut reste dans la page, et 40 pixels
+  d'elle restent à l'intérieur (`desktop.transformation.keep` ; 0 pour aucune limite). Quand la page rétrécit, une fenêtre restée dehors revient.
 
 ## Les événements
 

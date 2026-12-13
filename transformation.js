@@ -10,6 +10,27 @@ export function byUser(control, action){
     if(control.size.width !== width || control.size.height !== height) control.notify('resize', { width, height });
 }
 
+/** The place and the size of a control at the moment the user grabs it: what Escape gives back. */
+export function placeOf(control){
+    const point = control.form === control ? control.inside : control.absolute;
+    return { x: point.x, y: point.y, width: control.size.width, height: control.size.height };
+}
+/** Gives the control the place and the size noted by placeOf. The user asks for it (Escape): onMove and onResize are told. */
+export function putBack(control, place){
+    byUser(control, () => {
+        const now = placeOf(control);
+        const sized = now.width !== place.width || now.height !== place.height;
+        const moved = now.x !== place.x || now.y !== place.y;
+        if(control.canScale && sized){
+            control.scale.moveToScale(place.x, place.y);
+            control.scale.to(place.width / now.width, place.height / now.height);
+            return;
+        }
+        if(moved) control.move.to(place.x, place.y);
+        if(sized) control.resize.to(place.width, place.height);
+    });
+}
+
 export class Move {
     #active = false;
     #control;
@@ -124,11 +145,15 @@ export class Resize {
         const minInside = control.clip ? 2 : 1;
         const minWidth = Math.max(border.left + border.right + minInside, transformation.grip * 2, control.minWidth);
         const minHeight = Math.max(border.top + border.bottom + minInside, transformation.grip * 2, control.minHeight);
+        // The largest size: never under the smallest.
+        const maxWidth = Math.max(control.maxWidth, minWidth);
+        const maxHeight = Math.max(control.maxHeight, minHeight);
 
         if( transformation.left ){
             left = mouse.x - transformation.grabX - control.form.inside.x;
             if( parent !== null && !parent.clip && left < parent.absolute.x + parent.border.left )left = parent.absolute.x + parent.border.left;
             if( left > control.right - minWidth )left = control.right - minWidth;
+            if( left < control.right - maxWidth )left = control.right - maxWidth;
 
             if( !control.canScale && !control.clip )
                 for(let l = 0; l < control.children.length; l++)
@@ -139,6 +164,7 @@ export class Resize {
             top = mouse.y - transformation.grabY - control.form.inside.y;
             if( parent !== null && !parent.clip && top < parent.absolute.y + parent.border.top ) top = parent.absolute.y + parent.border.top;
             if( top > control.bottom - minHeight )top = control.bottom - minHeight;
+            if( top < control.bottom - maxHeight )top = control.bottom - maxHeight;
 
             if( !control.canScale && !control.clip )
                 for(let t = 0; t < control.children.length; t++)
@@ -149,6 +175,7 @@ export class Resize {
             right = mouse.x - transformation.grabX - control.form.inside.x;
             if( parent !== null && !parent.clip && right > parent.absolute.x + parent.size.width - parent.border.right ) right =  parent.absolute.x + parent.size.width - parent.border.right;
             if( right < control.absolute.x + minWidth )right = control.absolute.x + minWidth;
+            if( right > control.absolute.x + maxWidth )right = control.absolute.x + maxWidth;
 
             if( !control.canScale && !control.clip )
                 for(let r = 0; r < control.children.length; r++)
@@ -159,6 +186,7 @@ export class Resize {
             bottom = mouse.y - transformation.grabY - control.form.inside.y;
             if( parent !== null && !parent.clip && bottom > parent.absolute.y + parent.size.height - parent.border.bottom ) bottom = parent.absolute.y + parent.size.height - parent.border.bottom;
             if( bottom < control.absolute.y + minHeight )bottom = control.absolute.y + minHeight;
+            if( bottom > control.absolute.y + maxHeight )bottom = control.absolute.y + maxHeight;
 
             if( !control.canScale && !control.clip )
                 for(let b = 0; b < control.children.length; b++)
@@ -268,9 +296,11 @@ export class Transformation {
         const transformation = this.control.desktop.transformation;
         if(  transformation.left || transformation.top || transformation.right || transformation.bottom ){
             transformation.control = control;
+            transformation.origin = placeOf(control);
             transformation.resize = true;
         }else if( control.canMove ){
             transformation.control = control;
+            transformation.origin = placeOf(control);
             transformation.offsetX = mouse.x - control.form.inside.x - control.absolute.x;
             transformation.offsetY = mouse.y - control.form.inside.y - control.absolute.y;
         }else if( control.parent !== null ){

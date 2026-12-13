@@ -58,7 +58,8 @@ export class ControlSplitter extends Control {
         // Docked on the right or at the bottom, the control grows when the mouse goes back.
         const wanted = this.#size + (this.dock === 'right' || this.dock === 'bottom' ? -moved : moved);
         const min = Math.max(this.min, sideways ? target.minWidth : target.minHeight);
-        const size = Math.max(Math.min(wanted, this.max, this.#room(target)), Math.min(min, this.#room(target)));
+        const max = Math.min(this.max, sideways ? target.maxWidth : target.maxHeight);
+        const size = Math.max(Math.min(wanted, max, this.#room(target)), Math.min(min, this.#room(target)));
         const current = sideways ? target.size.width : target.size.height;
         if(size === current) return;
         const before = { width: target.size.width, height: target.size.height };

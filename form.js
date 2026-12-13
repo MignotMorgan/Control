@@ -21,6 +21,7 @@ export class Form extends Control {
     #desktop;
     #disposed = false;
     #closing = false;
+    #area = null; // the area of the host at the last frame, as a text
     /** Does the window come in front of the others when it, or one of its controls, is clicked? */
     raise = false;
     /** desktop: the desktop where the window opens; it stays there all its life. */
@@ -55,6 +56,33 @@ export class Form extends Control {
         if(this.desktop.controls.includes(this)) return;
         this.desktop.controls.push(this);
         this.paint.open();
+    }
+    /**
+     * The place nearest to (x, y) where the window can still be grabbed: its top is not above the area given by the
+     * host (desktop.area()), and a part of it (desktop.transformation.keep, in pixels) stays inside. Without an
+     * area, or with keep at 0: (x, y) itself. The user is held to it; a place written by the code (move.to) is not.
+     */
+    reachable(x, y){
+        const area = this.desktop.area();
+        const keep = this.desktop.transformation.keep;
+        if(area === null || !(keep > 0)) return { x, y };
+        const keepX = Math.min(keep, this.size.width);
+        const keepY = Math.min(keep, this.size.height, area.height);
+        return {
+            x: Math.max(Math.min(x, area.x + area.width - keepX), area.x - this.size.width + keepX),
+            y: Math.max(Math.min(y, area.y + area.height - keepY), area.y)
+        };
+    }
+    tick(){
+        super.tick();
+        // The area changed (the browser was resized): a window left outside comes back where it can be grabbed.
+        const area = this.desktop.area();
+        const key = area === null ? null : area.x + ' ' + area.y + ' ' + area.width + ' ' + area.height;
+        const changed = this.#area !== null && key !== null && key !== this.#area;
+        this.#area = key;
+        if(!changed) return;
+        const place = this.reachable(this.inside.x, this.inside.y);
+        if(place.x !== this.inside.x || place.y !== this.inside.y) this.move.to(place.x, place.y);
     }
     /** Brings the window in front of the others of its desktop. Closed: nothing. */
     toFront(){
@@ -120,9 +148,8 @@ export class MoveForm extends Move {
     toMouse(){
         const mouse = this.control.desktop.mouse;
         const transformation = this.control.desktop.transformation;
-        let x = mouse.x - transformation.offsetX;
-        let y = mouse.y - transformation.offsetY;
-        this.to(x, y);
+        const place = this.control.reachable(mouse.x - transformation.offsetX, mouse.y - transformation.offsetY);
+        this.to(place.x, place.y);
     }
     to(x, y){
         const control = this.control;
@@ -150,6 +177,14 @@ export class ResizeForm extends Resize {
         if( transformation.top )top = Math.min(mouse.y - transformation.grabY, bottom - minHeight);
         if( transformation.right )right = Math.max(mouse.x - transformation.grabX, left + minWidth);
         if( transformation.bottom )bottom = Math.max(mouse.y - transformation.grabY, top + minHeight);
+
+        // The largest size: never under the smallest.
+        const maxWidth = Math.max(control.maxWidth, minWidth);
+        const maxHeight = Math.max(control.maxHeight, minHeight);
+        if( transformation.left )left = Math.max(left, right - maxWidth);
+        if( transformation.top )top = Math.max(top, bottom - maxHeight);
+        if( transformation.right )right = Math.min(right, left + maxWidth);
+        if( transformation.bottom )bottom = Math.min(bottom, top + maxHeight);
 
         if(control.canScale){
             const width = right - left;

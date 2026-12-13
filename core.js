@@ -10,7 +10,9 @@ const initialDragdrop = () => ({ armed:false, dragging:false, control:null, pare
 // grip: the thickness of the edge that is grabbed to resize; touchGrip: the same for a long press.
 // grabX, grabY: the distance between the finger and the grabbed edge, kept during the gesture; 0 with the mouse.
 // button: the button that started the move or the resize, 'left' or 'right'; its release ends it.
-const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX:0, grabY:0, resize:false, button:null, grip:5, touchGrip:20, left:false, top:false, right:false, bottom:false, lock:false });
+// origin: the place and the size of the control when it was grabbed; Escape gives them back.
+// keep: what the user must leave of a window inside the area of the host, in pixels, so that it can be grabbed again; 0: no limit.
+const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX:0, grabY:0, resize:false, button:null, origin:null, grip:5, touchGrip:20, keep:40, left:false, top:false, right:false, bottom:false, lock:false });
 
 /**
  * A desktop: windows, and what they share (the mouse, the focus, the keyboard, the drag and drop,
