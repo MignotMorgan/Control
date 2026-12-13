@@ -88,16 +88,16 @@ window.addEventListener('load', () => {
     control7.id = "07";
     control6.add(control7);
 
-    // Avec options (multiligne)
+    // With options (several lines)
     const factorytext = new FactoryText();
     const textArea = factorytext.create(700, 20, 500, 300);
     textArea.id = "textArea";
     textArea.canMove = true;
     textArea.canResize = true;
 
-    // Définir le contenu initial (pas le placeholder)
+    // Set the initial content (not the placeholder)
     const initialText = "Hello ControlText!\n" +
-        "Tape du texte, sélectionne, copie/colle…\n\n" +
+        "Type some text, select, copy and paste…\n\n" +
         "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed non risus. Suspendisse lectus tortor, dignissim sit amet, adipiscing nec, ultricies sed, dolor.\n" +
         "Cras elementum ultrices diam. Maecenas ligula massa, varius a, semper congue, euismod non, mi.\n" +
         "Proin porttitor, orci nec nonummy molestie, enim est eleifend mi, non fermentum diam nisl sit amet erat.\n" +

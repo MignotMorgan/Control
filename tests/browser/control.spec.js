@@ -110,21 +110,21 @@ test.describe('partout', () => {
             const { Core } = await import('/core.js');
             window.find = text => Core.controls[0].children.find(control => String(control.text).startsWith(text));
         });
-        const count = () => page.evaluate(() => window.find('Compteur').text);
+        const count = () => page.evaluate(() => window.find('Counter').text);
         const more = [185, 93];
         await tap(page, hasTouch, ...more);
-        expect(await count()).toBe('Compteur : 1');
+        expect(await count()).toBe('Counter: 1');
         await page.keyboard.press(' ');
         await page.keyboard.press('Enter');
-        expect(await count()).toBe('Compteur : 3');
+        expect(await count()).toBe('Counter: 3');
         await page.waitForTimeout(300);
         expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
         // La case désactive les boutons.
         await tap(page, hasTouch, 50, 140);
-        expect(await page.evaluate(() => [window.find('Boutons').checked, window.find('+1').enabled])).toEqual([false, false]);
+        expect(await page.evaluate(() => [window.find('Buttons').checked, window.find('+1').enabled])).toEqual([false, false]);
         await tap(page, hasTouch, ...more);
-        expect(await count()).toBe('Compteur : 3');
+        expect(await count()).toBe('Counter: 3');
     });
 
     test('la barre se glisse hors d\'elle-même ; la liste se parcourt au clavier et à la molette', async ({ page, hasTouch }) => {
@@ -141,14 +141,14 @@ test.describe('partout', () => {
         await page.mouse.down();
         await page.mouse.move(600, 500, { steps: 4 });
         await page.waitForTimeout(100);
-        expect(await page.evaluate(() => window.find('Volume').text)).toBe('Volume : 100');
+        expect(await page.evaluate(() => window.find('Volume').text)).toBe('Volume: 100');
         await page.mouse.up();
 
         await page.mouse.click(100, 222);
         await page.keyboard.press('ArrowDown');
-        expect(await page.evaluate(() => window.find('Choisie').text)).toBe('Choisie : Ligne 2');
+        expect(await page.evaluate(() => window.find('Chosen').text)).toBe('Chosen: Row 2');
         await page.keyboard.press('End');
-        expect(await page.evaluate(() => [window.find('Choisie').text, window.scrollY])).toEqual(['Choisie : Ligne 1000', 0]);
+        expect(await page.evaluate(() => [window.find('Chosen').text, window.scrollY])).toEqual(['Chosen: Row 1000', 0]);
         await page.keyboard.press('Home');
         await page.mouse.wheel(0, 100);
         await expect.poll(() => page.evaluate(() => window.list.scrollBar.value)).toBeGreaterThan(0);
@@ -166,7 +166,7 @@ test.describe('partout', () => {
         await page.mouse.click(80, 93);
         const seen = [await focused()];
         for(let i = 0; i < 5; i++){ await page.keyboard.press('Tab'); seen.push(await focused()); }
-        expect(seen).toEqual(['−1', '+1', 'Boutons utilisables', 'ControlScrollBar', 'ControlList', '−1']);
+        expect(seen).toEqual(['−1', '+1', 'Buttons enabled', 'ControlScrollBar', 'ControlList', '−1']);
         await page.keyboard.press('Shift+Tab');
         expect(await focused()).toBe('ControlList');
         expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
@@ -184,7 +184,7 @@ test.describe('partout', () => {
         });
         await page.keyboard.type('a b');
         expect(await page.evaluate(() => document.querySelector('input').value)).toBe('a b');
-        expect(await page.evaluate(() => window.title.text)).toBe('Compteur : 0');
+        expect(await page.evaluate(() => window.title.text)).toBe('Counter: 0');
     });
 
     test('écrire : lettres, accents, émojis, et les touches que le navigateur ne doit pas prendre', async ({ page, hasTouch }) => {
@@ -216,7 +216,7 @@ test.describe('partout', () => {
         await page.keyboard.press('Control+a');
         const before = await editor();
         expect(before.selected).toBeGreaterThan(100);
-        const bold = page.getByRole('button', { name: 'G', exact: true });
+        const bold = page.getByRole('button', { name: 'B', exact: true });
         await (hasTouch ? bold.tap() : bold.click());
         expect(await editor()).toEqual({ selected: before.selected, bold: !before.bold });
     });

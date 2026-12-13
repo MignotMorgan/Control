@@ -3,7 +3,7 @@ import { Factory } from '../factory.js';
 import { FactoryForm } from '../form.js';
 import { FactoryText } from '../Controls/controltext.js';
 
-/** Démarre un Control dans cet élément, avec une fenêtre, un champ de texte et un contrôle à déplacer. */
+/** Starts a Control in this element, with a window, a text field and a control to move. */
 function open(container, color){
     const app = start({ container });
 
@@ -13,7 +13,7 @@ function open(container, color){
     form.customTheme().background.color = color;
 
     const text = new FactoryText().create(10, 10, 240, 110);
-    text.text = 'Écrire ici';
+    text.text = 'Write here';
     form.add(text);
 
     const box = new Factory().create(10, 140, 80, 80);
@@ -32,6 +32,6 @@ for(const button of document.querySelectorAll('button')){
     button.addEventListener('click', () => {
         if(apps[id] !== null) apps[id].stop();
         apps[id] = apps[id] !== null ? null : open(document.getElementById(id), colors[id]);
-        button.textContent = apps[id] !== null ? 'Arrêter' : 'Relancer';
+        button.textContent = apps[id] !== null ? 'Stop' : 'Restart';
     });
 }

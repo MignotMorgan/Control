@@ -1,38 +1,38 @@
 # Control
 
-Des fenêtres et des contrôles dessinés dans un canvas, en JavaScript, sans
-dépendance extérieure : déplacement, redimensionnement, glisser-déposer,
-champs de texte simple et enrichi, thèmes.
-[MapIso](https://github.com/MignotMorgan/MapIso) s'en sert pour son interface.
+[Français](README.fr.md)
 
-## Lancer les démos
+Windows and controls drawn on a canvas, in plain JavaScript, with no dependency:
+moving, resizing, drag and drop, basic controls, plain and rich text fields, themes.
+[MapIso](https://github.com/MignotMorgan/MapIso) uses it for its interface.
+
+## Run the demos
 
 ```
 git clone https://github.com/MignotMorgan/Control.git
 ```
 
-Lancer un serveur depuis le dossier `Control`, par exemple avec Python :
+Start a server from the `Control` folder, for example with Python:
 
 ```
 cd Control
 python -m http.server 5501
 ```
 
-Puis ouvrir :
+Then open:
 
-- <http://localhost:5501/examples/> : la liste des démos ;
-- <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
-- <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
-- <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
-- <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
+- <http://localhost:5501/examples/>: the list of demos;
+- <http://localhost:5501/examples/basic-controls.html>: the basic controls;
+- <http://localhost:5501/examples/controls.html>: windows, moving, drag and drop;
+- <http://localhost:5501/examples/rich-text.html>: the rich text;
+- <http://localhost:5501/examples/embedded.html>: two Controls in an ordinary page.
 
-Ouvrir ces fichiers directement ne fonctionne pas : le navigateur refuse de charger
-des modules depuis un fichier local.
+Opening these files directly does not work: browsers refuse to load modules from a local file.
 
-## Un exemple
+## An example
 
-Une fenêtre avec un contrôle qu'on déplace au bouton droit. Le fichier est une page
-HTML posée dans le dossier `Control` :
+A window with a control you can move with the right button. The file is an HTML page
+placed in the `Control` folder:
 
 ```html
 <!DOCTYPE html>
@@ -40,11 +40,11 @@ HTML posée dans le dossier `Control` :
 <head><meta charset="utf-8"></head>
 <body>
 <script type="module">
-    import './runtime.js';                    // relie Control au navigateur
+    import './runtime.js';                    // connects Control to the browser
     import { Factory } from './factory.js';
     import { FactoryForm } from './form.js';
 
-    const form = new FactoryForm().create(40, 40, 600, 400);   // x, y, largeur, hauteur
+    const form = new FactoryForm().create(40, 40, 600, 400);   // x, y, width, height
     form.canMove = true;
     form.canResize = true;
 
@@ -57,97 +57,97 @@ HTML posée dans le dossier `Control` :
 </html>
 ```
 
-## Les contrôles de base
+## The basic controls
 
-Chaque contrôle est dans son fichier, dans `Controls/`, avec sa fabrique :
+Each control is in its own file, in `Controls/`, with its factory:
 
-| Contrôle | Fabrique | Fichier | Propriétés | Événement |
+| Control | Factory | File | Properties | Event |
 |---|---|---|---|---|
-| Étiquette | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
-| Bouton | `FactoryButton` | `controlbutton.js` | `text`, `align` | `onClick()` |
-| Case à cocher | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
-| Barre de défilement | `FactoryScrollBar` | `controlscrollbar.js` | `value`, `max`, `page`, `step`, `horizontal` | `onChange()` |
-| Liste | `FactoryList` | `controllist.js` | `items`, `selectedIndex`, `selectedItem` | `onChange()` |
+| Label | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
+| Button | `FactoryButton` | `controlbutton.js` | `text`, `align` | `onClick()` |
+| Check box | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
+| Scroll bar | `FactoryScrollBar` | `controlscrollbar.js` | `value`, `max`, `page`, `step`, `horizontal` | `onChange()` |
+| List | `FactoryList` | `controllist.js` | `items`, `selectedIndex`, `selectedItem` | `onChange()` |
 
 ```js
 import { FactoryButton } from './Controls/controlbutton.js';
 
 const button = new FactoryButton().create(20, 20, 120, 36);
-button.text = "Valider";
-button.onClick = () => console.log("cliqué");
+button.text = "OK";
+button.onClick = () => console.log("clicked");
 form.add(button);
 ```
 
-- `enabled = false` désactive un contrôle et tout ce qu'il contient : ni souris, ni clavier, et les contrôles de
-  base pâlissent.
-- Leurs couleurs sont dans `Theme.control` : `button.customTheme().control.color = "#ffd54f"`.
-- Écrire une propriété (`checked = true`) n'appelle pas l'événement : il annonce ce que fait l'utilisateur.
-- Tab et Maj+Tab passent d'un contrôle à l'autre de la fenêtre, de haut en bas puis de gauche à droite.
-  `tabStop = false` en retire un. Dans un champ de texte, Tab écrit une tabulation ; `acceptsTab = false` le fait sortir.
-- Une liste ne dessine que ses lignes visibles. Ses éléments peuvent être des objets :
-  `list.itemText = user => user.name`. Au doigt, elle défile par sa barre, pas en glissant les lignes.
-- Pour son propre contrôle, remplacer `Mouse.click()`, et hériter de `DrawFlat` (`draw.js`) pour le même dessin.
+- `enabled = false` disables a control and everything inside it: no mouse, no keyboard, and the basic
+  controls fade.
+- Their colours are in `Theme.control`: `button.customTheme().control.color = "#ffd54f"`.
+- Writing a property (`checked = true`) does not call the event, which only reports what the user does.
+- Tab and Shift+Tab go from one control of the window to the next, from top to bottom then from left to right.
+  `tabStop = false` leaves one out. In a text field, Tab writes a tab; `acceptsTab = false` lets it out.
+- A list only draws its visible rows. Its items can be objects: `list.itemText = user => user.name`.
+  With a finger, it scrolls with its bar, not by dragging the rows.
+- For your own control, override `Mouse.click()`, and extend `DrawFlat` (`draw.js`) to get the same look.
 
-Ces contrôles sont dessinés : un lecteur d'écran ne les voit pas.
+These controls are drawn: a screen reader does not see them.
 
-## Dans une partie de la page
+## In a part of the page
 
-Importer `runtime.js` donne toute la page à Control. Pour le mettre dans un élément, et pouvoir l'arrêter,
-utiliser `start()` à la place :
+Importing `runtime.js` gives the whole page to Control. To put it in an element, and to be able to stop it,
+use `start()` instead:
 
 ```js
 import { start } from './browser.js';
 
 const app = start({ container: document.getElementById('editor') });
-const form = new FactoryForm(app.desktop).create(10, 10, 300, 200);   // depuis le coin de l'élément
+const form = new FactoryForm(app.desktop).create(10, 10, 300, 200);   // from the corner of the element
 
-app.stop();   // retire les écouteurs et détruit les fenêtres
+app.stop();   // removes the listeners and destroys the windows
 ```
 
-Chaque `start()` a son propre bureau (`app.desktop`) : ses fenêtres, sa souris, son focus. Plusieurs Control
-peuvent vivre dans la même page. Sans bureau, `new FactoryForm()` crée la fenêtre dans `Core`, celui de la page entière.
+Each `start()` has its own desktop (`app.desktop`): its windows, its mouse, its focus. Several Controls
+can live in the same page. Without a desktop, `new FactoryForm()` creates the window in `Core`, the one of the whole page.
 
-## À la souris et au doigt
+## With the mouse and with a finger
 
-| Action | Souris | Doigt ou stylet |
+| Action | Mouse | Finger or pen |
 |---|---|---|
-| Cliquer, écrire, sélectionner | bouton gauche | toucher, glisser |
-| Glisser-déposer (`canDrag`) | bouton gauche | glisser |
-| Déplacer (`canMove`) | bouton droit | appui long (une demi-seconde), puis glisser |
-| Redimensionner (`canResize`) | bouton droit, sur un bord | appui long près d'un bord, puis glisser |
+| Click, write, select | left button | touch, drag |
+| Drag and drop (`canDrag`) | left button | drag |
+| Move (`canMove`) | right button | long press (half a second), then drag |
+| Resize (`canResize`) | right button, on an edge | long press near an edge, then drag |
 
-Un doigt posé sur une fenêtre de Control ne fait ni défiler ni zoomer la page. Un seul doigt est suivi à la fois.
-La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
+A finger on a Control window neither scrolls nor zooms the page. Only one finger is followed at a time.
+The wheel and the middle button have no equivalent with a finger.
 
-## Organisation
+## How it is organised
 
-- Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces
-  remplaçables : souris, clavier, dessin, déplacement, thème…
-- `dispatcher.js` contient la logique et ne connaît pas le navigateur.
-- `core.js` contient les bureaux : ce que les fenêtres partagent.
-- `browser.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
-- `Controls/` contient les contrôles prêts à l'emploi, `examples/` les démos, `tests/` les tests.
-- Une fenêtre n'est repeinte que si son image change : le pinceau (`Paint`) note les ordres de dessin de chaque
-  image et les compare à ceux de la précédente. Il n'y a rien à appeler après un changement. Qui peint lui-même
-  sur `paint.context` est peint à chaque image, comme avant.
-- Le dessin est net sur les écrans à haute densité (Retina, Windows à 125 % ou plus) : le canvas reçoit
-  autant de pixels que l'écran en a, jusqu'à `PaintCanvas.maxDensity` (2 par défaut, réglable).
+- A control is assembled by a factory (`factory.js`) from parts that can be replaced:
+  mouse, keyboard, drawing, moving, theme…
+- `dispatcher.js` holds the logic and knows nothing about the browser.
+- `core.js` holds the desktops: what the windows share.
+- `browser.js` (events), `paint.js` (canvas) and `theme.js` (images) talk to the browser.
+- `Controls/` holds the ready-made controls, `examples/` the demos, `tests/` the tests.
+- A window is only repainted if its image changes: the painter (`Paint`) records the drawing orders of each
+  frame and compares them with those of the previous one. There is nothing to call after a change. Code that
+  paints on `paint.context` itself is painted on every frame.
+- The drawing is sharp on high-density screens (Retina, Windows at 125 % or more): the canvas gets
+  as many pixels as the screen has, up to `PaintCanvas.maxDensity` (2 by default, adjustable).
 
-## Tester
+## Test
 
-`npm test` vérifie la logique en quelques secondes, sans navigateur et sans rien installer.
+`npm test` checks the logic in a few seconds, without a browser and without installing anything.
 
-`npm run test:browser` ouvre Control dans Chromium, Firefox et WebKit (le moteur de Safari), avec
-[Playwright](https://playwright.dev). Il faut Node 20 ou plus, et installer une fois l'outil et ses navigateurs
-(plus d'un gigaoctet) :
+`npm run test:browser` opens Control in Chromium, Firefox and WebKit (the engine of Safari), with
+[Playwright](https://playwright.dev). It needs Node 20 or later, and the tool and its browsers have to be
+installed once (more than a gigabyte):
 
 ```
 npm install
 npx playwright install
 ```
 
-GitHub lance les deux à chaque envoi.
+GitHub runs both on every push.
 
-## État du projet
+## Status
 
-Version alpha : les noms et le comportement peuvent encore changer.
+Alpha version: names and behaviour may still change.

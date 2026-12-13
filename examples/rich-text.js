@@ -4,55 +4,55 @@ import { FactoryForm } from '../form.js';
 import { FactoryRichText } from '../Controls/RichText/factoryrichtext.js';
 
 /**
- * La page de démonstration du texte enrichi : une fenêtre, un champ enrichi, et une barre de boutons.
+ * The demo page of the rich text: a window, a rich text field, and a bar of buttons.
  *
- * Control n'a pas encore de bouton : la barre est faite de boutons HTML, qui appellent les méthodes
- * publiques du champ (toggleBold, setAlign, insertImage…). Chaque bouton annule son appui de souris :
- * le champ garde ainsi le focus, et sa sélection.
+ * The bar is made of HTML buttons, outside Control, which call the public
+ * methods of the field (toggleBold, setAlign, insertImage…). Each button cancels its mouse press:
+ * the field thus keeps the focus, and its selection.
  */
 const SAVE_KEY = 'control-richtext-demo';
 
-/** Remplit le champ par ses méthodes publiques, comme le ferait un programme. */
+/** Fills the field with its public methods, as a program would. */
 function fill(editor){
-    editor.insertAtCursor('Texte enrichi');
+    editor.insertAtCursor('Rich text');
     editor.setHeading(1);
     editor.insertParagraph();
-    editor.insertAtCursor('Ce champ mélange le ');
-    editor.toggleBold(); editor.insertAtCursor('gras'); editor.toggleBold();
-    editor.insertAtCursor(', l\'');
-    editor.toggleItalic(); editor.insertAtCursor('italique'); editor.toggleItalic();
-    editor.insertAtCursor(', le ');
-    editor.toggleUnderline(); editor.insertAtCursor('souligné'); editor.toggleUnderline();
-    editor.insertAtCursor(', le ');
-    editor.toggleStrike(); editor.insertAtCursor('barré'); editor.toggleStrike();
-    editor.insertAtCursor(', la ');
-    editor.setColor('#c0392b'); editor.insertAtCursor('couleur'); editor.setColor(null);
-    editor.insertAtCursor(' et la ');
-    editor.setSize(26); editor.insertAtCursor('taille'); editor.setSize(null);
-    editor.insertAtCursor(' dans un même paragraphe, qui se replie tout seul au bord du champ.');
+    editor.insertAtCursor('This field mixes ');
+    editor.toggleBold(); editor.insertAtCursor('bold'); editor.toggleBold();
+    editor.insertAtCursor(', ');
+    editor.toggleItalic(); editor.insertAtCursor('italic'); editor.toggleItalic();
+    editor.insertAtCursor(', ');
+    editor.toggleUnderline(); editor.insertAtCursor('underlined'); editor.toggleUnderline();
+    editor.insertAtCursor(', ');
+    editor.toggleStrike(); editor.insertAtCursor('struck'); editor.toggleStrike();
+    editor.insertAtCursor(' text, ');
+    editor.setColor('#c0392b'); editor.insertAtCursor('colour'); editor.setColor(null);
+    editor.insertAtCursor(' and ');
+    editor.setSize(26); editor.insertAtCursor('size'); editor.setSize(null);
+    editor.insertAtCursor(' in the same paragraph, which wraps by itself at the edge of the field.');
     editor.insertParagraph();
-    editor.insertAtCursor('Les listes');
+    editor.insertAtCursor('Lists');
     editor.setHeading(2);
     editor.insertParagraph();
     editor.setList('number');
-    editor.insertAtCursor('Entrée continue la liste');
+    editor.insertAtCursor('Enter continues the list');
     editor.insertParagraph();
-    editor.insertAtCursor('Tab décale un élément');
+    editor.insertAtCursor('Tab indents an item');
     editor.insertParagraph();
     editor.indent();
-    editor.insertAtCursor('comme celui-ci');
+    editor.insertAtCursor('like this one');
     editor.insertParagraph();
     editor.outdent();
-    editor.insertAtCursor('Entrée sur un élément vide sort de la liste');
+    editor.insertAtCursor('Enter on an empty item leaves the list');
     editor.insertParagraph();
     editor.insertParagraph();
-    editor.insertAtCursor('Une image dans le texte : ');
+    editor.insertAtCursor('An image in the text: ');
     editor.insertImage('background.svg', 96, 54);
-    editor.insertAtCursor(' compte pour un caractère.');
+    editor.insertAtCursor(' counts as one character.');
     editor.insertParagraph();
-    editor.insertAtCursor('Un paragraphe centré.');
+    editor.insertAtCursor('A centred paragraph.');
     editor.setAlign('center');
-    // Relire le document vide l'historique et remet le curseur au début.
+    // Reading the document back empties the history and puts the cursor at the start.
     editor.fromJSON(editor.toJSON());
 }
 
@@ -61,7 +61,7 @@ function button(bar, label, title, action){
     element.textContent = label;
     element.title = title;
     element.style.cssText = 'margin:0 2px 2px 0;padding:4px 8px;font:14px Arial;cursor:pointer';
-    // L'appui ne doit ni prendre le focus du navigateur, ni arriver à Control comme un clic hors du champ.
+    // The press must neither take the browser focus, nor reach Control as a click outside the field.
     element.addEventListener('mousedown', e => e.preventDefault());
     element.addEventListener('pointerdown', e => e.stopPropagation());
     element.addEventListener('click', action);
@@ -74,31 +74,31 @@ function toolbar(editor){
     bar.id = 'toolbar';
     bar.style.cssText = 'position:absolute;left:20px;top:10px;width:900px';
     document.body.appendChild(bar);
-    button(bar, 'G', 'Gras (Ctrl+B)', () => editor.toggleBold()).style.fontWeight = 'bold';
-    button(bar, 'I', 'Italique (Ctrl+I)', () => editor.toggleItalic()).style.fontStyle = 'italic';
-    button(bar, 'S', 'Souligné (Ctrl+U)', () => editor.toggleUnderline()).style.textDecoration = 'underline';
-    button(bar, 'B', 'Barré', () => editor.toggleStrike()).style.textDecoration = 'line-through';
-    button(bar, 'Rouge', 'Couleur rouge', () => editor.setColor('#c0392b')).style.color = '#c0392b';
-    button(bar, 'Bleu', 'Couleur bleue', () => editor.setColor('#1f5fbf')).style.color = '#1f5fbf';
-    button(bar, 'Couleur du thème', 'Retire la couleur', () => editor.setColor(null));
-    button(bar, 'Petit', 'Taille 12', () => editor.setSize(12));
-    button(bar, 'Normal', 'Taille du thème', () => editor.setSize(null));
-    button(bar, 'Grand', 'Taille 26', () => editor.setSize(26));
-    button(bar, 'Titre 1', 'Titre de niveau 1', () => editor.setHeading(1));
-    button(bar, 'Titre 2', 'Titre de niveau 2', () => editor.setHeading(2));
-    button(bar, 'Texte', 'Paragraphe normal', () => editor.setHeading(0));
-    button(bar, 'Gauche', 'Aligner à gauche', () => editor.setAlign('left'));
-    button(bar, 'Centre', 'Centrer', () => editor.setAlign('center'));
-    button(bar, 'Droite', 'Aligner à droite', () => editor.setAlign('right'));
-    button(bar, '• Puces', 'Liste à puces', () => editor.setList(editor.currentParagraphStyle().list === 'bullet' ? 'none' : 'bullet'));
-    button(bar, '1. Numéros', 'Liste numérotée', () => editor.setList(editor.currentParagraphStyle().list === 'number' ? 'none' : 'number'));
-    button(bar, '→', 'Augmenter le retrait', () => editor.indent());
-    button(bar, '←', 'Diminuer le retrait', () => editor.outdent());
-    button(bar, 'Image', 'Insérer une image', () => editor.insertImage('background.svg', 96, 54));
-    button(bar, 'Annuler', 'Annuler (Ctrl+Z)', () => editor.undo());
-    button(bar, 'Refaire', 'Refaire (Ctrl+Y)', () => editor.redo());
-    button(bar, 'Enregistrer', 'Garde le document dans le navigateur', () => localStorage.setItem(SAVE_KEY, JSON.stringify(editor.toJSON())));
-    button(bar, 'Relire', 'Reprend le document enregistré', () => {
+    button(bar, 'B', 'Bold (Ctrl+B)', () => editor.toggleBold()).style.fontWeight = 'bold';
+    button(bar, 'I', 'Italic (Ctrl+I)', () => editor.toggleItalic()).style.fontStyle = 'italic';
+    button(bar, 'U', 'Underline (Ctrl+U)', () => editor.toggleUnderline()).style.textDecoration = 'underline';
+    button(bar, 'S', 'Strike', () => editor.toggleStrike()).style.textDecoration = 'line-through';
+    button(bar, 'Red', 'Red text', () => editor.setColor('#c0392b')).style.color = '#c0392b';
+    button(bar, 'Blue', 'Blue text', () => editor.setColor('#1f5fbf')).style.color = '#1f5fbf';
+    button(bar, 'Theme colour', 'Removes the colour', () => editor.setColor(null));
+    button(bar, 'Small', 'Size 12', () => editor.setSize(12));
+    button(bar, 'Normal', 'Size of the theme', () => editor.setSize(null));
+    button(bar, 'Large', 'Size 26', () => editor.setSize(26));
+    button(bar, 'Heading 1', 'Level 1 heading', () => editor.setHeading(1));
+    button(bar, 'Heading 2', 'Level 2 heading', () => editor.setHeading(2));
+    button(bar, 'Text', 'Normal paragraph', () => editor.setHeading(0));
+    button(bar, 'Left', 'Align left', () => editor.setAlign('left'));
+    button(bar, 'Centre', 'Align centre', () => editor.setAlign('center'));
+    button(bar, 'Right', 'Align right', () => editor.setAlign('right'));
+    button(bar, '• Bullets', 'Bulleted list', () => editor.setList(editor.currentParagraphStyle().list === 'bullet' ? 'none' : 'bullet'));
+    button(bar, '1. Numbers', 'Numbered list', () => editor.setList(editor.currentParagraphStyle().list === 'number' ? 'none' : 'number'));
+    button(bar, '→', 'Increase the indent', () => editor.indent());
+    button(bar, '←', 'Decrease the indent', () => editor.outdent());
+    button(bar, 'Image', 'Insert an image', () => editor.insertImage('background.svg', 96, 54));
+    button(bar, 'Undo', 'Undo (Ctrl+Z)', () => editor.undo());
+    button(bar, 'Redo', 'Redo (Ctrl+Y)', () => editor.redo());
+    button(bar, 'Save', 'Keeps the document in the browser', () => localStorage.setItem(SAVE_KEY, JSON.stringify(editor.toJSON())));
+    button(bar, 'Load', 'Takes the saved document back', () => {
         const saved = localStorage.getItem(SAVE_KEY);
         if(saved !== null) editor.fromJSON(JSON.parse(saved));
     });
@@ -113,7 +113,7 @@ window.addEventListener('load', () => {
     const editor = new FactoryRichText().create(20, 20, 640, 540);
     editor.id = 'editor';
     editor.canResize = true;
-    editor.placeholder = 'Écrivez ici…';
+    editor.placeholder = 'Write here…';
     form.add(editor);
     fill(editor);
     Core.focus = editor;

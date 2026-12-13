@@ -1,0 +1,155 @@
+# Control
+
+[English](README.md)
+
+Des fenêtres et des contrôles dessinés dans un canvas, en JavaScript, sans
+dépendance extérieure : déplacement, redimensionnement, glisser-déposer,
+champs de texte simple et enrichi, thèmes.
+[MapIso](https://github.com/MignotMorgan/MapIso) s'en sert pour son interface.
+
+## Lancer les démos
+
+```
+git clone https://github.com/MignotMorgan/Control.git
+```
+
+Lancer un serveur depuis le dossier `Control`, par exemple avec Python :
+
+```
+cd Control
+python -m http.server 5501
+```
+
+Puis ouvrir :
+
+- <http://localhost:5501/examples/> : la liste des démos ;
+- <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
+- <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
+- <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
+- <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
+
+Ouvrir ces fichiers directement ne fonctionne pas : le navigateur refuse de charger
+des modules depuis un fichier local.
+
+## Un exemple
+
+Une fenêtre avec un contrôle qu'on déplace au bouton droit. Le fichier est une page
+HTML posée dans le dossier `Control` :
+
+```html
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body>
+<script type="module">
+    import './runtime.js';                    // relie Control au navigateur
+    import { Factory } from './factory.js';
+    import { FactoryForm } from './form.js';
+
+    const form = new FactoryForm().create(40, 40, 600, 400);   // x, y, largeur, hauteur
+    form.canMove = true;
+    form.canResize = true;
+
+    const control = new Factory().create(20, 20, 150, 100);
+    control.canMove = true;
+    control.customTheme().background.color = "#ffd54f";
+    form.add(control);
+</script>
+</body>
+</html>
+```
+
+## Les contrôles de base
+
+Chaque contrôle est dans son fichier, dans `Controls/`, avec sa fabrique :
+
+| Contrôle | Fabrique | Fichier | Propriétés | Événement |
+|---|---|---|---|---|
+| Étiquette | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
+| Bouton | `FactoryButton` | `controlbutton.js` | `text`, `align` | `onClick()` |
+| Case à cocher | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
+| Barre de défilement | `FactoryScrollBar` | `controlscrollbar.js` | `value`, `max`, `page`, `step`, `horizontal` | `onChange()` |
+| Liste | `FactoryList` | `controllist.js` | `items`, `selectedIndex`, `selectedItem` | `onChange()` |
+
+```js
+import { FactoryButton } from './Controls/controlbutton.js';
+
+const button = new FactoryButton().create(20, 20, 120, 36);
+button.text = "Valider";
+button.onClick = () => console.log("cliqué");
+form.add(button);
+```
+
+- `enabled = false` désactive un contrôle et tout ce qu'il contient : ni souris, ni clavier, et les contrôles de
+  base pâlissent.
+- Leurs couleurs sont dans `Theme.control` : `button.customTheme().control.color = "#ffd54f"`.
+- Écrire une propriété (`checked = true`) n'appelle pas l'événement : il annonce ce que fait l'utilisateur.
+- Tab et Maj+Tab passent d'un contrôle à l'autre de la fenêtre, de haut en bas puis de gauche à droite.
+  `tabStop = false` en retire un. Dans un champ de texte, Tab écrit une tabulation ; `acceptsTab = false` le fait sortir.
+- Une liste ne dessine que ses lignes visibles. Ses éléments peuvent être des objets :
+  `list.itemText = user => user.name`. Au doigt, elle défile par sa barre, pas en glissant les lignes.
+- Pour son propre contrôle, remplacer `Mouse.click()`, et hériter de `DrawFlat` (`draw.js`) pour le même dessin.
+
+Ces contrôles sont dessinés : un lecteur d'écran ne les voit pas.
+
+## Dans une partie de la page
+
+Importer `runtime.js` donne toute la page à Control. Pour le mettre dans un élément, et pouvoir l'arrêter,
+utiliser `start()` à la place :
+
+```js
+import { start } from './browser.js';
+
+const app = start({ container: document.getElementById('editor') });
+const form = new FactoryForm(app.desktop).create(10, 10, 300, 200);   // depuis le coin de l'élément
+
+app.stop();   // retire les écouteurs et détruit les fenêtres
+```
+
+Chaque `start()` a son propre bureau (`app.desktop`) : ses fenêtres, sa souris, son focus. Plusieurs Control
+peuvent vivre dans la même page. Sans bureau, `new FactoryForm()` crée la fenêtre dans `Core`, celui de la page entière.
+
+## À la souris et au doigt
+
+| Action | Souris | Doigt ou stylet |
+|---|---|---|
+| Cliquer, écrire, sélectionner | bouton gauche | toucher, glisser |
+| Glisser-déposer (`canDrag`) | bouton gauche | glisser |
+| Déplacer (`canMove`) | bouton droit | appui long (une demi-seconde), puis glisser |
+| Redimensionner (`canResize`) | bouton droit, sur un bord | appui long près d'un bord, puis glisser |
+
+Un doigt posé sur une fenêtre de Control ne fait ni défiler ni zoomer la page. Un seul doigt est suivi à la fois.
+La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
+
+## Organisation
+
+- Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces
+  remplaçables : souris, clavier, dessin, déplacement, thème…
+- `dispatcher.js` contient la logique et ne connaît pas le navigateur.
+- `core.js` contient les bureaux : ce que les fenêtres partagent.
+- `browser.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
+- `Controls/` contient les contrôles prêts à l'emploi, `examples/` les démos, `tests/` les tests.
+- Une fenêtre n'est repeinte que si son image change : le pinceau (`Paint`) note les ordres de dessin de chaque
+  image et les compare à ceux de la précédente. Il n'y a rien à appeler après un changement. Qui peint lui-même
+  sur `paint.context` est peint à chaque image, comme avant.
+- Le dessin est net sur les écrans à haute densité (Retina, Windows à 125 % ou plus) : le canvas reçoit
+  autant de pixels que l'écran en a, jusqu'à `PaintCanvas.maxDensity` (2 par défaut, réglable).
+
+## Tester
+
+`npm test` vérifie la logique en quelques secondes, sans navigateur et sans rien installer.
+
+`npm run test:browser` ouvre Control dans Chromium, Firefox et WebKit (le moteur de Safari), avec
+[Playwright](https://playwright.dev). Il faut Node 20 ou plus, et installer une fois l'outil et ses navigateurs
+(plus d'un gigaoctet) :
+
+```
+npm install
+npx playwright install
+```
+
+GitHub lance les deux à chaque envoi.
+
+## État du projet
+
+Version alpha : les noms et le comportement peuvent encore changer.
