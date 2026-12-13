@@ -1,3 +1,15 @@
+/**
+ * Runs action, a gesture of the user on this control, then calls its onMove if its place changed and its onResize
+ * if its size changed. A place or a size written by the code calls nothing.
+ */
+export function byUser(control, action){
+    const { x, y } = control.inside;
+    const { width, height } = control.size;
+    action();
+    if(control.inside.x !== x || control.inside.y !== y) control.onMove();
+    if(control.size.width !== width || control.size.height !== height) control.onResize();
+}
+
 export class Move {
     #active = false;
     #control;
@@ -110,8 +122,8 @@ export class Resize {
 
         // At least one pixel inside, two if it clips its children (clip), and enough to grab both edges.
         const minInside = control.clip ? 2 : 1;
-        const minWidth = Math.max(border.left + border.right + minInside, transformation.grip * 2);
-        const minHeight = Math.max(border.top + border.bottom + minInside, transformation.grip * 2);
+        const minWidth = Math.max(border.left + border.right + minInside, transformation.grip * 2, control.minWidth);
+        const minHeight = Math.max(border.top + border.bottom + minInside, transformation.grip * 2, control.minHeight);
 
         if( transformation.left ){
             left = mouse.x - transformation.grabX - control.form.inside.x;

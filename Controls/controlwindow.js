@@ -1,5 +1,6 @@
-import { Form, DrawForm, ResizeForm, FactoryForm } from '../form.js';
+import { Form, DrawForm, FactoryForm } from '../form.js';
 import { Mouse } from '../input.js';
+import { byUser } from '../transformation.js';
 import { ThemeImages } from '../theme.js';
 
 // The width of a button of the title bar, and the delay between the two clicks of a double click.
@@ -13,7 +14,8 @@ const DOUBLE_CLICK = 400;
  *   - maximizable (true)  : shows the maximise button; a double click on the title bar does the same.
  *   - maximize(), restore(), toggleMaximize(), maximized (read-only): the window fills the area given by
  *     the host (desktop.area()), follows it when it changes, then goes back to its place and size.
- *   - minWidth (160), minHeight (80): the smallest size the mouse can give.
+ *   - minWidth (160), minHeight (80): the smallest size the user can give, as for any control.
+ *   - onMove(), onResize(): as for any control; also called when the user maximises or restores it.
  * With the left button, the title bar moves the window and its edges resize it (canMove, canResize, true by
  * default); the right button still does it everywhere, as for any control. A click brings it in front of the others.
  * Its colours come from Theme.control, and the background of its content from Theme.background.color.
@@ -151,7 +153,7 @@ export class MouseWindow extends Mouse {
             this.#lastClick = null;
             if(button !== pressed) return;
             if(button === 'close') control.close();
-            else control.toggleMaximize();
+            else byUser(control, () => control.toggleMaximize());
             return;
         }
         // A double click on the title bar; the end of a move is not a click on it.
@@ -160,7 +162,7 @@ export class MouseWindow extends Mouse {
         const last = this.#lastClick;
         if(control.maximizable && last !== null && now - last.time < DOUBLE_CLICK && last.x === x && last.y === y){
             this.#lastClick = null;
-            control.toggleMaximize();
+            byUser(control, () => control.toggleMaximize());
         }
         else this.#lastClick = { time: now, x, y };
     }
@@ -237,14 +239,6 @@ export class DrawWindow extends DrawForm {
     drawResize(){}
 }
 
-export class ResizeWindow extends ResizeForm {
-    minimum(){
-        const control = this.control;
-        const base = super.minimum();
-        return { width: Math.max(base.width, control.minWidth), height: Math.max(base.height, control.minHeight) };
-    }
-}
-
 export class FactoryWindow extends FactoryForm {
     /** top: the height of the title bar. The other borders are lines. */
     create(x, y, width, height = width, top = 32, right = 1, bottom = right, left = right){
@@ -253,5 +247,4 @@ export class FactoryWindow extends FactoryForm {
     createControl(){ return new ControlWindow(this.desktop); }
     createMouse(control){ return new MouseWindow(control); }
     createDraw(control){ return new DrawWindow(control); }
-    createResize(control){ return new ResizeWindow(control); }
 }

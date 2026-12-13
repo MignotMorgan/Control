@@ -191,6 +191,19 @@ can live in the same page. Without a desktop, `new FactoryForm()` creates the wi
 A finger on a Control window neither scrolls nor zooms the page. Only one finger is followed at a time.
 The wheel and the middle button have no equivalent with a finger.
 
+Every control, window or not, tells what the user does to it, and can be held to a smallest size:
+
+```js
+control.onMove = () => save(control.inside.x, control.inside.y);         // at each step of a move
+control.onResize = () => save(control.size.width, control.size.height);  // at each step of a resize
+control.minWidth = 120;                                                   // 0 by default
+control.minHeight = 80;
+```
+
+- `onMove` and `onResize` only report the user: the mouse, a finger, a splitter, the maximise button of a window.
+  A place or a size written by the code (`move.to`, `resize.to`, the docking) calls nothing.
+- `minWidth` and `minHeight` hold the user back in the same way, and not the code.
+
 ## How it is organised
 
 - A control is assembled by a factory (`factory.js`) from parts that can be replaced:

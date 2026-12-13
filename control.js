@@ -20,7 +20,15 @@ export class Control {
         this.tabStop = false;
         // Its place in its parent, which then sizes it: 'none', 'top', 'bottom', 'left', 'right' or 'fill' (layout.js).
         this.dock = 'none';
+        // The smallest size the user can give it, with the mouse, a finger or a splitter. Never less than what it takes
+        // to grab its edges. A size written by the code (resize.to, the docking) is not held back.
+        this.minWidth = 0;
+        this.minHeight = 0;
     }
+    /** The user moved the control: called at each step of the move. To override; nothing by default. */
+    onMove(){}
+    /** The user resized the control: called at each step. To override; nothing by default. */
+    onResize(){}
     initialize(){}
     update(){ 
         this.tick();

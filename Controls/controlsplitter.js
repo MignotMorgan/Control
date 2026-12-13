@@ -8,8 +8,9 @@ import { Mouse } from '../input.js';
  * Dock it on the same side as that control, right after it: dragged with the left button, it changes its width
  * ('left', 'right') or its height ('top', 'bottom'), and the docking lays out the rest again.
  *   - target (null)   : the control it resizes; null: the docked sibling before it, on the same side.
- *   - min (40), max (Infinity): the bounds of the size it gives. It never pushes itself out of its parent.
- *   - onChange()      : to override; called when the user changes the size.
+ *   - min (40), max (Infinity): the bounds of the size it gives; never less than the minWidth or minHeight of the
+ *                       control it resizes. It never pushes itself out of its parent.
+ *   - onChange()      : to override; called when the user changes the size, after the onResize() of that control.
  */
 export class ControlSplitter extends Control {
     #dragging = false;
@@ -56,11 +57,13 @@ export class ControlSplitter extends Control {
         const moved = this.#mouse() - this.#start;
         // Docked on the right or at the bottom, the control grows when the mouse goes back.
         const wanted = this.#size + (this.dock === 'right' || this.dock === 'bottom' ? -moved : moved);
-        const size = Math.max(Math.min(wanted, this.max, this.#room(target)), Math.min(this.min, this.#room(target)));
+        const min = Math.max(this.min, sideways ? target.minWidth : target.minHeight);
+        const size = Math.max(Math.min(wanted, this.max, this.#room(target)), Math.min(min, this.#room(target)));
         const current = sideways ? target.size.width : target.size.height;
         if(size === current) return;
         if(sideways) target.resize.to(size, target.size.height);
         else target.resize.to(target.size.width, size);
+        target.onResize();
         this.onChange();
     }
     /** The largest size the target can take, the bar staying inside the parent. */

@@ -193,6 +193,19 @@ peuvent vivre dans la même page. Sans bureau, `new FactoryForm()` crée la fen�
 Un doigt posé sur une fenêtre de Control ne fait ni défiler ni zoomer la page. Un seul doigt est suivi à la fois.
 La molette et le bouton du milieu n'ont pas d'équivalent au doigt.
 
+Tout contrôle, fenêtre ou non, dit ce que l'utilisateur lui fait, et peut avoir une taille minimale :
+
+```js
+control.onMove = () => save(control.inside.x, control.inside.y);         // à chaque pas d'un déplacement
+control.onResize = () => save(control.size.width, control.size.height);  // à chaque pas d'un redimensionnement
+control.minWidth = 120;                                                   // 0 par défaut
+control.minHeight = 80;
+```
+
+- `onMove` et `onResize` ne rapportent que l'utilisateur : la souris, le doigt, une séparation, le bouton agrandir d'une fenêtre.
+  Une place ou une taille écrite par le code (`move.to`, `resize.to`, l'ancrage) n'appelle rien.
+- `minWidth` et `minHeight` retiennent l'utilisateur de la même façon, et pas le code.
+
 ## Organisation
 
 - Un contrôle est assemblé par une fabrique (`factory.js`) à partir de pièces

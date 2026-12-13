@@ -1,4 +1,5 @@
 import { Core } from './core.js';
+import { byUser } from './transformation.js';
 
 /**
  * The dispatcher: what Control does with a mouse, a keyboard and a frame.
@@ -351,10 +352,10 @@ export class Dispatcher {
             // A resize is already in progress: stop here, without touching the cursor.
             if(transformation.lock)return null;
             transformation.lock = true;
-            transformation.control.resize.toMouse();
-            transformation.lock = false;
+            try{ byUser(transformation.control, () => transformation.control.resize.toMouse()); }
+            finally{ transformation.lock = false; }
         }
-        else { transformation.control.move.toMouse(); }
+        else { byUser(transformation.control, () => transformation.control.move.toMouse()); }
 
         // The drag goes to the grabbed control, even if the mouse leaves it; nothing if the press was outside every control.
         if(mouse.middle && mouse.middleControl !== null)

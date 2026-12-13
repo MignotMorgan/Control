@@ -169,7 +169,8 @@ export class ResizeForm extends Resize {
     minimum(){
         const border = this.control.border;
         const grip = this.control.desktop.transformation.grip;
-        return { width: Math.max(border.left + border.right + 1, grip * 2), height: Math.max(border.top + border.bottom + 1, grip * 2) };
+        const control = this.control;
+        return { width: Math.max(border.left + border.right + 1, grip * 2, control.minWidth), height: Math.max(border.top + border.bottom + 1, grip * 2, control.minHeight) };
     }
     to(width, height){
         const control = this.control;
