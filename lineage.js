@@ -102,12 +102,19 @@ export class Lineage {
      * first by the mouse. Only a child that can be moved (canMove) changes place.
      * The parent does the same under its own, up to the window.
      */
+    /** Is this control, or one that contains it, being designed (selecting)? */
+    #designed(){
+        for(let current = this.control; current !== null && current !== undefined; current = current.parent)
+            if(current.selecting === true) return true;
+        return false;
+    }
     bringToFront(control){
         if(!control) return;
         const children = this.children;
         const i = children.indexOf(control);
         if(i === -1) return;
-        if(i < children.length - 1 && control.canMove){
+        // In a control that is being designed (selecting), a click leaves the order alone: it is part of the design.
+        if(i < children.length - 1 && control.canMove && !this.#designed()){
             children.splice(i, 1);
             children.push(control);
         }

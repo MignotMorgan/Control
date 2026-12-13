@@ -453,7 +453,7 @@ Core.selection = screen.find('play');          // le code sélectionne aussi, n'
 | Ce que fait l'utilisateur | Ce qui se passe |
 |---|---|
 | Un clic gauche sur un contrôle de l'écran | il est sélectionné et entouré ; il n'est pas pressé, et aucun contrôle n'a le focus |
-| Un second clic sur le contrôle sélectionné | le contrôle sert comme d'habitude |
+| Un second clic sur le contrôle sélectionné | rien de plus : un contrôle en conception ne sert jamais par un clic |
 | Le bouton droit | sélectionne aussi, puis déplace et redimensionne comme en mode édition |
 | Les flèches | déplacent le contrôle sélectionné d'un pixel, de dix avec Maj, si `canMove` vaut true |
 | Suppr | annonce `remove` avec `{ cancel: false }`, puis supprime le contrôle sauf si un abonné a refusé |
@@ -465,7 +465,11 @@ Core.selection = screen.find('play');          // le code sélectionne aussi, n'
 - Les touches agissent sur la sélection seulement quand aucun contrôle n'a le focus ; un clic ailleurs rend les touches.
 - Le contrôle annonce `select` et `deselect` ; le bureau annonce `select` et `remove` par `Core.events`.
 - `selecting` et la sélection ne sont pas écrits en JSON.
-- En utilisation (`editing` à false), la souris ne sélectionne rien.
+- En utilisation (`editing` à false), la souris ne sélectionne rien : c'est ainsi qu'on essaie un écran.
+- Un clic n'amène pas un contrôle devant les autres : leur ordre fait partie de la conception.
+- `Core.shortcut = keys => …` donne au programme ses propres raccourcis (annuler, copier) : une fonction qui renvoie
+  quoi faire pour une touche, ou null. Elle est consultée pour les touches que ni le contrôle qui a le focus ni les
+  menus n'utilisent.
 
 ### L'éditeur des démos
 
@@ -484,7 +488,9 @@ Core.selection = screen.find('play');          // le code sélectionne aussi, n'
   la palette, et le panneau montre ce que donne son `writeState()`. Rien dans l'éditeur ne nomme un type.
 - Une valeur que le contrôle refuse (un texte là où un nombre est attendu) ne change rien.
 - Les trois actions de la démo (`showMessage`, `showInTitle`, `emptyTitle`) sont des exemples : un jeu déclare les siennes.
-- Ce qui n'y est pas : annuler, copier-coller, plusieurs contrôles sélectionnés à la fois.
+- Annuler et refaire (Ctrl+Z, Ctrl+Y) gardent jusqu'à 50 états de l'écran, en JSON ; copier, coller et dupliquer
+  (Ctrl+C, Ctrl+V, Ctrl+D) passent par le JSON du contrôle ; « To front » et « To back » changent l'ordre.
+- Ce qui n'y est pas : plusieurs contrôles sélectionnés à la fois, le contenu des tableaux, onglets et menus.
 
 ## Organisation
 

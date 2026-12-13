@@ -47,8 +47,9 @@ export class Control {
         // its listener gives one, event.menu.
         this.contextMenu = null;
         // Is what it contains being designed? While the desktop is edited, a left click on it or on a control inside
-        // it selects that control (desktop.selection) instead of using it; a click on the control already selected
-        // uses it. False by default; an editor sets it on the window it builds. Not written in JSON.
+        // it selects that control (desktop.selection) and never uses it: put the desktop in use to try it. A click
+        // does not bring a control in front of the others either: their order is part of the design.
+        // False by default; an editor sets it on the window it builds. Not written in JSON.
         this.selecting = false;
         // The action each of its events calls, by its name: { click: 'startGame' } (actions.js). Called after the
         // method of the control and its listeners. Written in JSON, which is what it is for: a function is not.

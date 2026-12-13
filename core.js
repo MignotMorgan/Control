@@ -68,6 +68,13 @@ export class Desktop {
      */
     editing = true;
     /**
+     * The shortcuts of the program itself, which belong to no control: a function that receives the keys
+     * { key, shift, ctrl, alt, meta } and returns what to do, a function, or null. Asked for a key that neither the
+     * control that has the focus nor a menu of its window uses, and not while a modal window waits.
+     *     desktop.shortcut = keys => keys.ctrl && keys.key === 'z' ? undo : null;
+     */
+    shortcut = null;
+    /**
      * The listeners of the desktop: desktop.events.on('select', (desktop, control, before) => …) is told when the
      * selected control changes, and on('remove', (desktop, control, event) => …) before the Delete key removes it.
      */
@@ -144,6 +151,7 @@ export class Desktop {
         Object.assign(this.#transformation, initialTransformation());
         this.#focus = null;
         this.#selection = null;
+        this.shortcut = null;
         this.events.clear();
         this.popup = null;
         this.editing = true;

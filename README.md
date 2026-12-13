@@ -449,7 +449,7 @@ Core.selection = screen.find('play');          // the code selects too, any cont
 | What the user does | What happens |
 |---|---|
 | A left click on a control of the screen | it is selected and outlined; it is not pressed, and no control has the focus |
-| A second click on the selected control | the control is used as usual |
+| A second click on the selected control | nothing more: a control being designed is never used by a click |
 | The right button | selects too, then moves and resizes as it does in edit mode |
 | The arrows | move the selected control by one pixel, ten with Shift, if `canMove` is true |
 | Delete | tells `remove` with `{ cancel: false }`, then removes the control unless a listener refused |
@@ -461,7 +461,10 @@ Core.selection = screen.find('play');          // the code selects too, any cont
 - The keys act on the selection only while no control has the focus; a click elsewhere gives the keys back.
 - The control tells `select` and `deselect`; the desktop tells `select` and `remove` through `Core.events`.
 - `selecting` and the selection are not written in JSON.
-- In use (`editing` false), the mouse selects nothing.
+- In use (`editing` false), the mouse selects nothing: that is how a screen is tried.
+- A click does not bring a control in front of the others: their order is part of the design.
+- `Core.shortcut = keys => …` gives the program its own shortcuts (undo, copy): a function that returns what to do
+  for a key, or null. It is asked for the keys that the control with the focus and the menus do not use.
 
 ### The editor of the demos
 
@@ -480,7 +483,9 @@ Core.selection = screen.find('play');          // the code selects too, any cont
   palette, and the panel shows what its `writeState()` gives. Nothing in the editor names a type.
 - A value the control refuses (a text where a number is expected) changes nothing.
 - The three actions of the demo (`showMessage`, `showInTitle`, `emptyTitle`) are examples: a game declares its own.
-- What is not there: undo, copy and paste, several controls selected at once.
+- Undo and redo (Ctrl+Z, Ctrl+Y) keep up to 50 states of the screen, as JSON; copy, paste and duplicate (Ctrl+C,
+  Ctrl+V, Ctrl+D) go through the JSON of the control; "To front" and "To back" change the order.
+- What is not there: several controls selected at once, the content of tables, tabs and menus.
 
 ## How it is organised
 

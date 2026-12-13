@@ -578,7 +578,7 @@ export class Dispatcher {
     /**
      * What a control of the window does with this key as a shortcut (Keyboard.shortcut), or null. The window is the
      * one of the control that has the focus; without a focus, the window in front. The controls that cannot be
-     * used are not asked.
+     * used are not asked. If none takes it, the program is asked (desktop.shortcut).
      */
     #shortcut(keys){
         const desktop = this.#desktop;
@@ -588,7 +588,6 @@ export class Dispatcher {
             const windows = desktop.controls.filter(control => control !== desktop.dragDropManager.label);
             form = windows.length === 0 ? null : windows.at(-1);
         }
-        if(form === null || form === undefined) return null;
         const ask = control => {
             const keyboard = control.input === null ? null : control.input.keyboard;
             if(keyboard !== null && keyboard !== undefined && typeof keyboard.shortcut === 'function'){
@@ -602,7 +601,11 @@ export class Dispatcher {
             }
             return null;
         };
-        return ask(form);
+        const found = form === null || form === undefined ? null : ask(form);
+        if(found !== null) return found;
+        if(typeof desktop.shortcut !== 'function' || desktop.modal !== null) return null;
+        const own = desktop.shortcut(keys);
+        return typeof own === 'function' ? own : null;
     }
 
     /** The control that answers for the menu of this one: itself or the first that contains it, with a menu or hearing contextMenu. */
@@ -692,9 +695,10 @@ export class Dispatcher {
         const mouse = this.#desktop.mouse;
         mouse.swallowed = false;
         const selectable = mousehover.control === null ? null : this.#selectable(mousehover.control);
-        if(selectable !== null && this.#desktop.selection !== selectable){
+        if(selectable !== null){
             // A control being designed: the click selects it, and the keys go to the selection. The press does nothing
-            // else, unless it grabs a window by its title bar or an edge.
+            // else, unless it grabs a window by its title bar or an edge. The control is never used by a click, even
+            // once selected: its button would act in the middle of the design. The desktop in use tries it.
             this.#desktop.focus = null;
             if(selectable.form.raise) selectable.form.toFront();
             this.#desktop.selection = selectable;

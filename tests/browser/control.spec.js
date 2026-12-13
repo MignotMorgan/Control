@@ -415,8 +415,8 @@ test.describe('with the mouse', () => {
         expect(types).toBeGreaterThan(10);
 
         // A row of the palette is dragged onto the screen: the control is created where it is dropped, and selected.
-        // 'button' is the third row, at (100, 234); the screen's inside starts at (271, 52).
-        await page.mouse.move(100, 234);
+        // 'button' is the third row, at (100, 324); the screen's inside starts at (271, 52).
+        await page.mouse.move(100, 324);
         await page.mouse.down();
         await page.mouse.move(300, 300, { steps: 4 });
         await page.mouse.move(471, 302, { steps: 4 });
@@ -566,6 +566,82 @@ test.describe('with the mouse', () => {
         await page.mouse.click(...await at('tools', 'try'));
         await page.mouse.click(350, 130);
         expect(await state()).toMatchObject({ title: 'play: done', modal: false, play: { click: 'showInTitle' } });
+    });
+
+    test('the editor: undo and redo, copy, paste and duplicate, and the order of the controls', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined || tools === undefined) return null;
+            const play = screen.find('play');
+            return { children: screen.children.map(c => c.id), selected: Core.selection === null ? null : Core.selection.id,
+                play: play === null ? null : [play.inside.x, play.inside.y], status: tools.find('status').text };
+        });
+        const tool = id => page.evaluate(async id => {
+            const { Core } = await import('/core.js');
+            const button = Core.controls.find(c => c.id === 'tools').find(id);
+            return [button.absolute.x + button.form.inside.x + 12, button.absolute.y + button.form.inside.y + 12];
+        }, id);
+        const START = ['title', 'play', 'sound', 'levels'];
+        await expect.poll(async () => (await state())?.children).toEqual(START);
+        await expect.poll(async () => (await tool('undo'))[1]).toBeGreaterThan(100);
+
+        // A click, even a second one, only selects: the button does not act, and the order is left alone.
+        await page.mouse.click(350, 130);
+        await page.mouse.click(350, 130);
+        const modal = await page.evaluate(async () => (await import('/core.js')).Core.modal !== null);
+        expect(modal).toBe(false);
+        expect(await state()).toMatchObject({ children: START, selected: 'play' });
+
+        // Moved by the arrows, then undone and redone with the keyboard: the control stays selected.
+        await page.keyboard.press('Shift+ArrowRight');
+        await expect.poll(async () => (await state()).play).toEqual([30, 60]);
+        // The state is noted at the next frame.
+        await page.waitForTimeout(100);
+        await page.keyboard.press('Control+z');
+        expect(await state()).toMatchObject({ play: [20, 60], selected: 'play', status: 'Undone.' });
+        await page.keyboard.press('Control+y');
+        expect(await state()).toMatchObject({ play: [30, 60], selected: 'play', status: 'Redone.' });
+        await page.keyboard.press('Control+z');
+        await page.keyboard.press('Control+z');
+        expect(await state()).toMatchObject({ play: [20, 60], status: 'Nothing to undo.' });
+
+        // Duplicated, copied and pasted: new ids, each a step further.
+        await page.keyboard.press('Control+d');
+        expect(await state()).toMatchObject({ children: [...START, 'button1'], selected: 'button1' });
+        await page.keyboard.press('Control+c');
+        await page.keyboard.press('Control+v');
+        await page.mouse.click(...await tool('paste'));
+        expect(await state()).toMatchObject({ children: [...START, 'button1', 'button2', 'button3'], selected: 'button3' });
+        const places = await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            return ['button1', 'button2', 'button3'].map(id => [screen.find(id).inside.x, screen.find(id).inside.y, screen.find(id).text, screen.find(id).actions.click]);
+        });
+        expect(places).toEqual([[36, 76, 'Play', 'showMessage'], [52, 92, 'Play', 'showMessage'], [68, 108, 'Play', 'showMessage']]);
+
+        // The order: to the back, to the front, with the buttons.
+        await page.mouse.click(...await tool('back'));
+        expect((await state()).children).toEqual(['button3', ...START, 'button1', 'button2']);
+        await page.mouse.click(...await tool('front'));
+        expect((await state()).children).toEqual([...START, 'button1', 'button2', 'button3']);
+
+        // Removed by the Delete key, and brought back by "Undo".
+        await page.keyboard.press('Delete');
+        await expect.poll(async () => (await state()).children).toEqual([...START, 'button1', 'button2']);
+        await page.waitForTimeout(100);
+        await page.mouse.click(...await tool('undo'));
+        expect((await state()).children).toEqual([...START, 'button1', 'button2', 'button3']);
+        await page.mouse.click(...await tool('redo'));
+        expect((await state()).children).toEqual([...START, 'button1', 'button2']);
+
+        // While the screen is tried, the shortcuts of the editor rest.
+        await page.mouse.click(...await tool('try'));
+        await page.keyboard.press('Control+z');
+        expect((await state()).children).toEqual([...START, 'button1', 'button2']);
     });
 
     test('the right click: the menu of the table when the desktop is in use, the move when it is edited', async ({ page }) => {

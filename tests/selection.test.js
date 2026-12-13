@@ -74,13 +74,13 @@ describe('The selection of a control to design', () => {
         assert.deepEqual(told, [[true, 'child', null], [true, 'panel', 'child'], [true, null, 'panel']]);
         assert.equal(calls.at(-1), 'panel deselect');
     });
-    it('a click on the selected control uses it', () => {
+    it('a click on the selected control does not use it either', () => {
         scene();
         click(...CHILD);
         calls.length = 0;
         click(...CHILD);
-        assert.deepEqual(calls, ['child down', 'child up']);
-        assert.deepEqual([Core.selection, Core.focus], [child, child]);
+        assert.deepEqual(calls, []);
+        assert.deepEqual([Core.selection, Core.focus], [child, null]);
     });
     it('a click outside the control that selects is an ordinary click, and keeps the selection', () => {
         scene();
@@ -141,6 +141,16 @@ describe('The selection of a control to design', () => {
         assert.equal(Core.selection, null);
         Core.selection = null;
         assert.equal(told, 0, 'reset removes the listeners of the desktop');
+    });
+    it('in a control that selects, a click does not change the order of the controls', () => {
+        scene();
+        const first = createControl(panel, 'first', 150, 30, 50, 50, { canMove: true });
+        assert.deepEqual(panel.children.map(control => control.id), ['child', 'first']);
+        child.focus();
+        assert.deepEqual(panel.children.map(control => control.id), ['child', 'first'], 'child stays behind');
+        panel.selecting = false;
+        child.focus();
+        assert.deepEqual(panel.children.map(control => control.id), ['first', 'child'], 'elsewhere, it comes in front');
     });
     it('selecting is not written in JSON', () => {
         scene();
@@ -219,6 +229,36 @@ describe('The keys of the selection', () => {
         assert.equal(dispatcher.acceptsKey(keys('Delete')), false);
         dispatcher.keyDown(keys('Delete'));
         assert.equal(Core.selection, child);
+    });
+});
+
+describe('The shortcuts of the program (desktop.shortcut)', () => {
+    it('asked for a key nobody uses; what it returns is done', () => {
+        scene();
+        const asked = [];
+        let done = 0;
+        Core.shortcut = pressed => { asked.push(pressed.key); return pressed.ctrl && pressed.key === 'z' ? () => done++ : null; };
+        assert.equal(dispatcher.acceptsKey(keys('z', { ctrl: true })), true);
+        assert.equal(dispatcher.keyDown(keys('z', { ctrl: true })), true);
+        assert.equal(dispatcher.keyDown(keys('q', { ctrl: true })), false);
+        assert.equal(done, 1);
+        assert.ok(asked.includes('q'));
+    });
+    it('the control that has the focus keeps the keys it uses', () => {
+        scene();
+        let done = 0;
+        Core.shortcut = () => () => done++;
+        other.focus();
+        other.keyboard.accepts = () => true;
+        dispatcher.keyDown(keys('z', { ctrl: true }));
+        assert.equal(done, 0);
+    });
+    it('none by default, and reset removes it', () => {
+        scene();
+        assert.equal(Core.shortcut, null);
+        Core.shortcut = () => null;
+        Core.reset();
+        assert.equal(Core.shortcut, null);
     });
 });
 

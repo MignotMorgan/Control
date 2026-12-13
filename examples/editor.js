@@ -10,6 +10,9 @@
  *     shows what its writeState gives.
  *   - The lines "on click", "on change"… name the action an event calls (control.actions, actions.js). The
  *     program declares its actions (Actions.register); the editor only writes their names, which are saved.
+ *   - Undo and redo (Ctrl+Z, Ctrl+Y) go back through the states of the screen, kept as JSON after each change.
+ *     Copy, paste and duplicate (Ctrl+C, Ctrl+V, Ctrl+D) go through the JSON of the control too. "To front" and
+ *     "To back" change which control covers the others: a click does not.
  *   - "Save" writes the screen in the browser as JSON; "Open" reads it; the page opens what was saved.
  *   - "Try the screen" puts the desktop in use: the controls work, nothing is selected.
  *
@@ -24,6 +27,7 @@ import { Actions } from '../actions.js';
 import { Events } from '../events.js';
 import { Dialog } from '../Controls/controldialog.js';
 import { FactoryDropDown } from '../Controls/controldropdown.js';
+import { matchesShortcut } from '../Controls/controlmenu.js';
 import { Factory } from '../factory.js';
 import { byUser, nudge } from '../transformation.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
@@ -109,24 +113,29 @@ function show(next){
 function freeId(type){
     for(let n = 1; ; n++) if(screen.find(type + n) === null) return type + n;
 }
-/** Creates a control of this type at (x, y) in parent, and selects it. The JSON is the way that works for every type. */
-function create(parent, type, x, y){
-    if(!TYPES.includes(type)) return null;
+/** Creates in parent the control this JSON describes, and selects it. The JSON is the way that works for every type. */
+function insert(parent, json, done){
     let control;
     try{
-        control = Controls.fromJSON({ type, x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)), width: 140, height: 32, ...START[type], id: freeId(type) });
+        control = Controls.fromJSON(json);
     } catch(error){
-        say("Cannot create " + type + ": " + error.message);
+        say("Cannot create " + json.type + ": " + error.message);
         return null;
     }
     // Movable before it is added: a fixed control would go behind the movable ones.
     control.canMove = true;
-    if(!parent.add(control)){ control.dispose(); return null; }
+    if(!parent.add(control)){ control.dispose(); say("It does not fit there."); return null; }
     prepare(control);
     Core.focus = null;
     Core.selection = control;
-    say("Added " + control.id + ".");
+    say(done + " " + control.id + ".");
+    record();
     return control;
+}
+/** Creates a control of this type at (x, y) in parent. */
+function create(parent, type, x, y){
+    if(!TYPES.includes(type)) return null;
+    return insert(parent, { type, x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)), width: 140, height: 32, ...START[type], id: freeId(type) }, "Added");
 }
 /** An empty screen. */
 function blank(){
@@ -143,16 +152,121 @@ function starter(){
     put(window, new FactoryList(), [240, 20, 180, 160], { id: 'levels', items: ["Forest", "Desert", "Mountain", "Island"] });
     return window;
 }
+/** Takes out of the JSON of a control, and of what it contains, what the editor set to design it. */
+function clean(json){
+    for(const name of EDITOR_ONLY) delete json[name];
+    (json.children ?? []).forEach(clean);
+    return json;
+}
 /** The JSON of the screen, without what the editor set to design it. */
 function written(){
     const json = Controls.toJSON(screen);
-    const clean = control => {
-        for(const name of EDITOR_ONLY) delete control[name];
-        (control.children ?? []).forEach(clean);
-    };
     clean(json.control);
     return json;
 }
+
+// --- Undo and redo: the states of the screen, as texts of JSON ---
+
+const HISTORY = 50;
+const history = [];
+let position = -1;
+// The selected control was moved, resized or removed: its new state is noted once the gesture is over.
+let changed = false;
+/** Notes the state of the screen, if it is not the one already noted. What could be redone is forgotten. */
+function record(){
+    changed = false;
+    if(screen === null) return;
+    const state = JSON.stringify(written());
+    if(state === history[position]) return;
+    history.splice(position + 1);
+    history.push(state);
+    if(history.length > HISTORY) history.shift();
+    position = history.length - 1;
+}
+/** Shows the noted state again, and selects the control that was selected, found by its id. */
+function restore(){
+    const selected = Core.selection === null ? null : Core.selection === screen ? screen : Core.selection.id;
+    show(Controls.fromJSON(JSON.parse(history[position])));
+    if(selected === screen) Core.selection = screen;
+    else if(selected !== null && selected !== "") Core.selection = screen.find(selected);
+}
+function undo(){
+    if(changed) record();
+    if(position <= 0){ say("Nothing to undo."); return; }
+    position--;
+    restore();
+    say("Undone.");
+}
+function redo(){
+    if(changed) record();
+    if(position >= history.length - 1){ say("Nothing to redo."); return; }
+    position++;
+    restore();
+    say("Redone.");
+}
+
+// --- Copy, paste, duplicate, order ---
+
+/** The selected control, if it is one of the screen and not the screen itself; null, with a word, otherwise. */
+function chosen(){
+    const control = Core.selection;
+    if(control !== null && control !== screen && control.desktop !== null) return control;
+    say("Select a control of the screen first.");
+    return null;
+}
+/** Gives the JSON of a control, and of what it contains, ids that the screen does not have yet. */
+function rename(json, taken = new Set()){
+    let n = 1;
+    while(screen.find(json.type + n) !== null || taken.has(json.type + n)) n++;
+    json.id = json.type + n;
+    taken.add(json.id);
+    (json.children ?? []).forEach(child => rename(child, taken));
+    return json;
+}
+let clipboard = null;
+function copy(){
+    const control = chosen();
+    if(control === null) return;
+    clipboard = clean(control.write());
+    say("Copied " + control.id + ".");
+}
+/** Creates the copied control again, a little lower and to the right, beside the selected control or in the screen. */
+function paste(){
+    if(clipboard === null){ say("Nothing is copied."); return; }
+    const selected = Core.selection;
+    const parent = selected !== null && selected !== screen && selected.parent !== null ? selected.parent : screen;
+    // Each paste a step further than the one before.
+    clipboard.x += 16;
+    clipboard.y += 16;
+    insert(parent, rename(JSON.parse(JSON.stringify(clipboard))), "Pasted");
+}
+function duplicate(){
+    const control = chosen();
+    if(control === null) return;
+    const json = clean(control.write());
+    json.x += 16;
+    json.y += 16;
+    insert(control.parent, rename(json), "Duplicated as");
+}
+/** Puts the selected control in front of those of its parent, or behind them. */
+function order(front){
+    const control = chosen();
+    if(control === null) return;
+    const children = control.parent.children;
+    children.splice(children.indexOf(control), 1);
+    if(front) children.push(control);
+    else children.unshift(control);
+    say(control.id + (front ? " is in front." : " is behind."));
+    record();
+}
+
+// The shortcuts of the editor, while the screen is edited. A text field of the panel keeps its own (Ctrl+Z, Ctrl+C…).
+const SHORTCUTS = [["Ctrl+Z", undo], ["Ctrl+Y", redo], ["Ctrl+Shift+Z", redo], ["Ctrl+C", copy], ["Ctrl+V", paste], ["Ctrl+D", duplicate]];
+Core.shortcut = keys => {
+    if(!Core.editing) return null;
+    const found = SHORTCUTS.find(([shortcut]) => matchesShortcut(shortcut, keys));
+    return found === undefined ? null : found[1];
+};
 function save(){
     say(storage.set(SAVED, written()) ? "Saved in this browser." : "The browser refused to save.");
 }
@@ -173,14 +287,25 @@ function open(){
 // The tools: the file, the palette
 // ---------------------------------------------------------------------------------------------------------------
 
-const tools = new FactoryWindow().create(20, 20, 230, 560);
+const tools = new FactoryWindow().create(20, 20, 230, 640);
 tools.id = 'tools';
 tools.title = "Tools";
 tools.closable = false;
-const tool = (text, id, action) => Object.assign(put(tools, new FactoryButton(), [0, 0, 100, 30], { dock: 'top', id, text }), { onClick: action });
-tool("New", 'new', () => { show(blank()); say("A new screen."); });
-tool("Open", 'open', open);
+// A button of the tools does its work, then gives the keys back to the selection: Delete and the arrows go on.
+const handing = action => () => { action(); Core.focus = null; };
+const tool = (text, id, action) => Object.assign(put(tools, new FactoryButton(), [0, 0, 100, 30], { dock: 'top', id, text }), { onClick: handing(action) });
+tool("New", 'new', () => { show(blank()); record(); say("A new screen."); });
+tool("Open", 'open', () => { if(open()) record(); });
 tool("Save", 'save', save);
+/** Two buttons side by side, in a row docked at the top. */
+function pair(...buttons){
+    const row = put(tools, new Factory(), [0, 0, 228, 30, 0], { dock: 'top', canFocus: false, clip: true });
+    buttons.forEach(([text, id, action], index) =>
+        Object.assign(put(row, new FactoryButton(), [index * 114, 0, 114, 30], { id, text }), { onClick: handing(action) }));
+}
+pair(["Undo", 'undo', undo], ["Redo", 'redo', redo]);
+pair(["Copy", 'copy', copy], ["Paste", 'paste', paste]);
+pair(["To front", 'front', () => order(true)], ["To back", 'back', () => order(false)]);
 const trial = put(tools, new FactoryCheckBox(), [0, 0, 100, 30], { dock: 'top', id: 'try', text: "Try the screen" });
 trial.onChange = () => {
     Core.editing = !trial.checked;
@@ -215,6 +340,8 @@ holder.customTheme().background.rectangle.lineWidth = 0;
 let sheet = null;
 let rows = [];
 const place = () => {
+    // The gesture on the selected control is over: its state is noted, to be undone.
+    if(changed && Core.transformation.control === null) record();
     if(sheet === null) return;
     const hidden = Math.max(0, sheet.size.height - holder.size.height);
     bar.max = hidden;
@@ -281,6 +408,7 @@ function apply(control, key, value){
     } catch(error){
         say(key + ": " + error.message);
     }
+    record();
 }
 /** Shows in each line the value the control has now; not in the field being typed in, unless all is true. */
 function refresh(all = false){
@@ -296,7 +424,7 @@ function refresh(all = false){
         else if((all || Core.focus !== row.editor) && row.editor.text !== shown(row.kind, value)) row.editor.setText(shown(row.kind, value));
     }
 }
-const follow = () => refresh();
+const follow = () => { changed = true; refresh(); };
 /** Builds the lines of the panel for this control, or its help if nothing is selected. */
 function build(control){
     if(sheet !== null) sheet.dispose();
@@ -358,10 +486,14 @@ Core.events.on('select', (desktop, control, before) => {
     build(control);
 });
 // The screen itself is not removed by the Delete key: "New" empties it.
-Core.events.on('remove', (desktop, control, event) => { if(control === screen) event.cancel = true; });
+Core.events.on('remove', (desktop, control, event) => {
+    if(control === screen) event.cancel = true;
+    else changed = true;
+});
 
 build(null);
 if(!open()){
     show(starter());
     say("Drag a type onto the screen.");
 }
+record();
