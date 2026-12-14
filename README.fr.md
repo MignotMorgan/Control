@@ -171,7 +171,8 @@ bar.menus = [{ text: "Fichier", items: [{ text: "Nouveau", onClick: () => {} }, 
   choisissez-en d'autres. Pour un menu sans barre : `findShortcut(menu.items, keys)`, ou la pièce `Keyboard.shortcut(keys)` d'un contrôle.
 - Un élément peut nommer une action au lieu de porter une fonction : `{ text: "Enregistrer", action: 'save' }`. Elle est
   appelée après `onClick`, avec le contrôle pour lequel le menu s'est ouvert (la barre de menus, ou le contrôle du
-  clic droit) et l'élément. Le nom est écrit en JSON avec la barre de menus : voir « Les actions » plus bas.
+  clic droit), le texte que l'élément lui donne (`value: 'options'`, undefined s'il n'y en a pas) et l'élément. Le
+  nom et le texte sont écrits en JSON avec la barre de menus : voir « Les actions » plus bas.
 - Pas encore là : les icônes, les coches dans les menus.
 
 ## Boîtes de dialogue, fenêtres modales et liste déroulante
@@ -218,6 +219,7 @@ tabs.onChange = () => console.log(tabs.selectedPage.title);
 - Seule la page choisie est affichée et utilisable ; Tab parcourt la barre et cette page seulement.
 - `selectedIndex`, `selectedPage`, `select(index)`, `pages`, `removePage(index)` ; un titre se change par `page.title = "…"`.
 - Au clavier, quand la barre a le focus : Gauche, Droite, Début et Fin.
+- Pendant qu'ils sont dessinés dans un éditeur, un appui sur un titre affiche sa page sans appeler `onChange()`.
 - Trop d'onglets pour la largeur : ils se la partagent, et leurs titres sont coupés.
 - Pas encore là : une croix pour fermer un onglet, une barre qui défile, une barre en bas ou sur le côté.
 
@@ -433,21 +435,29 @@ laquelle chacun de ses événements appelle :
 ```js
 import { Actions } from './actions.js';
 
-Actions.register('startGame', (control, ...values) => game.start());   // le programme : ce qui peut être fait
+Actions.register('startGame', control => game.start());                // le programme : ce qui peut être fait
 button.actions = { click: 'startGame' };                               // l'écran : qui le fait, écrit en JSON
+
+// Une action pour plusieurs boutons : l'écran lui donne un texte.
+Actions.register('openScreen', (control, value) => game.open(value));
+options.actions = { click: { action: 'openScreen', value: 'options' } };
+credits.actions = { click: { action: 'openScreen', value: 'credits' } };
 ```
 
-- Quand le bouton annonce `click`, sa méthode est appelée (`onClick`), puis ses abonnés, puis l'action, avec le
-  contrôle et ce que l'événement donne.
+- Quand le bouton annonce `click`, sa méthode est appelée (`onClick`), puis ses abonnés, puis l'action.
+- Une action reçoit toujours `(control, value, ...values)` : le contrôle, le texte que l'écran donne (undefined
+  s'il n'y en a pas), puis ce que l'événement donne. **Changé** : avant, ce que l'événement donne venait juste
+  après le contrôle ; une action qui le lit le prend maintenant une place plus loin.
+- La valeur est un texte ; une action qui veut un nombre le convertit. `Actions.named(entry)` lit les deux
+  écritures : `{ action, value }`, ou null.
 - Tout événement peut avoir une action : `{ change: 'setSound' }` sur une case à cocher, `{ closed: 'backToMenu' }`
   sur une fenêtre.
 - Un nom qui n'est pas déclaré ne fait rien : un écran dessiné avant le programme s'ouvre quand même ;
   `Actions.has(name)` dit ce qui manque. Déclarez les actions avant que l'utilisateur puisse cliquer.
 - `actions` est vide par défaut, et rien n'est alors écrit. Un événement qui n'existe pas est refusé à la lecture.
-- Les éléments d'un menu nomment aussi des actions : `{ text: "Quitter", action: 'quit' }`, appelée avec la barre de
-  menus et l'élément.
-- Pas encore là : des valeurs données à l'action par l'écran (« ouvrir l'écran X »). L'action reçoit le contrôle,
-  donc elle peut lire son id.
+- Les éléments d'un menu nomment aussi des actions : `{ text: "Options", action: 'openScreen', value: 'options' }`,
+  appelée avec la barre de menus, la valeur et l'élément.
+- Pas encore là : une valeur qui n'est pas un texte (un nombre, une liste), et plusieurs valeurs.
 
 ## Concevoir un écran : la sélection
 
@@ -511,7 +521,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Palette | liste tous les types ; un type se glisse sur l'écran, ou s'ajoute par un bouton | `Controls.types`, `list.dragRows`, `Controls.fromJSON` |
 | Écran | la fenêtre en cours de conception | `selecting`, `Core.selection` |
 | Propriétés | une ligne par valeur du contrôle sélectionné : texte, nombre, case à cocher, liste de textes | `writeState()` pour montrer, `readState()` pour appliquer |
-| Actions | une ligne « on click », « on change »… par événement du contrôle : une liste des actions déclarées | `control.actions`, `Actions.names` |
+| Actions | une ligne « on click », « on change »… par événement du contrôle : une liste des actions déclarées ; dessous, une ligne « its value » : le texte donné à l'action | `control.actions`, `Actions.names` |
 | Contenu | un bouton « Edit… » pour ce qui contient plus qu'une valeur : il s'ouvre comme un texte dans une fenêtre « Content » | `Editor/content.js`, `readState()` |
 | Enregistrer, Ouvrir | l'écran dans le navigateur, rouvert au retour sur la page | `Controls.toJSON`, `storage` |
 | Essayer l'écran | les contrôles servent au lieu d'être sélectionnés | `Core.editing = false` |
@@ -522,6 +532,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   essayée ainsi.
 - Une valeur que le contrôle refuse (un texte là où un nombre est attendu) ne change rien.
 - Les trois actions de la démo (`showMessage`, `showInTitle`, `emptyTitle`) sont des exemples : un jeu déclare les siennes.
+  `showMessage` affiche le texte tapé dans « its value ». Une valeur tapée sans action choisie n'est pas gardée.
 - Annuler et refaire (Ctrl+Z, Ctrl+Y) gardent jusqu'à 50 états de l'écran, en JSON ; copier, coller et dupliquer
   (Ctrl+C, Ctrl+V, Ctrl+D) passent par le JSON du contrôle ; « To front » et « To back » changent l'ordre. Sur un Mac,
   Cmd fait ce que fait Ctrl.
@@ -530,13 +541,14 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Contrôle | Le texte | Exemple |
 |---|---|---|
 | Arbre | une ligne par nœud ; deux espaces de plus au début la mettent sous la ligne du dessus | `Armes` puis `  Épée` |
-| Barre de menus | pareil : un menu, puis ses éléments. Un élément s'écrit `Texte = action \| raccourci` ; une ligne de `-` est un trait de séparation ; les lignes sous un élément sont son sous-menu | `  Nouveau = newGame \| Ctrl+N` |
+| Barre de menus | pareil : un menu, puis ses éléments. Un élément s'écrit `Texte = action : valeur \| raccourci`, l'action, la valeur et le raccourci étant facultatifs ; une ligne de `-` est un trait de séparation ; les lignes sous un élément sont son sous-menu | `  Options = openScreen : options \| Ctrl+O` |
 | Onglets | une ligne par page : son titre. Une ligne de plus ajoute une page vide, une ligne de moins retire la dernière | `Son` |
 | Tableau | la première ligne donne les titres des colonnes, puis une ligne par rangée, avec `\|` entre les cases | `Épée \| 12` |
 
 - Les pages des onglets reçoivent les types qu'on y dépose, comme la fenêtre. Pendant que l'écran est en édition, un
-  clic sur un titre sélectionne les onglets : la page affichée se choisit par la ligne `selectedIndex` du panneau
-  (0 est la première).
+  clic sur un titre sélectionne les onglets et affiche cette page, pour la remplir ; `onChange()` et les actions ne
+  sont pas appelés. C'est le seul cas où un clic fait plus que sélectionner : une pièce `Mouse` dit quoi avec
+  `designDown()`, vide par défaut.
 - Dans un tableau, une colonne garde sa largeur et sa clé quand son titre change ; une case qui est un nombre reste
   un nombre. Pour écrire `|` dans une case, ou `=` et `|` dans le texte d'un élément de menu : `\|` et `\=`.
 - Ce qui n'y est pas : plusieurs contrôles sélectionnés à la fois ; choisir une page par un clic en édition ; les

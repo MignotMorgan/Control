@@ -28,7 +28,8 @@ Controls.register(FactoryGauge);
 // --- 2. The actions of this program: what the controls of a screen can call, by name. ---
 
 let editor = null;
-Actions.register('showMessage', control => { Dialog.message('The control "' + control.id + '" called its action.', { title: "Action" }); });
+// An action receives the control, then the text the screen gives it ("its value" in the editor), if any.
+Actions.register('showMessage', (control, value) => { Dialog.message(value ?? 'The control "' + control.id + '" called its action.', { title: "Action" }); });
 Actions.register('showInTitle', control => {
     const value = 'checked' in control ? (control.checked ? "on" : "off") : 'value' in control ? String(control.value) : 'selectedIndex' in control ? String(control.selectedIndex) : "done";
     editor.screen.title = control.id + ": " + value;

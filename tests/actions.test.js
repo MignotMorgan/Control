@@ -33,6 +33,12 @@ describe('Actions: the names a program declares', () => {
         assert.throws(() => Actions.register(3, () => {}), /name must be a text/);
         assert.throws(() => Actions.register('start', 'go'), /must be a function/);
     });
+    it('named reads what an event names: a name alone, or a name and a text', () => {
+        assert.deepEqual(Actions.named('start'), { action: 'start', value: undefined });
+        assert.deepEqual(Actions.named({ action: 'open', value: 'options' }), { action: 'open', value: 'options' });
+        assert.deepEqual(Actions.named({ action: 'open', value: '' }), { action: 'open', value: undefined });
+        assert.deepEqual([Actions.named(''), Actions.named(null), Actions.named(undefined), Actions.named(3), Actions.named({ value: 'x' }), Actions.named({ action: '' })], [null, null, null, null, null, null]);
+    });
     it('run calls the action with the control and the values; an unknown name does nothing', () => {
         scene();
         Actions.register('start', (control, a, b) => calls.push([control.id, a, b]));
@@ -68,11 +74,25 @@ describe('The actions of a control', () => {
     });
     it('the action alone is called, and receives what the event tells', () => {
         scene();
-        Actions.register('moved', (control, before) => calls.push([control.id, before]));
+        Actions.register('moved', (control, value, before) => calls.push([control.id, value, before]));
         button.actions = { move: 'moved' };
         button.notify('move', { x: 1, y: 2 });
         button.notify('resize', { width: 1, height: 2 });
-        assert.deepEqual(calls, [['play', { x: 1, y: 2 }]]);
+        assert.deepEqual(calls, [['play', undefined, { x: 1, y: 2 }]]);
+    });
+    it('the value the screen gives comes after the control, before what the event tells: one action serves two buttons', () => {
+        scene();
+        const other = Object.assign(new FactoryButton().create(20, 60, 100, 24), { id: 'credits' });
+        form.add(other);
+        Actions.register('open', (control, value, ...told) => calls.push([control.id, value, told.length]));
+        button.actions = { click: { action: 'open', value: 'options' }, move: { action: 'open', value: 'moved' } };
+        other.actions = { click: { action: 'open', value: 'credits' }, resize: { action: 'open' } };
+        button.notify('click');
+        other.notify('click');
+        button.notify('move', { x: 1, y: 2 });
+        other.notify('resize', { width: 1, height: 2 });
+        assert.deepEqual(calls, [['play', 'options', 0], ['credits', 'credits', 0], ['play', 'moved', 1], ['credits', undefined, 1]]);
+        assert.equal(button.hears('click'), true);
     });
     it('a check box calls the action of change', () => {
         scene();
@@ -143,6 +163,32 @@ describe('The actions in JSON', () => {
         assert.throws(() => Controls.fromJSON({ ...json, actions: 'start' }), /"actions" must be an object/);
         assert.throws(() => Controls.fromJSON({ ...json, actions: { clik: 'start' } }), /unknown event "clik"/);
         assert.throws(() => Controls.fromJSON({ ...json, actions: { click: 3 } }), /must be a text/);
+    });
+    it('an action with its value is written and read; the control keeps its own copy', () => {
+        scene();
+        Actions.register('open', (control, value) => calls.push([control.id, value]));
+        const given = { action: 'open', value: 'options' };
+        button.actions = { click: given };
+        const json = JSON.parse(JSON.stringify(button.write()));
+        assert.deepEqual(json.actions, { click: { action: 'open', value: 'options' } });
+        assert.notEqual(button.writeState().actions.click, given);
+        const again = Controls.fromJSON(json);
+        form.add(again);
+        assert.deepEqual(again.actions, { click: { action: 'open', value: 'options' } });
+        again.notify('click');
+        assert.deepEqual(calls, [['play', 'options']]);
+        const state = { actions: { click: { action: 'open', value: 'credits' } } };
+        button.readState(state);
+        assert.notEqual(button.actions.click, state.actions.click);
+        assert.deepEqual(button.actions.click, { action: 'open', value: 'credits' });
+    });
+    it('an action with a value that is not written as expected is refused', () => {
+        scene();
+        const json = button.write();
+        assert.throws(() => Controls.fromJSON({ ...json, actions: { click: { value: 'options' } } }), /must be a text, the name of the action, or/);
+        assert.throws(() => Controls.fromJSON({ ...json, actions: { click: { action: 'open', value: 3 } } }), /the value of the action of "click" must be a text/);
+        assert.throws(() => Controls.fromJSON({ ...json, actions: { click: { action: 'open', valeu: 'x' } } }), /unknown key "valeu"/);
+        assert.throws(() => Controls.fromJSON({ ...json, actions: { click: ['open'] } }), /must be a text/);
     });
     it('readState changes the actions of a control', () => {
         scene();

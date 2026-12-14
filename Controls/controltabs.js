@@ -17,6 +17,7 @@ const PADDING = 14; // on each side of the title of a tab
  *   - onChange()              : to override; called when the user chooses another tab.
  * The bar is the top border of the control: its height is given at creation (30 by default).
  * With the mouse: a press on a title. With the keyboard, when the bar has the focus: Left, Right, Home and End.
+ * While the tabs are designed in an editor, a press on a title shows its page without calling onChange().
  * Only the chosen page is shown and can be used: the tabs set the visible, enabled and dock of their pages.
  * Too many tabs for the width: they share it, and their titles are cut.
  */
@@ -143,6 +144,11 @@ export class MouseTabs extends Mouse {
     leftDown(){
         const index = this.control.tabAtMouse();
         if(index !== -1) this.control.select(index);
+    }
+    /** While the tabs are designed, a press on a title shows its page, to fill it: onChange() is not called. */
+    designDown(){
+        const index = this.control.tabAtMouse();
+        if(index !== -1) this.control.selectedIndex = index;
     }
 }
 

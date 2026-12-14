@@ -436,6 +436,42 @@ describe('ScreenEditor: the actions in the panel', () => {
         editor.undo();
         assert.deepEqual(editor.screen.find('play').actions, { click: 'quit' });
     });
+    it('under each event, the text its action receives: typed, kept when the action changes, saved, undone', () => {
+        scene();
+        const play = select('play');
+        assert.equal(line('p-on-click-value').text, '');
+        type('p-on-click-value', ' options ');
+        assert.deepEqual(play.actions, { click: { action: 'start', value: 'options' } });
+        assert.equal(line('p-on-click-value').text, 'options');
+        assert.deepEqual(editor.written().control.children[0].actions, { click: { action: 'start', value: 'options' } });
+        choose('p-on-click', 2);
+        assert.deepEqual(play.actions, { click: { action: 'quit', value: 'options' } });
+        assert.deepEqual([line('p-on-click').selectedIndex, line('p-on-click-value').text], [2, 'options']);
+        type('p-on-click-value', '');
+        assert.deepEqual(play.actions, { click: 'quit' });
+        editor.undo();
+        assert.deepEqual(editor.screen.find('play').actions, { click: { action: 'quit', value: 'options' } });
+        select('play');
+        assert.equal(line('p-on-click-value').text, 'options');
+        choose('p-on-click', 0);
+        assert.deepEqual([editor.screen.find('play').actions, line('p-on-click-value').text], [{}, '']);
+    });
+    it('a value without an action is not kept, and the editor says why', () => {
+        scene();
+        const sound = select('sound');
+        type('p-on-change-value', 'loud');
+        assert.deepEqual([sound.actions, line('p-on-change-value').text, status()], [{}, '', 'Choose an action first.']);
+    });
+    it('an action that is not declared keeps its value', () => {
+        scene();
+        const play = editor.screen.find('play');
+        play.actions = { click: { action: 'later', value: 'soon' } };
+        select('play');
+        assert.deepEqual([line('p-on-click').items.at(-1), line('p-on-click').selectedIndex, line('p-on-click-value').text], ['later (not declared)', 3, 'soon']);
+        choose('p-on-click', 3);
+        type('p-on-click-value', 'now');
+        assert.deepEqual(play.actions, { click: { action: 'later', value: 'now' } });
+    });
     it('an action that is not declared is shown as such, and kept', () => {
         scene();
         const play = editor.screen.find('play');
@@ -480,6 +516,55 @@ describe('ScreenEditor: the content of a tree, a menu bar, tabs and a table', ()
             { text: 'Empty', items: [] }]);
         assert.equal(editor.contentText(), 'File\n  New = start | Ctrl+N\n  Open | Ctrl+O\n  -\n  Recent\n    a \\= b \\| c\n  Quit = quit\nMenu\n  Two = start\nEmpty');
         assert.deepEqual(editor.written().control.children.at(-1).menus, bar.menus);
+    });
+    it('a menu bar: an item gives a value to its action after ":"; the value may hold any sign but a bare |', () => {
+        scene();
+        const bar = editor.add('menuBar');
+        bar.menus[0].items[0].value = 'old';
+        editor.setContentText('Go\n  Options = start : options | Ctrl+O\n  Say = start: a = b : c \\| d\n  One = quit\n  None = : lost\n  Odd = my\\:name : x\n  Two = start :');
+        assert.deepEqual(bar.menus, [{ text: 'Go', items: [{ text: 'Options', action: 'start', value: 'options', shortcut: 'Ctrl+O' }, { text: 'Say', action: 'start', value: 'a = b : c | d' },
+            { text: 'One', action: 'quit' }, { text: 'None' }, { text: 'Odd', action: 'my:name', value: 'x' }, { text: 'Two', action: 'start' }] }]);
+        assert.equal(editor.contentText(), 'Go\n  Options = start : options | Ctrl+O\n  Say = start : a = b : c \\| d\n  One = quit\n  None\n  Odd = my\\:name : x\n  Two = start');
+        const told = [];
+        Actions.register('start', (control, value, item) => told.push([control.id, value, item.text]));
+        runItem(bar.menus[0].items[1], bar);
+        assert.deepEqual(told, [[bar.id, 'a = b : c | d', 'Say']]);
+        assert.deepEqual(editor.written().control.children.at(-1).menus, bar.menus);
+    });
+    it('tabs: a press on a title, while they are designed, selects the tabs and shows that page; it is undone', () => {
+        scene();
+        const tabs = editor.add('tabs');
+        let changes = 0;
+        tabs.onChange = () => changes++;
+        dispatcher.frame();
+        const press = index => {
+            const title = tabs.titles()[index];
+            const x = tabs.form.inside.x + tabs.absolute.x + title.x + 5, y = tabs.form.inside.y + tabs.absolute.y + 5;
+            dispatcher.pointerMove(x, y);
+            dispatcher.pointerDown('left', x, y);
+            dispatcher.pointerUp('left', x, y);
+            dispatcher.frame();
+        };
+        select('play');
+        assert.equal(tabs.selectedIndex, 0);
+        press(1);
+        assert.deepEqual([editor.selection, tabs.selectedIndex, changes, tabs.pages[1].control.visible, tabs.pages[0].control.visible], [tabs, 1, 0, true, false]);
+        assert.equal(line('p-selectedIndex').text, '1', 'the panel follows');
+        assert.equal(editor.written().control.children.at(-1).selectedIndex, 1);
+        press(0);
+        assert.equal(tabs.selectedIndex, 0);
+        editor.undo();
+        assert.equal(editor.screen.find(tabs.id).selectedIndex, 1);
+        // In use, the same press uses the tabs: onChange is called.
+        editor.trying = true;
+        const used = editor.screen.find(tabs.id);
+        used.onChange = () => changes++;
+        const title = used.titles()[0];
+        const x = used.form.inside.x + used.absolute.x + title.x + 5, y = used.form.inside.y + used.absolute.y + 5;
+        dispatcher.pointerMove(x, y);
+        dispatcher.pointerDown('left', x, y);
+        dispatcher.pointerUp('left', x, y);
+        assert.deepEqual([used.selectedIndex, changes], [0, 1]);
     });
     it('tabs: a line for each page; the pages keep what they contain, a line more adds one, a line less removes the last', () => {
         scene();
@@ -588,7 +673,7 @@ describe('ScreenEditor: the content of a tree, a menu bar, tabs and a table', ()
     it('a menu drawn in the editor calls its actions once the screen is read by a program', () => {
         scene();
         const told = [];
-        Actions.register('start', (control, item) => told.push([control.id, item.text]));
+        Actions.register('start', (control, value, item) => told.push([control.id, item.text]));
         const bar = editor.add('menuBar');
         editor.setContentText('Game\n  Play = start');
         const json = JSON.parse(JSON.stringify(editor.written()));

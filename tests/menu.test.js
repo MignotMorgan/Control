@@ -268,8 +268,8 @@ describe('The menus and the actions', () => {
         form.remove(under);
         Actions.clear();
         told = [];
-        Actions.register('save', (control, item) => told.push(['save', control.id, item.text]));
-        Actions.register('deep', (control, item) => told.push(['deep', control.id, item.text]));
+        Actions.register('save', (control, value, item) => told.push(['save', control.id, item.text]));
+        Actions.register('deep', (control, value, item) => told.push(['deep', control.id, item.text]));
         bar = Object.assign(new FactoryMenuBar().create(), { id: 'bar', dock: 'top' });
         bar.createMenu = () => Object.assign(new FactoryMenuRecorder().create(), { id: 'popup', createSubMenu: () => new FactoryMenuRecorder().create() });
         bar.menus = [{ text: 'File', items: [{ text: 'Save', action: 'save', shortcut: 'Ctrl+S', onClick: () => told.push(['onClick']) },
@@ -297,6 +297,20 @@ describe('The menus and the actions', () => {
         actionScene();
         dispatcher.keyDown({ ...keys('s'), ctrl: true });
         assert.deepEqual(told, [['onClick'], ['save', 'bar', 'Save']]);
+    });
+    it('an item gives its value to its action, after the bar and before the item; it is written in JSON', () => {
+        actionScene();
+        Actions.register('open', (control, value, item) => told.push([control.id, value, item.text]));
+        bar.menus = [{ text: 'Go', items: [{ text: 'Options', action: 'open', value: 'options', shortcut: 'Ctrl+O' }, { text: 'Plain', action: 'open' }, { text: 'Empty', action: 'open', value: '' }] }];
+        bar.open(0);
+        bar.menu.choose(0);
+        bar.open(0);
+        bar.menu.choose(1);
+        bar.open(0);
+        bar.menu.choose(2);
+        dispatcher.keyDown({ ...keys('o'), ctrl: true });
+        assert.deepEqual(told, [['bar', 'options', 'Options'], ['bar', undefined, 'Plain'], ['bar', undefined, 'Empty'], ['bar', 'options', 'Options']]);
+        assert.deepEqual(JSON.parse(JSON.stringify(bar.write())).menus[0].items[0], { text: 'Options', action: 'open', value: 'options', shortcut: 'Ctrl+O' });
     });
     it('a menu bar read from its JSON has lost its functions, and still calls its actions', () => {
         actionScene();

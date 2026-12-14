@@ -45,20 +45,21 @@ export function findShortcut(items, keys){
 
 /**
  * What choosing a menu item does: its onClick is called, then the action it names (actions.js), with the control
- * the menu was opened for and the item.
+ * the menu was opened for, the value the item gives (item.value, undefined if none) and the item.
  */
 export function runItem(item, control){
     if(typeof item.onClick === 'function') item.onClick(item);
-    if(typeof item.action === 'string' && item.action !== '') Actions.run(item.action, control, item);
+    if(typeof item.action === 'string' && item.action !== '') Actions.run(item.action, control, typeof item.value === 'string' && item.value !== '' ? item.value : undefined, item);
 }
 
 /**
  * ControlMenu: a menu that opens over everything, at a point of the page. It is a small window of its own: it can
  * go past the window that opens it. A press elsewhere, Escape, or the choice of an item close it.
- *   - items ([])   : [{ text, onClick, action, enabled, separator, shortcut, items }]. onClick(item) is called when
- *                    the item is chosen; enabled: false fades it; separator: true draws a line instead.
- *                    action ("save"): the name of an action (actions.js), called after onClick with owner and
- *                    the item. A function is not written in JSON; a name is.
+ *   - items ([])   : [{ text, onClick, action, value, enabled, separator, shortcut, items }]. onClick(item) is
+ *                    called when the item is chosen; enabled: false fades it; separator: true draws a line instead.
+ *                    action ("save"): the name of an action (actions.js), called after onClick with owner,
+ *                    value (a text the item gives it: "options"; undefined if none) and the item. A function is
+ *                    not written in JSON; a name and a text are.
  *                    shortcut ("Ctrl+S"): written on the right of the item. The menu only shows it: a menu bar
  *                    makes the shortcuts of its menus work; elsewhere, see findShortcut().
  *                    items: the item opens a sub-menu with them, beside it, instead of being chosen.

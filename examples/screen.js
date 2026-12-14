@@ -28,7 +28,8 @@ Core.editing = false;
 Controls.register(FactoryGauge);
 
 let screen = null;
-Actions.register('showMessage', control => { Dialog.message('The control "' + control.id + '" called its action.', { title: "Action" }); });
+// An action receives the control, then the text the screen gives it ("its value" in the editor), if any.
+Actions.register('showMessage', (control, value) => { Dialog.message(value ?? 'The control "' + control.id + '" called its action.', { title: "Action" }); });
 Actions.register('showInTitle', control => {
     const value = 'checked' in control ? (control.checked ? "on" : "off") : 'value' in control ? String(control.value) : 'selectedIndex' in control ? String(control.selectedIndex) : "done";
     screen.title = control.id + ": " + value;
@@ -70,7 +71,10 @@ function read(json, name){
         inMenus(item.items);
     });
     const look = control => {
-        for(const action of Object.values(control.actions)) if(!Actions.has(action)) missing.add(action);
+        for(const entry of Object.values(control.actions)){
+            const named = Actions.named(entry);
+            if(named !== null && !Actions.has(named.action)) missing.add(named.action);
+        }
         // The items of a menu bar name actions too.
         if(Array.isArray(control.menus)) inMenus(control.menus);
         control.children.forEach(look);

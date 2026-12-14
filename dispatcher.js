@@ -704,6 +704,8 @@ export class Dispatcher {
             this.#desktop.focus = null;
             if(selectable.form.raise) selectable.form.toFront();
             this.#desktop.selection = selectable;
+            // What the design needs to see of it: tabs show the page whose title is pressed.
+            if(selectable.desktop === this.#desktop && this.#desktop.selection === selectable) selectable.mouse.designDown();
             if(mousehover.control === null || mousehover.control.desktop !== this.#desktop || !mousehover.control.mouse.grabs()){
                 mouse.leftControl = null;
                 mouse.swallowed = true;

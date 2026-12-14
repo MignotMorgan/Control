@@ -168,8 +168,9 @@ bar.menus = [{ text: "File", items: [{ text: "New", onClick: () => {} }, { separ
   field stays in the field). A browser keeps some for itself (Ctrl+N, Ctrl+T, Ctrl+W): choose others.
   For a menu without a bar: `findShortcut(menu.items, keys)`, or the part `Keyboard.shortcut(keys)` of a control.
 - An item can name an action instead of holding a function: `{ text: "Save", action: 'save' }`. It is called
-  after `onClick`, with the control the menu was opened for (the menu bar, or the control of the right click)
-  and the item. The name is written in JSON with the menu bar: see "The actions" below.
+  after `onClick`, with the control the menu was opened for (the menu bar, or the control of the right click),
+  the text the item gives it (`value: 'options'`, undefined if none) and the item. The name and the text are
+  written in JSON with the menu bar: see "The actions" below.
 - Not there yet: icons, check marks in the menus.
 
 ## Dialogue boxes, modal windows and a drop-down list
@@ -215,6 +216,7 @@ tabs.onChange = () => console.log(tabs.selectedPage.title);
 - Only the chosen page is shown and can be used; Tab goes through the bar and that page only.
 - `selectedIndex`, `selectedPage`, `select(index)`, `pages`, `removePage(index)`; a title is changed with `page.title = "…"`.
 - With the keyboard, when the bar has the focus: Left, Right, Home and End.
+- While they are designed in an editor, a press on a title shows its page without calling `onChange()`.
 - Too many tabs for the width: they share it, and their titles are cut.
 - Not there yet: a close button on a tab, a bar that scrolls, a bar at the bottom or on a side.
 
@@ -430,19 +432,28 @@ each of its events calls:
 ```js
 import { Actions } from './actions.js';
 
-Actions.register('startGame', (control, ...values) => game.start());   // the program: what can be done
+Actions.register('startGame', control => game.start());                // the program: what can be done
 button.actions = { click: 'startGame' };                               // the screen: who does it, written in JSON
+
+// One action for many buttons: the screen gives it a text.
+Actions.register('openScreen', (control, value) => game.open(value));
+options.actions = { click: { action: 'openScreen', value: 'options' } };
+credits.actions = { click: { action: 'openScreen', value: 'credits' } };
 ```
 
-- When the button tells `click`, its method is called (`onClick`), then its listeners, then the action, with the
-  control and what the event tells.
+- When the button tells `click`, its method is called (`onClick`), then its listeners, then the action.
+- An action always receives `(control, value, ...values)`: the control, the text the screen gives (undefined if
+  none), then what the event tells. **Changed**: before, what the event tells came right after the control; an
+  action that reads it now takes it one place further.
+- The value is a text; an action that needs a number converts it. `Actions.named(entry)` reads either way of
+  writing: `{ action, value }`, or null.
 - Any event can have an action: `{ change: 'setSound' }` on a check box, `{ closed: 'backToMenu' }` on a window.
 - A name that is not declared does nothing, so a screen drawn before the program still opens; `Actions.has(name)`
   says what is missing. Declare the actions before the user can click.
 - `actions` is empty by default, and then nothing is written. An event that does not exist is refused when read.
-- The items of a menu name actions too: `{ text: "Quit", action: 'quit' }`, called with the menu bar and the item.
-- Not there yet: values given to the action by the screen (« open the screen X »). The action receives the control,
-  so it can read its id.
+- The items of a menu name actions too: `{ text: "Options", action: 'openScreen', value: 'options' }`, called with
+  the menu bar, the value and the item.
+- Not there yet: a value that is not a text (a number, a list), and more than one value.
 
 ## Designing a screen: the selection
 
@@ -505,7 +516,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Palette | lists every type; a type is dragged onto the screen, or added by a button | `Controls.types`, `list.dragRows`, `Controls.fromJSON` |
 | Screen | the window being designed | `selecting`, `Core.selection` |
 | Properties | one line for each value of the selected control: text, number, check box, list of texts | `writeState()` to show, `readState()` to apply |
-| Actions | a line "on click", "on change"… for each event of the control: a list of the declared actions | `control.actions`, `Actions.names` |
+| Actions | a line "on click", "on change"… for each event of the control: a list of the declared actions; under it, a line "its value": the text given to the action | `control.actions`, `Actions.names` |
 | Content | a button "Edit…" for what holds more than a value: it opens as a text in a window "Content" | `Editor/content.js`, `readState()` |
 | Save, Open | the screen in the browser, opened again when the page comes back | `Controls.toJSON`, `storage` |
 | Try the screen | the controls work instead of being selected | `Core.editing = false` |
@@ -515,6 +526,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   method for (`onChange`). Nothing in the editor names a type; the gauge of the demo is tested that way.
 - A value the control refuses (a text where a number is expected) changes nothing.
 - The three actions of the demo (`showMessage`, `showInTitle`, `emptyTitle`) are examples: a game declares its own.
+  `showMessage` shows the text typed in "its value". A value typed while no action is chosen is not kept.
 - Undo and redo (Ctrl+Z, Ctrl+Y) keep up to 50 states of the screen, as JSON; copy, paste and duplicate (Ctrl+C,
   Ctrl+V, Ctrl+D) go through the JSON of the control; "To front" and "To back" change the order. On a Mac, Cmd
   does what Ctrl does.
@@ -523,12 +535,13 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Control | The text | Example |
 |---|---|---|
 | Tree | one line for each node; two spaces more at the start put it under the line above | `Weapons` then `  Sword` |
-| Menu bar | the same: a menu, then its items. An item is `Text = action \| shortcut`; a line of `-` is a separator; lines under an item are its sub-menu | `  New = newGame \| Ctrl+N` |
+| Menu bar | the same: a menu, then its items. An item is `Text = action : value \| shortcut`, the action, the value and the shortcut being optional; a line of `-` is a separator; lines under an item are its sub-menu | `  Options = openScreen : options \| Ctrl+O` |
 | Tabs | one line for each page: its title. A line more adds an empty page, a line less removes the last one | `Sound` |
 | Table | the first line is the titles of the columns, then one line for each row, with `\|` between the cells | `Sword \| 12` |
 
 - The pages of tabs take the types dropped on them, like the window. While the screen is edited, a click on a
-  title selects the tabs: the page shown is chosen by the line `selectedIndex` of the panel (0 is the first).
+  title selects the tabs and shows that page, to fill it; `onChange()` and the actions are not called. It is the
+  one case where a click does more than select: a part `Mouse` says what with `designDown()`, empty by default.
 - In a table, a column keeps its width and its key when its title changes; a cell that is a number is kept as a
   number. To write `|` in a cell, or `=` and `|` in the text of a menu item: `\|` and `\=`.
 - What is not there: several controls selected at once; choosing a page by a click while editing; icons, check

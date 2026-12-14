@@ -6,10 +6,12 @@
  *     palette, which lists the types known to Controls (serialize.js), yours included once registered. A type is
  *     dragged onto the screen, or chosen and added by "Add to the screen".
  *   - the screen being designed (selecting = true): a click selects a control; the arrows move it, the right
- *     button moves and resizes it, the Delete key removes it, Escape selects nothing.
+ *     button moves and resizes it, the Delete key removes it, Escape selects nothing. A click on the title of a
+ *     tab also shows its page, to fill it.
  *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
  *     box, a list of texts. Enter, or leaving the field, applies it (readState). The lines "on click",
- *     "on change"… name the action an event calls (control.actions, actions.js). Nothing here knows the types: a
+ *     "on change"… name the action an event calls (control.actions, actions.js); under each, "its value" is the
+ *     text the screen gives to that action. Nothing here knows the types: a
  *     control of your own shows what its writeState gives. What holds more than a value (the nodes of a tree, the
  *     menus of a menu bar, the pages of tabs, the columns and the rows of a table) has a button "Edit…", which
  *     opens it as a text in a fourth window, "Content": see content.js for the rules of these texts.
@@ -130,6 +132,8 @@ export class ScreenEditor {
     #position = -1;
     // The selected control was moved, resized or removed: its new state is noted once the gesture is over.
     #changed = false;
+    // The chosen tab, row or item of the selected control when it was last looked at: a press on the title of a tab changes it.
+    #index = undefined;
     #clipboard = null;
     // The values every control writes (those a class adds come first in the panel), and the events a plain control
     // has a method for (onMove, onResize): the others are those its class adds.
@@ -503,6 +507,13 @@ export class ScreenEditor {
     /** At each frame: notes a finished gesture, and places the sheet of the lines behind its opening. */
     #place(){
         const desktop = this.#desktop, holder = this.#holder, bar = this.#bar, sheet = this.#sheet;
+        // A press on the title of a tab showed another page (designDown): the panel says so, and it can be undone.
+        const selected = desktop.selection;
+        if(selected !== null && selected.selectedIndex !== this.#index){
+            this.#index = selected.selectedIndex;
+            this.#changed = true;
+            this.#refresh();
+        }
         // The gesture on the selected control is over: its state is noted, to be undone.
         if(this.#changed && desktop.transformation.control === null) this.record();
         if(sheet === null) return;
@@ -521,7 +532,7 @@ export class ScreenEditor {
     }
     /** The choices of an action line: none, the declared actions, and the one the control names if it is not declared. */
     #choices(control, event){
-        const current = control.actions[event] ?? "";
+        const current = Actions.named(control.actions[event])?.action ?? "";
         const names = Actions.names;
         return ["(none)", ...names, ...(current !== "" && !names.includes(current) ? [current + " (not declared)"] : [])];
     }
@@ -555,12 +566,24 @@ export class ScreenEditor {
         }
         this.record();
     }
+    /** Names the action of this event of the control, alone or with the text it receives; an empty name removes it. */
+    #setAction(control, event, action, value){
+        const actions = { ...control.actions };
+        if(action === "") delete actions[event];
+        else actions[event] = value === "" ? action : { action, value };
+        this.#apply(control, 'actions', actions);
+    }
     /** Shows in each line the value the control has now; not in the field being typed in, unless all is true. */
     #refresh(all = false){
         for(const row of this.#rows){
             if(row.kind === 'content') continue;
+            if(row.kind === 'value'){
+                const value = Actions.named(row.control.actions[row.event])?.value ?? "";
+                if((all || this.#desktop.focus !== row.editor) && row.editor.text !== value) row.editor.setText(value);
+                continue;
+            }
             if(row.kind === 'action'){
-                const current = row.control.actions[row.event] ?? "";
+                const current = Actions.named(row.control.actions[row.event])?.action ?? "";
                 row.editor.items = this.#choices(row.control, row.event);
                 row.editor.selectedIndex = current === "" ? 0 : Actions.names.includes(current) ? 1 + Actions.names.indexOf(current) : row.editor.items.length - 1;
                 continue;
@@ -575,6 +598,7 @@ export class ScreenEditor {
         const desktop = this.#desktop;
         if(this.#sheet !== null) this.#sheet.dispose();
         this.#rows = [];
+        this.#index = control?.selectedIndex;
         this.#bar.value = 0;
         const keys = [];
         if(control !== null){
@@ -587,7 +611,8 @@ export class ScreenEditor {
                 if(kind !== null) keys.push({ key, kind });
             }
             // After the id and the place: what its events do.
-            keys.splice(5, 0, ...this.#eventsOf(control).map(event => ({ key: 'on ' + event, kind: 'action', event })));
+            // Under each one, the text the screen gives to its action.
+            keys.splice(5, 0, ...this.#eventsOf(control).flatMap(event => [{ key: 'on ' + event, kind: 'action', event }, { key: 'on ' + event + ' value', kind: 'value', event }]));
         }
         const sheet = this.#sheet = put(this.#holder, new Factory(desktop), [0, 0, NAME + FIELD + 12, Math.max(ROW, keys.length * ROW + 6), 0], { id: 'sheet', canFocus: false });
         sheet.customTheme().background.rectangle.lineWidth = 0;
@@ -598,17 +623,28 @@ export class ScreenEditor {
         }
         keys.forEach(({ key, kind, event }, index) => {
             const y = 4 + index * ROW;
-            put(sheet, new FactoryLabel(desktop), [8, y, NAME - 8, ROW - 4], { text: key });
+            put(sheet, new FactoryLabel(desktop), kind === 'value' ? [20, y, NAME - 20, ROW - 4] : [8, y, NAME - 8, ROW - 4], { text: kind === 'value' ? "its value" : key });
             let editor;
             if(kind === 'action'){
                 editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key.replace(' ', '-'), items: this.#choices(control, event) });
                 editor.onChange = () => {
-                    const actions = { ...control.actions };
-                    if(editor.selectedIndex === 0) delete actions[event];
-                    else if(editor.selectedIndex <= Actions.names.length) actions[event] = Actions.names[editor.selectedIndex - 1];
-                    this.#apply(control, 'actions', actions);
+                    // Another action keeps the value that was typed; no action has none.
+                    if(editor.selectedIndex === 0) this.#setAction(control, event, "", "");
+                    else if(editor.selectedIndex <= Actions.names.length) this.#setAction(control, event, Actions.names[editor.selectedIndex - 1], Actions.named(control.actions[event])?.value ?? "");
                     this.#refresh(true);
                 };
+            } else if(kind === 'value'){
+                editor = put(sheet, new FactoryText(desktop), [NAME, y, FIELD, ROW - 4, 1], { id: 'p-' + key.replaceAll(' ', '-'), multiline: false, acceptsTab: false });
+                Object.assign(editor.customTheme().text.margin, { top: 3, right: 4, bottom: 3, left: 4 });
+                const commit = () => {
+                    const named = Actions.named(control.actions[event]);
+                    const value = editor.text.trim();
+                    if(named === null){ if(value !== "") this.say("Choose an action first."); }
+                    else if(value !== (named.value ?? "")) this.#setAction(control, event, named.action, value);
+                    this.#refresh(true);
+                };
+                editor.events.on('keyDown', (field, pressed) => { if(pressed.key === 'Enter') commit(); });
+                editor.events.on('blur', () => { if(control.desktop !== null && !this.#disposed) commit(); });
             } else if(kind === 'content'){
                 editor = put(sheet, new FactoryButton(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, text: "Edit…" });
                 editor.onClick = () => { this.editContent(control); };

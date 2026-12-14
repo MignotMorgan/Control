@@ -65,6 +65,12 @@ export class Mouse {
      */
     grabs(){ return false; }
     /**
+     * The left button pressed on the control while it is being designed (control.selecting, dispatcher.js): the
+     * press has selected it and never uses it. To override for what the design itself needs to show: tabs show the
+     * page whose title is pressed. Nothing by default; no event is told and no action is called from here.
+     */
+    designDown(){}
+    /**
      * A click: the left button pressed then released on this control. Called after leftUp. A press released
      * elsewhere, a long press, an interrupted gesture or a drag and drop are not clicks.
      */

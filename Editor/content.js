@@ -16,11 +16,13 @@
  *         Sword
  *         Bow
  *       Armour
- *   A menu bar (menus): the same, a menu then its items. An item: "Text = action | shortcut"; the action is a name
- *   declared with Actions.register (actions.js). A line of "-" is a separator. An item with lines under it opens them
- *   as a sub-menu. To write = or | in a text: \= and \|.
+ *   A menu bar (menus): the same, a menu then its items. An item: "Text = action : value | shortcut"; the action is
+ *   a name declared with Actions.register (actions.js), the value a text it receives; both can be left out. A line
+ *   of "-" is a separator. An item with lines under it opens them as a sub-menu. To write = or | in a text: \= and
+ *   \|; to write : in the name of an action: \:.
  *       File
  *         New = newGame | Ctrl+N
+ *         Options = openScreen : options
  *         -
  *         Quit = quit
  *   Tabs (pages): one line for each page, its title. The pages keep what they contain, in their order: the first
@@ -46,6 +48,16 @@ function cut(text, sign){
         else parts[parts.length - 1] += text[i];
     }
     return parts.map(part => part.trim());
+}
+/** Cuts a text in two at the first sign that has no backslash before it: [before, after], after being null without one. */
+function halve(text, sign){
+    let before = "";
+    for(let i = 0; i < text.length; i++){
+        if(text[i] === "\\" && text[i + 1] === sign){ before += sign; i++; }
+        else if(text[i] === sign) return [before.trim(), text.slice(i + 1).trim()];
+        else before += text[i];
+    }
+    return [before.trim(), null];
 }
 /** The lines as a tree, by the spaces at their start: [{ text, children }]. */
 function outline(text){
@@ -103,14 +115,17 @@ export const CONTENTS = {
         }
     },
     menus: {
-        help: "One line for each menu; its items under it, after two spaces.\nAn item: Text = action | shortcut. A line of - separates.",
+        help: "One line for each menu; its items under it, after two spaces.\nAn item: Text = action : value | shortcut. A line of - separates.",
         write(control){
             const result = [];
             const walk = (items, depth) => {
                 for(const item of items ?? []){
                     if(item.separator === true){ result.push(STEP.repeat(depth) + "-"); continue; }
                     let line = escaped(item.text, "=", "|");
-                    if(depth > 0 && typeof item.action === 'string' && item.action !== "") line += " = " + flat(item.action);
+                    if(depth > 0 && typeof item.action === 'string' && item.action !== ""){
+                        line += " = " + escaped(item.action, ":", "|");
+                        if(typeof item.value === 'string' && flat(item.value) !== "") line += " : " + escaped(item.value, "|");
+                    }
                     if(depth > 0 && typeof item.shortcut === 'string' && item.shortcut !== "") line += " | " + flat(item.shortcut);
                     result.push(STEP.repeat(depth) + line);
                     if(Array.isArray(item.items)) walk(item.items, depth + 1);
@@ -125,11 +140,14 @@ export const CONTENTS = {
             const build = (entries, path, depth) => entries.map(entry => {
                 if(depth > 0 && /^-+$/.test(entry.text)) return { separator: true };
                 const [left, shortcut = ""] = cut(entry.text, "|");
-                const [name, action = ""] = cut(left, "=");
+                // After the first "=": the action, then after the first ":" the value, which may hold any sign.
+                const [name, right] = halve(left, "=");
+                const [action, value] = halve(right ?? "", ":");
                 const here = path + "\n" + name;
-                const { text: was, items, action: old, shortcut: sign, separator, ...kept } = before.get(here) ?? {};
+                const { text: was, items, action: old, value: given, shortcut: sign, separator, ...kept } = before.get(here) ?? {};
                 const item = { ...kept, text: name };
                 if(depth > 0 && action !== "") item.action = action;
+                if(depth > 0 && action !== "" && value !== null && value !== "") item.value = value;
                 if(depth > 0 && shortcut !== "") item.shortcut = shortcut;
                 if(depth === 0 || entry.children.length > 0) item.items = build(entry.children, here, depth + 1);
                 return item;

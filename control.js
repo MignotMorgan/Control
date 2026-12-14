@@ -53,14 +53,14 @@ export class Control {
         this.selecting = false;
         // The action each of its events calls, by its name: { click: 'startGame' } (actions.js). Called after the
         // method of the control and its listeners. Written in JSON, which is what it is for: a function is not.
+        // With a text the action receives: { click: { action: 'openScreen', value: 'options' } }.
         this.actions = {};
     }
-    /** The name of the action this event calls, or null. */
+    /** The action this event calls: { action, value }, or null. */
     #action(name){
         const actions = this.actions;
         if(actions === null || typeof actions !== 'object') return null;
-        const action = actions[name];
-        return typeof action === 'string' && action !== '' ? action : null;
+        return Actions.named(actions[name]);
     }
     /** The user moved the control: called at each step of the move, with its place before: { x, y }. To override; nothing by default. */
     onMove(before){}
@@ -71,7 +71,8 @@ export class Control {
     get events(){ return this.#events ??= new Events(this); }
     /**
      * Tells an event: calls the method of the control (notify('click') calls onClick()), then its listeners with
-     * the control and the same values, then the action named for this event (actions). Returns what the method
+     * the control and the same values, then the action named for this event (actions), with the control, the value
+     * the screen gives it (undefined if none) and the same values. Returns what the method
      * returned. The listeners and the action are called even if the method throws; the first error is thrown again
      * at the end.
      */
@@ -90,7 +91,7 @@ export class Control {
         catch(caught){ failed = true; error = caught; }
         try{ if(listened) this.#events.emit(name, ...values); }
         catch(caught){ if(!failed){ failed = true; error = caught; } }
-        try{ if(action !== null) Actions.run(action, this, ...values); }
+        try{ if(action !== null) Actions.run(action.action, this, action.value, ...values); }
         catch(caught){ if(!failed){ failed = true; error = caught; } }
         if(failed) throw error;
         return result;
@@ -204,7 +205,7 @@ export class Control {
             // JSON has no infinity: null stands for "no limit".
             maxWidth: this.maxWidth === Infinity ? null : this.maxWidth, maxHeight: this.maxHeight === Infinity ? null : this.maxHeight,
             canMove: this.canMove, canResize: this.canResize, canScale: this.canScale, canDrag: this.canDrag, canDrop: this.canDrop, clip: this.clip,
-            actions: { ...this.actions }
+            actions: Object.fromEntries(Object.entries(this.actions ?? {}).map(([name, action]) => [name, action !== null && typeof action === 'object' ? { ...action } : action]))
         };
     }
     /**
@@ -214,15 +215,20 @@ export class Control {
      * its JSON: for those a class keeps elsewhere than in its children (the pages of tabs).
      */
     readState(state, create){
-        // The actions: an event that exists, and the name of an action. The control keeps its own copy.
+        // The actions: an event that exists, and the name of an action, alone or with a value. The control keeps its own copy.
         if('actions' in state && state.actions !== undefined){
             const actions = state.actions;
             if(kind(actions) !== 'object') throw new TypeError('Control.readState: "actions" must be an object: { click: "name of the action" }');
             for(const [name, action] of Object.entries(actions)){
                 if(!Events.has(name)) throw new TypeError(`Control.readState: "actions" names the unknown event "${name}"`);
-                if(typeof action !== 'string') throw new TypeError(`Control.readState: the action of "${name}" must be a text, the name of the action`);
+                if(typeof action === 'string') continue;
+                if(kind(action) !== 'object' || typeof action.action !== 'string')
+                    throw new TypeError(`Control.readState: the action of "${name}" must be a text, the name of the action, or { action: "name", value: "text" }`);
+                if(action.value !== undefined && typeof action.value !== 'string') throw new TypeError(`Control.readState: the value of the action of "${name}" must be a text`);
+                const unknown = Object.keys(action).find(key => key !== 'action' && key !== 'value');
+                if(unknown !== undefined) throw new TypeError(`Control.readState: the action of "${name}" has the unknown key "${unknown}"`);
             }
-            state = { ...state, actions: { ...actions } };
+            state = { ...state, actions: Object.fromEntries(Object.entries(actions).map(([name, action]) => [name, typeof action === 'string' ? action : { ...action }])) };
         }
         const current = this.writeState();
         for(const key of Object.keys(current)){

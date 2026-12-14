@@ -132,7 +132,7 @@ describe('The menu of the right click', () => {
         scene();
         const told = [];
         Actions.clear();
-        Actions.register('open', (control, item) => told.push([control.id, item.text]));
+        Actions.register('open', (control, value, item) => told.push([control.id, item.text]));
         menu.items = [{ text: 'Open', action: 'open' }];
         panel.contextMenu = menu;
         rightClick(180, 130);
