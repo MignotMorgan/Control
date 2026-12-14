@@ -412,19 +412,19 @@ test.describe('with the mouse', () => {
                 place: selected === null ? null : [selected.inside.x, selected.inside.y, selected.size.width], text: selected === null ? null : selected.text,
                 palette: tools.find('palette').items.length, dragging: Core.dragdrop.dragging };
         });
-        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels']);
+        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels', 'options']);
         const types = (await state()).palette;
         expect(types).toBeGreaterThan(10);
 
         // A row of the palette is dragged onto the screen: the control is created where it is dropped, and selected.
-        // 'button' is the third row, at (100, 354); the screen's inside starts at (271, 52).
-        await page.mouse.move(100, 354);
+        // 'button' is the third row, at (100, 414); the screen's inside starts at (271, 52).
+        await page.mouse.move(100, 414);
         await page.mouse.down();
         await page.mouse.move(300, 300, { steps: 4 });
         await page.mouse.move(471, 302, { steps: 4 });
         expect((await state()).dragging).toBe(true);
         await page.mouse.up();
-        expect(await state()).toMatchObject({ children: ['title', 'play', 'sound', 'levels', 'button1'], selected: 'button1', place: [200, 250, 140], text: 'Button' });
+        expect(await state()).toMatchObject({ children: ['title', 'play', 'sound', 'levels', 'options', 'button1'], selected: 'button1', place: [200, 250, 140], text: 'Button' });
 
         // Its properties: the text and the width are typed; Enter applies, a text that is not a number changes nothing.
         const field = id => page.evaluate(async id => {
@@ -457,7 +457,7 @@ test.describe('with the mouse', () => {
             }, index);
             await page.mouse.click(addX, addY);
         }
-        expect((await state()).children.length).toBe(5 + types);
+        expect((await state()).children.length).toBe(6 + types);
         expect(errors).toEqual([]);
     });
 
@@ -481,7 +481,7 @@ test.describe('with the mouse', () => {
             const button = Core.controls.find(c => c.id === 'tools').find(id);
             return [button.absolute.x + button.form.inside.x + 12, button.absolute.y + button.form.inside.y + 12];
         }, id);
-        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels']);
+        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels', 'options']);
         // The first frame has docked the tools.
         await expect.poll(async () => (await tool('save'))[1]).toBeGreaterThan(100);
 
@@ -495,7 +495,7 @@ test.describe('with the mouse', () => {
         await page.mouse.click(...await tool('new'));
         expect(await state()).toMatchObject({ children: [], selected: null, selecting: true });
         await page.reload();
-        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels']);
+        await expect.poll(async () => (await state())?.children).toEqual(['title', 'play', 'sound', 'levels', 'options']);
         expect(await state()).toMatchObject({ play: [30, 60, true], selecting: true, selected: null });
         await expect.poll(async () => (await tool('try'))[1]).toBeGreaterThan(100);
 
@@ -522,14 +522,14 @@ test.describe('with the mouse', () => {
             // A click brings a control in front of the others: the order of the children is not looked at.
             return { children: screen.children.map(c => c.id).sort(), play: screen.find('play')?.actions, sound: screen.find('sound')?.actions, title: screen.title,
                 modal: Core.modal !== null, popup: Core.popup !== null,
-                saved: saved === null ? null : Object.fromEntries(saved.control.children.filter(child => child.actions !== undefined).map(child => [child.id, child.actions])) };
+                saved: saved === null ? null : Object.fromEntries(saved.screens[0].screen.control.children.filter(child => child.actions !== undefined).map(child => [child.id, child.actions])) };
         });
         const at = (window, id) => page.evaluate(async ([window, id]) => {
             const { Core } = await import('/core.js');
             const control = Core.controls.find(c => c.id === window).find(id);
             return [control.absolute.x + control.form.inside.x + 12, control.absolute.y + control.form.inside.y + 12];
         }, [window, id]);
-        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'play', 'sound', 'title']);
+        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'options', 'play', 'sound', 'title']);
         await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
         expect(await state()).toMatchObject({ play: { click: 'showMessage' }, sound: { change: 'showInTitle' }, title: 'Screen' });
 
@@ -549,7 +549,7 @@ test.describe('with the mouse', () => {
         const line = await at('properties', 'p-on-click');
         await page.mouse.click(...line);
         await expect.poll(async () => (await state()).popup).toBe(true);
-        // The rows of the list that opened: (none), showMessage, showInTitle, emptyTitle. The third is chosen.
+        // The rows of the list that opened: (none), showMessage, showInTitle, emptyTitle, openScreen. The third is chosen.
         const row = await page.evaluate(async () => {
             const { Core } = await import('/core.js');
             const list = Core.popup.children.find(child => Array.isArray(child.items));
@@ -561,9 +561,9 @@ test.describe('with the mouse', () => {
 
         // Saved: the names of the actions are in the file. The page loaded again acts the same.
         await page.mouse.click(...await at('tools', 'save'));
-        expect((await state()).saved).toEqual({ play: { click: 'showInTitle' }, sound: { change: 'showInTitle' } });
+        expect((await state()).saved).toEqual({ play: { click: 'showInTitle' }, sound: { change: 'showInTitle' }, options: { click: { action: 'openScreen', value: 'options' } } });
         await page.reload();
-        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'play', 'sound', 'title']);
+        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'options', 'play', 'sound', 'title']);
         await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
         await page.mouse.click(...await at('tools', 'try'));
         await page.mouse.click(350, 130);
@@ -583,7 +583,7 @@ test.describe('with the mouse', () => {
             if(screen === undefined || tools === undefined) return null;
             const tabs = screen.find('tabs1'), bar = screen.find('menuBar1');
             const saved = storage.get('control-demo-screen');
-            const kept = saved === null ? [] : saved.control.children;
+            const kept = saved === null ? [] : saved.screens[0].screen.control.children;
             return { children: screen.children.map(c => c.id).sort(), selected: Core.selection === null ? null : Core.selection.id,
                 pages: tabs === null ? null : tabs.pages.map(page => [page.title, page.control.id, page.control.children.map(c => c.id)]),
                 menus: bar === null ? null : bar.menus, content: Core.controls.some(c => c.id === 'content'), modal: Core.modal !== null, popup: Core.popup !== null,
@@ -600,13 +600,13 @@ test.describe('with the mouse', () => {
                 const { Core } = await import('/core.js');
                 return Core.controls.find(c => c.id === 'tools').find('palette').items.indexOf(type);
             }, type);
-            await page.mouse.move(100, 306 + 24 * index);
+            await page.mouse.move(100, 366 + 24 * index);
             await page.mouse.down();
             await page.mouse.move(x - 40, y - 20, { steps: 4 });
             await page.mouse.move(x, y, { steps: 4 });
             await page.mouse.up();
         };
-        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'play', 'sound', 'title']);
+        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'options', 'play', 'sound', 'title']);
         await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
         await page.mouse.click(...await at('tools', 'new'));
         expect((await state()).children).toEqual([]);
@@ -691,14 +691,14 @@ test.describe('with the mouse', () => {
             return { children: screen.children.map(c => c.id).sort(), selected: Core.selection === null ? null : Core.selection.id, play: screen.find('play')?.actions,
                 said: Core.modal === null ? null : texts(Core.modal), page: tabs === null ? null : tabs.selectedIndex,
                 shown: tabs === null ? null : tabs.pages.map(page => page.control.visible),
-                saved: saved === null ? null : saved.control.children.find(child => child.id === 'play')?.actions };
+                saved: saved === null ? null : saved.screens[0].screen.control.children.find(child => child.id === 'play')?.actions };
         });
         const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
             const { Core } = await import('/core.js');
             const control = Core.controls.find(c => c.id === window).find(id);
             return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
         }, [window, id, dx, dy]);
-        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'play', 'sound', 'title']);
+        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'options', 'play', 'sound', 'title']);
         await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
 
         // The button is selected; under "on click", the text its action receives is typed.
@@ -743,8 +743,111 @@ test.describe('with the mouse', () => {
 
         // The page loaded again gives the same text to the action.
         await page.reload();
-        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'play', 'sound', 'title']);
+        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'options', 'play', 'sound', 'title']);
         expect((await state()).play).toEqual(actions);
+        expect(errors).toEqual([]);
+    });
+    test('the editor: a project of several screens; a button opens another screen, tried in the editor and in the program', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const { storage } = await import('/browser.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools') ?? Core.controls.find(c => c.id === 'source');
+            if(screen === undefined || tools === undefined) return null;
+            const list = tools.find('screens');
+            const saved = storage.get('control-demo-screen');
+            return { children: screen.children.map(c => c.id), title: screen.title, editing: Core.editing, modal: Core.modal !== null, popup: Core.popup !== null,
+                screens: list === null ? null : list.items, shown: list === null ? null : list.selectedItem, status: tools.find('status').text,
+                windows: Core.controls.filter(c => c.id === 'screen').length, saved: saved === null ? null : saved.screens.map(entry => entry.name) };
+        });
+        const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === window).find(id);
+            return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
+        }, [window, id, dx, dy]);
+        const MAIN = ['title', 'play', 'sound', 'levels', 'options'], OPTIONS = ['title', 'music', 'volume', 'back'];
+        await expect.poll(async () => (await state())?.children).toEqual(MAIN);
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        expect(await state()).toMatchObject({ screens: ['main', 'options'], shown: 'main', title: 'Screen', windows: 1 });
+
+        // Edited, a click on the button "Options" selects it. Tried, it opens the other screen, whose button comes back.
+        await page.mouse.click(...await at('screen', 'options'));
+        expect(await state()).toMatchObject({ children: MAIN, shown: 'main' });
+        await page.mouse.click(...await at('tools', 'try'));
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).children).toEqual(OPTIONS);
+        expect(await state()).toMatchObject({ title: 'Options', shown: 'options', editing: false, windows: 1 });
+        await page.mouse.click(...await at('screen', 'back'));
+        await expect.poll(async () => (await state()).children).toEqual(MAIN);
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).children).toEqual(OPTIONS);
+        // The end of the trial comes back to the screen that was designed.
+        await page.mouse.click(...await at('tools', 'try'));
+        expect(await state()).toMatchObject({ children: MAIN, shown: 'main', editing: true, windows: 1 });
+
+        // The list of the tools chooses the screen to design.
+        await page.mouse.click(...await at('tools', 'screens'));
+        await expect.poll(async () => (await state()).popup).toBe(true);
+        const row = await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const list = Core.popup.children.find(child => Array.isArray(child.items));
+            const height = list.rowHeight > 0 ? list.rowHeight : (list.size.height - list.border.top - list.border.bottom) / list.items.length;
+            return [list.absolute.x + Core.popup.inside.x + 20, list.absolute.y + Core.popup.inside.y + list.border.top + height * 1.5];
+        });
+        await page.mouse.click(...row);
+        await expect.poll(async () => (await state()).shown).toBe('options');
+        expect(await state()).toMatchObject({ children: OPTIONS, title: 'Options' });
+
+        // A screen is added, empty, and renamed in a box; a label is put in it.
+        await page.mouse.click(...await at('tools', 'screen-add'));
+        expect(await state()).toMatchObject({ screens: ['main', 'options', 'screen2'], shown: 'screen2', children: [] });
+        await page.mouse.click(...await at('tools', 'screen-rename'));
+        await expect.poll(async () => (await state()).modal).toBe(true);
+        await page.keyboard.press('Control+A');
+        await page.keyboard.type('credits');
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => (await state()).screens).toEqual(['main', 'options', 'credits']);
+        expect(await state()).toMatchObject({ shown: 'credits', modal: false });
+        await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const palette = Core.controls.find(c => c.id === 'tools').find('palette');
+            palette.selectedIndex = palette.items.indexOf('label');
+        });
+        await page.mouse.click(...await at('tools', 'add'));
+        expect((await state()).children).toEqual(['label1']);
+
+        // Saved: the three screens are kept. The page loaded again shows the first one, and has them all.
+        await page.mouse.click(...await at('tools', 'save'));
+        expect((await state()).saved).toEqual(['main', 'options', 'credits']);
+        await page.reload();
+        await expect.poll(async () => (await state())?.children).toEqual(MAIN);
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        expect(await state()).toMatchObject({ screens: ['main', 'options', 'credits'], shown: 'main' });
+
+        // Removing a screen asks first: "No" keeps it, "Yes" removes it and shows the next one.
+        await page.mouse.click(...await at('tools', 'screen-remove'));
+        await expect.poll(async () => (await state()).modal).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect.poll(async () => (await state()).modal).toBe(false);
+        expect((await state()).screens).toEqual(['main', 'options', 'credits']);
+        await page.mouse.click(...await at('tools', 'screen-remove'));
+        await expect.poll(async () => (await state()).modal).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => (await state()).screens).toEqual(['options', 'credits']);
+        expect(await state()).toMatchObject({ shown: 'options', children: OPTIONS, windows: 1 });
+        // What is saved still has the three screens: the program reads them.
+        await page.goto('/examples/screen.html');
+        await expect.poll(async () => (await state())?.children).toEqual(MAIN);
+        expect(await state()).toMatchObject({ status: 'Showing what is saved.\n3 screens.', editing: false });
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).children).toEqual(OPTIONS);
+        expect(await state()).toMatchObject({ title: 'Options', windows: 1 });
+        await page.mouse.click(...await at('screen', 'back'));
+        await expect.poll(async () => (await state()).children).toEqual(MAIN);
         expect(errors).toEqual([]);
     });
     test('the editor: undo and redo, copy, paste and duplicate, and the order of the controls', async ({ page, hasTouch }) => {
@@ -764,7 +867,7 @@ test.describe('with the mouse', () => {
             const button = Core.controls.find(c => c.id === 'tools').find(id);
             return [button.absolute.x + button.form.inside.x + 12, button.absolute.y + button.form.inside.y + 12];
         }, id);
-        const START = ['title', 'play', 'sound', 'levels'];
+        const START = ['title', 'play', 'sound', 'levels', 'options'];
         await expect.poll(async () => (await state())?.children).toEqual(START);
         await expect.poll(async () => (await tool('undo'))[1]).toBeGreaterThan(100);
 
@@ -901,7 +1004,7 @@ test.describe('with the mouse', () => {
             const control = Core.controls.find(c => c.id === window).find(id);
             return [control.absolute.x + control.form.inside.x + 12, control.absolute.y + control.form.inside.y + 12];
         }, [window, id]);
-        const START = ['title', 'play', 'sound', 'levels'];
+        const START = ['title', 'play', 'sound', 'levels', 'options'];
         await expect.poll(async () => (await state())?.children).toEqual(START);
         await expect.poll(async () => (await at('tools', 'export'))[1]).toBeGreaterThan(100);
 
@@ -914,7 +1017,8 @@ test.describe('with the mouse', () => {
         let text = '';
         for await (const chunk of stream) text += chunk.toString('utf8');
         const json = JSON.parse(text);
-        expect(json.control.children.map(child => [child.id, child.x])).toEqual([['title', 20], ['play', 30], ['sound', 20], ['levels', 240]]);
+        expect(json.screens.map(entry => entry.name)).toEqual(['main', 'options']);
+        expect(json.screens[0].screen.control.children.map(child => [child.id, child.x])).toEqual([['title', 20], ['play', 30], ['sound', 20], ['levels', 240], ['options', 20]]);
         expect(text.includes('canMove')).toBe(false);
         expect((await state()).status).toBe('Exported as control-demo-screen.json.');
 
@@ -935,7 +1039,7 @@ test.describe('with the mouse', () => {
         // The program, without the editor: it reads what was saved, in use. Its buttons act; nothing is selected.
         await page.goto('/examples/screen.html');
         await expect.poll(async () => (await state())?.children).toEqual(START);
-        expect(await state()).toMatchObject({ play: 30, editing: false, status: 'Showing what is saved.' });
+        expect(await state()).toMatchObject({ play: 30, editing: false, status: 'Showing what is saved.\n2 screens.' });
         const tools = await page.evaluate(async () => (await import('/core.js')).Core.controls.map(c => c.id).sort());
         expect(tools).toEqual(['screen', 'source']);
         // The check box is at (291, 162) in the page; the button, moved, at (301, 112).
@@ -949,12 +1053,12 @@ test.describe('with the mouse', () => {
         // The same program reads the exported file.
         await expect.poll(async () => (await at('source', 'file'))[1]).toBeGreaterThan(50);
         const moved = JSON.parse(text);
-        moved.control.title = 'From a file';
-        moved.control.children[1].actions = { click: 'launchRocket' };
+        moved.screens[0].screen.control.title = 'From a file';
+        moved.screens[0].screen.control.children[1].actions = { click: 'launchRocket' };
         const [file] = await Promise.all([page.waitForEvent('filechooser'), page.mouse.click(...await at('source', 'file'))]);
         await file.setFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(moved)) });
         await expect.poll(async () => (await state()).title).toBe('From a file');
-        expect((await state()).status).toBe('Showing other.json.\nNot declared: launchRocket.');
+        expect((await state()).status).toBe('Showing other.json.\n2 screens.\nNot declared: launchRocket.');
         expect(errors).toEqual([]);
     });
 

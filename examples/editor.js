@@ -4,12 +4,14 @@
  *   1. its own controls, registered before the editor is created: here a gauge. It is in the palette, the panel
  *      shows its value and its maximum, and it is saved and read like the others;
  *   2. its actions, under a name: the lines "on click", "on change" of the panel offer them;
- *   3. the editor, with the name under which the screen is kept and the screen of the first visit.
+ *   3. the editor, with the name under which the project is kept and the screens of the first visit: a menu
+ *      and its options, each with a button that opens the other.
  *
- * Compose the screen with the mouse, set its controls, check "Try the screen" to use it, save it: the page opens
- * what was saved. "Export" gives the screen as a file; screen.html is the program that uses it, without the editor.
+ * Compose a screen with the mouse, set its controls, check "Try the screen" to use it, save: the page opens what
+ * was saved. "Export" gives the project as a file; screen.html is the program that uses it, without the editor.
  */
 import '../runtime.js';
+import { storage } from '../browser.js';
 import { Controls } from '../serialize.js';
 import { Actions } from '../actions.js';
 import { Dialog } from '../Controls/controldialog.js';
@@ -35,6 +37,8 @@ Actions.register('showInTitle', control => {
     editor.screen.title = control.id + ": " + value;
 });
 Actions.register('emptyTitle', () => { editor.screen.title = ""; });
+// One action for every button that leads to a screen: its value is the name of the screen.
+Actions.register('openScreen', (control, value) => { editor.openScreen(value); });
 
 // --- 3. The editor ---
 
@@ -47,10 +51,31 @@ function starter(){
     put(new FactoryButton(), [20, 60, 120, 32], { id: 'play', text: "Play", actions: { click: 'showMessage' } });
     put(new FactoryCheckBox(), [20, 110, 160, 24], { id: 'sound', text: "Sound", checked: true, actions: { change: 'showInTitle' } });
     put(new FactoryList(), [240, 20, 180, 160], { id: 'levels', items: ["Forest", "Desert", "Mountain", "Island"] });
+    put(new FactoryButton(), [20, 190, 120, 32], { id: 'options', text: "Options", actions: { click: { action: 'openScreen', value: 'options' } } });
     return window;
 }
+/** The second screen of the first visit, as JSON: the options, with a button back to the first one. */
+function options(){
+    const window = new FactoryWindow().create(270, 20, 460, 340);
+    window.title = "Options";
+    const put = (factory, place, properties) => window.add(Object.assign(factory.create(...place), properties));
+    put(new FactoryLabel(), [20, 20, 200, 24], { id: 'title', text: "Options" });
+    put(new FactoryCheckBox(), [20, 60, 160, 24], { id: 'music', text: "Music", checked: true });
+    put(new FactoryGauge(), [20, 100, 160, 20], { id: 'volume', value: 60 });
+    put(new FactoryButton(), [20, 190, 120, 32], { id: 'back', text: "Back", actions: { click: { action: 'openScreen', value: 'main' } } });
+    const json = Controls.toJSON(window);
+    window.dispose();
+    return json;
+}
+const KEY = 'control-demo-screen';
+const firstVisit = storage.get(KEY) === null;
 editor = new ScreenEditor({
-    storageKey: 'control-demo-screen',
+    storageKey: KEY,
     screen: starter,
     starts: { gauge: { width: 160, height: 20 } }
 });
+// Nothing was saved: the project gets its second screen, and the first one is shown.
+if(firstVisit && editor.addScreen('options', options())){
+    editor.showScreen('main');
+    editor.say("Drag a type onto the screen.");
+}

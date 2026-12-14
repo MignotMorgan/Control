@@ -25,8 +25,8 @@ Puis ouvrir :
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
 - <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau, boîtes de dialogue, liste déroulante, onglets ;
-- <http://localhost:5501/examples/editor.html> : un éditeur d'écrans : palette, sélection, propriétés, enregistrement en JSON, fichier à exporter ;
-- <http://localhost:5501/examples/screen.html> : le programme qui se sert de l'écran dessiné dans l'éditeur, sans l'éditeur ;
+- <http://localhost:5501/examples/editor.html> : un éditeur d'écrans : palette, sélection, propriétés, plusieurs écrans dans un projet, enregistrement en JSON, fichier à exporter ;
+- <http://localhost:5501/examples/screen.html> : le programme qui se sert des écrans dessinés dans l'éditeur, sans l'éditeur ;
 - <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
@@ -509,12 +509,14 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 
 - Options, toutes facultatives : `desktop`, `storageKey`, `storage` (un objet avec `get` et `set` ; le navigateur
   par défaut), `files` (un objet avec `save` et `open` ; le navigateur par défaut), `types` (ceux de la palette), `starts` (ce avec quoi démarre un nouveau contrôle d'un type),
-  `screen` (une fonction qui donne la fenêtre de la première visite), `windowFactory`.
+  `screen` (une fonction qui donne la fenêtre de la première visite), `windowFactory`, `dialogFactory`.
 - Ce que le programme peut appeler : `newScreen()`, `open()`, `save()`, `load(json)`, `exportFile(name)`, `importFile()`, `undo()`, `redo()`, `copy()`, `paste()`,
   `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (le JSON de l'écran), `contentText(control)`,
-  `setContentText(text, control)`, `editContent(control)`, `dispose()` ; et lire : `screen`, `selection`, `trying`,
-  `canUndo`, `canRedo`, `contentWindow`.
-- `examples/editor.js` est ce qu'un programme écrit : une jauge à lui, trois actions, et l'éditeur.
+  `setContentText(text, control)`, `editContent(control)`, `dispose()` ; pour le projet : `addScreen(name, json)`,
+  `showScreen(name)`, `openScreen(name)`, `renameScreen(to, name)`, `removeScreen(name)`, `writtenProject()` ; et
+  lire : `screen`, `selection`, `trying`, `canUndo`, `canRedo`, `contentWindow`, `screens`, `currentScreen`.
+- `examples/editor.js` est ce qu'un programme écrit : une jauge à lui, quatre actions, l'éditeur, et deux écrans
+  pour la première visite.
 
 | Partie | Ce qu'elle fait | Ce sur quoi elle s'appuie |
 |---|---|---|
@@ -523,7 +525,8 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Propriétés | une ligne par valeur du contrôle sélectionné : texte, nombre, case à cocher, liste de textes | `writeState()` pour montrer, `readState()` pour appliquer |
 | Actions | une ligne « on click », « on change »… par événement du contrôle : une liste des actions déclarées ; dessous, une ligne « its value » : le texte donné à l'action | `control.actions`, `Actions.names` |
 | Contenu | un bouton « Edit… » pour ce qui contient plus qu'une valeur : il s'ouvre comme un texte dans une fenêtre « Content » | `Editor/content.js`, `readState()` |
-| Enregistrer, Ouvrir | l'écran dans le navigateur, rouvert au retour sur la page | `Controls.toJSON`, `storage` |
+| Enregistrer, Ouvrir | le projet, tous ses écrans, dans le navigateur ; rouvert au retour sur la page | `Controls.toJSON`, `storage` |
+| Écrans | une liste des écrans du projet, pour choisir celui qu'on dessine ; « Add », « Rename », « Remove » | `screens.js`, `Dialog` |
 | Essayer l'écran | les contrôles servent au lieu d'être sélectionnés | `Core.editing = false` |
 
 - **Vos propres contrôles y entrent d'eux-mêmes** : une fois `Controls.register(FactoryGauge)` appelé, le type est dans
@@ -554,28 +557,64 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 - Ce qui n'y est pas : plusieurs contrôles sélectionnés à la fois ; choisir une page par un clic en édition ; les
   icônes, les coches et les éléments grisés dans les menus ; la largeur d'une colonne, écrite.
 
+### Un projet : plusieurs écrans
+
+Un jeu a un menu, ses options, ses crédits. L'éditeur les garde ensemble, chacun sous son nom :
+
+- La liste en haut des outils montre l'écran qu'on dessine et en choisit un autre. « Add » ajoute un écran vide
+  (`screen2`, `screen3`…), « Rename » demande son nom, « Remove » demande avant de le supprimer. Le premier écran
+  d'un projet s'appelle `main`.
+- Chaque écran a ses propres états à annuler : Ctrl+Z ne change jamais un écran qu'on ne voit pas. « New » ne vide
+  que l'écran qu'on dessine.
+- Un bouton mène à un autre écran par une action et une valeur : `{ click: { action: 'openScreen', value: 'options' } }`,
+  soit « on click : openScreen » et « its value : options » dans le panneau. Le programme déclare ce que fait
+  l'action ; dans l'éditeur : `Actions.register('openScreen', (control, value) => editor.openScreen(value))`.
+- « Try the screen » passe alors d'écran en écran ; décoché, il revient à l'écran qu'on dessinait. Un écran que
+  l'essai quitte revient tel qu'il a été dessiné.
+- « Save », « Open », « Export » et « Import » prennent tous les écrans ensemble :
+  `{ project: 1, screens: [{ name: 'main', screen: { version: 1, control: … } }, …] }`. Un écran enregistré seul
+  par une version d'avant s'ouvre toujours. Importer un fichier qui ne contient qu'un écran l'ajoute au projet,
+  sous le nom du fichier.
+- Ouvrir un projet par-dessus un autre : un écran du même nom reçoit un état de plus, que Ctrl+Z reprend ; les
+  écrans que le projet ouvert ne nomme pas sont supprimés.
+- Limites : ajouter, renommer et supprimer un écran ne s'annulent pas. Renommer un écran ne récrit pas les actions
+  qui l'ouvrent par son nom. L'ordre des écrans est celui dans lequel ils ont été ajoutés.
+
 ### De l'éditeur au jeu
 
-Un écran sort de l'éditeur sous la forme d'un fichier, et un programme s'en sert sans l'éditeur :
+Un projet sort de l'éditeur sous la forme d'un fichier, et un programme s'en sert sans l'éditeur :
 
 | Qui | Fait quoi | Avec |
 |---|---|---|
-| Celui qui dessine | compose l'écran, nomme l'action de chaque bouton, appuie sur « Export » | l'éditeur ; il en sort un fichier `menu.json` |
-| Le programme | enregistre ses contrôles, déclare ses actions, lit le fichier, montre l'écran | `Controls.register`, `Actions.register`, `Controls.fromJSON` |
+| Celui qui dessine | compose les écrans, nomme l'action de chaque bouton, appuie sur « Export » | l'éditeur ; il en sort un fichier `game.json` |
+| Le programme | enregistre ses contrôles, déclare ses actions, lit le fichier, montre un écran | `Controls.register`, `Actions.register`, `Screens` (`screens.js`) |
 
 ```js
+import { Screens } from './screens.js';
+
 Core.editing = false;                                    // en utilisation : rien n'est déplacé ni sélectionné
-Controls.register(FactoryGauge);                         // les contrôles que l'écran peut contenir
-Actions.register('startGame', control => game.start());  // ce que font ses boutons, décidé ici et pas dans le fichier
-const screen = Controls.fromJSON(await (await fetch('./menu.json')).json());
+Controls.register(FactoryGauge);                         // les contrôles que les écrans peuvent contenir
+Actions.register('startGame', control => game.start());  // ce que font leurs boutons, décidé ici et pas dans le fichier
+const screens = new Screens();
+screens.load(await (await fetch('./game.json')).json()); // les noms des écrans : ['main', 'options', …]
+Actions.register('openScreen', (control, value) => screens.open(value));   // un bouton d'un écran en ouvre un autre
+screens.open('main');                                    // sa fenêtre est créée ; celle d'avant est fermée
 ```
 
+- `Screens` : `load(json)` (un projet, ou un écran seul, alors nommé `main`), `names`, `has(name)`,
+  `open(name)` (la fenêtre, ou null si aucun écran n'a ce nom), `close()`, `current`, `window`, et
+  `onOpen(name, window)` à redéfinir.
+- Un seul écran est affiché à la fois, et il est recréé à chaque ouverture, tel qu'il a été dessiné. Ce que
+  l'utilisateur y a changé (une case à cocher) est au programme de le garder, dans ses actions, et de le
+  remettre dans `onOpen`.
+- Un écran seul s'ouvre toujours sans `Screens` : `Controls.fromJSON(project.screens[0].screen)`.
 - `examples/screen.js` est ce programme : il lit ce que l'éditeur a enregistré dans le navigateur, ou un fichier
   donné par « Export ».
-- Le fichier contient des noms, pas des fonctions : le même écran sert à un autre programme, qui donne ses propres
-  fonctions aux mêmes noms. Un nom que le programme ne déclare pas ne fait rien ; `Actions.has(name)` les trouve.
-- « Import », dans l'éditeur, rouvre un fichier pour continuer à y travailler. Un fichier qui n'est pas un écran est
-  refusé, et l'écran en cours est gardé.
+- Le fichier contient des noms, pas des fonctions : les mêmes écrans servent à un autre programme, qui donne ses
+  propres fonctions aux mêmes noms. Un nom que le programme ne déclare pas ne fait rien ; `Actions.has(name)` les trouve.
+- « Import », dans l'éditeur, rouvre un fichier pour continuer à y travailler. Un fichier qui n'est ni un projet ni
+  un écran est refusé, et ce qui est en cours est gardé.
+- Pas encore là : un écran affiché par-dessus un autre (une pause sur la partie), et l'ordre des écrans changé dans l'éditeur.
 
 ## Organisation
 
@@ -584,7 +623,8 @@ const screen = Controls.fromJSON(await (await fetch('./menu.json')).json());
   `control.size`, `control.drawing`, `control.paint`.
 - `dispatcher.js` contient la logique et ne connaît pas le navigateur.
 - `core.js` contient les bureaux : ce que les fenêtres partagent.
-- `events.js` contient les abonnés d'un contrôle.
+- `events.js` contient les abonnés d'un contrôle ; `actions.js` les actions qu'un écran enregistré appelle par leur
+  nom ; `screens.js` les écrans d'un projet, un seul affiché à la fois.
 - `browser.js` (événements), `paint.js` (canvas) et `theme.js` (images) parlent au navigateur.
 - `Controls/` contient les contrôles prêts à l'emploi, `Editor/` l'éditeur d'écrans, `examples/` les démos, `tests/` les tests.
 - Une fenêtre n'est repeinte que si son image change : le pinceau (`Paint`) note les ordres de dessin de chaque
