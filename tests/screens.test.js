@@ -128,3 +128,73 @@ describe('Screens: one screen shown at a time', () => {
         assert.equal(Core.controls.includes(menu), false);
     });
 });
+
+describe('Screens: a screen over another', () => {
+    it('openOver shows a screen in front of the one that is shown, which waits behind it', () => {
+        scene();
+        screens.load(project);
+        const opened = [];
+        screens.onOpen = name => opened.push(name);
+        const menu = screens.open('menu');
+        const over = screens.openOver('options');
+        assert.deepEqual([screens.stack, screens.current, screens.window, over.modal, menu.modal, Core.controls.length], [['menu', 'options'], 'options', over, true, false, 2]);
+        assert.deepEqual([Core.modal, Core.blocks(menu), opened], [over, true, ['menu', 'options']]);
+        // A click where the screen behind has its check box, beside the one in front, reaches nothing.
+        over.move.to(450, 50);
+        dispatcher.frame();
+        click(menu.find('box'));
+        assert.equal(menu.find('box').checked, false);
+        click(over.find('box'));
+        assert.equal(over.find('box').checked, true);
+        assert.deepEqual([screens.openOver('credits'), screens.stack], [null, ['menu', 'options']]);
+    });
+    it('close closes the screen in front, and the one behind is used again', () => {
+        scene();
+        screens.load(project);
+        const menu = screens.open('menu');
+        screens.openOver('options');
+        screens.openOver('menu');
+        assert.deepEqual(screens.stack, ['menu', 'options', 'menu']);
+        assert.equal(screens.close(), true);
+        assert.deepEqual([screens.stack, screens.current], [['menu', 'options'], 'options']);
+        assert.equal(screens.close(), true);
+        assert.deepEqual([screens.stack, screens.window, Core.modal, Core.controls.length], [['menu'], menu, null, 1]);
+        click(menu.find('box'));
+        assert.equal(menu.find('box').checked, true);
+        assert.deepEqual([screens.close(), screens.close(), screens.stack], [true, false, []]);
+    });
+    it('actions open a screen over another and close it', () => {
+        scene();
+        project.screens[0].screen.control.children[0].actions = { click: { action: 'openOver', value: 'options' } };
+        project.screens[1].screen.control.children[0].actions = { click: 'closeScreen' };
+        screens.load(project);
+        Actions.register('openOver', (control, value) => screens.openOver(value));
+        Actions.register('closeScreen', () => screens.close());
+        const menu = screens.open('menu');
+        click(menu.find('box'));
+        click(menu.find('go'));
+        assert.deepEqual(screens.stack, ['menu', 'options']);
+        click(screens.window.find('go'));
+        assert.deepEqual([screens.stack, screens.window, menu.find('box').checked], [['menu'], menu, true], 'the screen behind kept what was done in it');
+    });
+    it('open replaces every screen that is shown; closeAll closes them; a window closed by the user leaves the stack', () => {
+        scene();
+        screens.load(project);
+        screens.open('menu');
+        screens.openOver('options');
+        const alone = screens.open('options');
+        assert.deepEqual([screens.stack, screens.window, alone.modal, Core.controls.length], [['options'], alone, false, 1]);
+        const over = screens.openOver('menu');
+        over.dispose();
+        assert.deepEqual([screens.stack, screens.window], [['options'], alone]);
+        screens.openOver('menu');
+        screens.closeAll();
+        assert.deepEqual([screens.stack, screens.current, screens.window, Core.controls.length], [[], null, null, 0]);
+    });
+    it('nothing is shown: openOver shows the screen all the same', () => {
+        scene();
+        screens.load(project);
+        assert.equal(screens.openOver('menu').title, "Menu");
+        assert.deepEqual(screens.stack, ['menu']);
+    });
+});

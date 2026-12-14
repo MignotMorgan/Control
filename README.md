@@ -504,13 +504,14 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 
 - Options, all optional: `desktop`, `storageKey`, `storage` (an object with `get` and `set`; the browser by
   default), `files` (an object with `save` and `open`; the browser by default), `types` (those of the palette), `starts` (what a new control of a type starts with), `screen` (a
-  function that gives the window of the first visit), `windowFactory`, `dialogFactory`.
+  function that gives the window of the first visit), `windowFactory`, `dialogFactory`, `screenActions` (the names of the actions whose value is a screen: `openScreen` and `openOver` by default).
 - What the program can call: `newScreen()`, `open()`, `save()`, `load(json)`, `exportFile(name)`, `importFile()`, `undo()`, `redo()`, `copy()`, `paste()`,
   `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (the JSON of the screen), `contentText(control)`,
   `setContentText(text, control)`, `editContent(control)`, `dispose()`; for the project: `addScreen(name, json)`,
-  `showScreen(name)`, `openScreen(name)`, `renameScreen(to, name)`, `removeScreen(name)`, `writtenProject()`; and
+  `showScreen(name)`, `openScreen(name)`, `openOver(name)`, `closeScreen()`, `renameScreen(to, name)`, `removeScreen(name)`,
+  `moveScreen(by, name)`, `writtenProject()`; and
   read: `screen`, `selection`, `trying`, `canUndo`, `canRedo`, `contentWindow`, `screens`, `currentScreen`.
-- `examples/editor.js` is what a program writes: a gauge of its own, four actions, the editor, and two screens
+- `examples/editor.js` is what a program writes: a gauge of its own, six actions, the editor, and three screens
   for the first visit.
 
 | Part | What it does | What it relies on |
@@ -520,7 +521,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Properties | one line for each value of the selected control: text, number, check box, list of texts | `writeState()` to show, `readState()` to apply |
 | Actions | a line "on click", "on change"… for each event of the control: a list of the declared actions; under it, a line "its value": the text given to the action | `control.actions`, `Actions.names` |
 | Content | a button "Edit…" for what holds more than a value: it opens as a text in a window "Content" | `Editor/content.js`, `readState()` |
-| Screens | a list of the screens of the project, to choose the one being designed; "Add", "Rename", "Remove" | `screens.js`, `Dialog` |
+| Screens | a list of the screens of the project, to choose the one being designed; "Add", "Rename", "Remove", "Move up", "Move down" | `screens.js`, `Dialog` |
 | Save, Open | the project, all its screens, in the browser; opened again when the page comes back | `Controls.toJSON`, `storage` |
 | Try the screen | the controls work instead of being selected | `Core.editing = false` |
 
@@ -556,22 +557,31 @@ A game has a menu, its options, its credits. The editor keeps them together, eac
 
 - The list at the top of the tools shows the screen being designed and chooses another. "Add" adds an empty
   screen (`screen2`, `screen3`…), "Rename" asks for its name, "Remove" asks before removing it. The first screen
-  of a project is named `main`.
+  of a project is named `main`. "Move up" and "Move down" change the order: the first screen of the list is the
+  one a program opens first.
 - Each screen has its own states to undo: Ctrl+Z never changes a screen that is not shown. "New" empties the
   screen being designed only.
 - A button leads to another screen with one action and a value: `{ click: { action: 'openScreen', value: 'options' } }`,
-  that is "on click: openScreen" and "its value: options" in the panel. The program declares what the action
+  that is "on click: openScreen" and "its screen: options" in the panel. The program declares what the action
   does; in the editor: `Actions.register('openScreen', (control, value) => editor.openScreen(value))`.
+- For such an action, the line under it is "its screen": a list of the screens of the project, so that a name
+  is not mistyped. A name no screen has is shown as "(not found)". The option `screenActions` says which
+  actions these are.
+- Renaming a screen rewrites the actions that open it, in every screen, in the menus and in the states to undo.
 - "Try the screen" then goes from screen to screen; unchecked, it comes back to the screen that was designed.
   A screen the trial leaves comes back as it was drawn.
+- **A screen over another**: a pause, a question before leaving. The action `openOver` shows a screen in front
+  of the one that is used, which waits behind it, shaded; `closeScreen` closes it. In the editor:
+  `Actions.register('openOver', (control, value) => editor.openOver(value))` and
+  `Actions.register('closeScreen', () => editor.closeScreen())`. Tried, the tools stay within reach to end the trial.
 - "Save", "Open", "Export" and "Import" take all the screens together:
   `{ project: 1, screens: [{ name: 'main', screen: { version: 1, control: … } }, …] }`. A screen saved alone by an
   earlier version is still opened. Importing a file that holds one screen alone adds it to the project, under
   the name of the file.
 - Opening a project over another: a screen with the same name gets one more state, which Ctrl+Z takes back; the
   screens the opened project does not name are removed.
-- Limits: adding, renaming and removing a screen are not undone. Renaming a screen does not rewrite the actions
-  that open it by its name. The order of the screens is the order they were added in.
+- Limits: adding, renaming, moving and removing a screen are not undone. In the text of a menu bar, the name of
+  a screen is typed, not chosen.
 
 ### From the editor to the game
 
@@ -591,13 +601,19 @@ Actions.register('startGame', control => game.start());  // what their buttons d
 const screens = new Screens();
 screens.load(await (await fetch('./game.json')).json()); // the names of the screens: ['main', 'options', …]
 Actions.register('openScreen', (control, value) => screens.open(value));   // a button of a screen opens another
-screens.open('main');                                    // its window is created; the one before is closed
+Actions.register('openOver', (control, value) => screens.openOver(value)); // … or shows it over this one
+Actions.register('closeScreen', () => screens.close());                    // … which this closes
+screens.open(screens.names[0]);                          // its window is created; the one before is closed
 ```
 
 - `Screens`: `load(json)` (a project, or one screen alone, then named `main`), `names`, `has(name)`,
-  `open(name)` (the window, or null if no screen has this name), `close()`, `current`, `window`, and
-  `onOpen(name, window)` to override.
-- One screen is shown at a time, and it is created again each time it is opened, as it was drawn. What the user
+  `open(name)` (the window, or null if no screen has this name), `openOver(name)`, `close()` (the screen in
+  front), `closeAll()`, `current`, `window`, `stack` (the names of the screens shown, from behind to the front),
+  and `onOpen(name, window)` to override.
+- `openOver(name)` shows a screen over the one that is shown: its window is modal, so the windows behind it are
+  shaded and receive neither the mouse nor the keyboard until `close()`. `open(name)` replaces them all.
+- A screen is created again each time it is opened, as it was drawn; the one that waits behind another keeps
+  what was done in it. What the user
   changed in it (a check box) is for the program to keep, in its actions, and to give back in `onOpen`.
 - One screen alone still opens without `Screens`: `Controls.fromJSON(project.screens[0].screen)`.
 - `examples/screen.js` is that program: it reads what the editor saved in the browser, or a file given by "Export".
@@ -605,7 +621,7 @@ screens.open('main');                                    // its window is create
   the same names. A name the program does not declare does nothing; `Actions.has(name)` finds them.
 - "Import" in the editor opens a file again, to go on with it. A file that is neither a project nor a screen is
   refused, and what is being drawn is kept.
-- Not there yet: a screen shown over another (a pause over the game), and the order of the screens changed in the editor.
+- Not there yet: hiding the screen behind instead of shading it.
 
 ## How it is organised
 

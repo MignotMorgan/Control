@@ -5,7 +5,7 @@
  *      shows its value and its maximum, and it is saved and read like the others;
  *   2. its actions, under a name: the lines "on click", "on change" of the panel offer them;
  *   3. the editor, with the name under which the project is kept and the screens of the first visit: a menu
- *      and its options, each with a button that opens the other.
+ *      and its options, each with a button that opens the other, and a question shown over the menu.
  *
  * Compose a screen with the mouse, set its controls, check "Try the screen" to use it, save: the page opens what
  * was saved. "Export" gives the project as a file; screen.html is the program that uses it, without the editor.
@@ -39,6 +39,9 @@ Actions.register('showInTitle', control => {
 Actions.register('emptyTitle', () => { editor.screen.title = ""; });
 // One action for every button that leads to a screen: its value is the name of the screen.
 Actions.register('openScreen', (control, value) => { editor.openScreen(value); });
+// A screen shown over the one that is used, which waits behind it; and what closes it.
+Actions.register('openOver', (control, value) => { editor.openOver(value); });
+Actions.register('closeScreen', () => { editor.closeScreen(); });
 
 // --- 3. The editor ---
 
@@ -52,7 +55,20 @@ function starter(){
     put(new FactoryCheckBox(), [20, 110, 160, 24], { id: 'sound', text: "Sound", checked: true, actions: { change: 'showInTitle' } });
     put(new FactoryList(), [240, 20, 180, 160], { id: 'levels', items: ["Forest", "Desert", "Mountain", "Island"] });
     put(new FactoryButton(), [20, 190, 120, 32], { id: 'options', text: "Options", actions: { click: { action: 'openScreen', value: 'options' } } });
+    put(new FactoryButton(), [160, 190, 120, 32], { id: 'quit', text: "Quit", actions: { click: { action: 'openOver', value: 'quit' } } });
     return window;
+}
+/** The third screen of the first visit: a question, shown over the first one. */
+function quit(){
+    const window = new FactoryWindow().create(370, 150, 260, 150);
+    window.title = "Quit";
+    const put = (factory, place, properties) => window.add(Object.assign(factory.create(...place), properties));
+    put(new FactoryLabel(), [20, 16, 220, 24], { id: 'question', text: "Leave the game?" });
+    put(new FactoryButton(), [20, 60, 100, 32], { id: 'yes', text: "Yes", actions: { click: { action: 'showMessage', value: "Goodbye." } } });
+    put(new FactoryButton(), [136, 60, 100, 32], { id: 'no', text: "No", actions: { click: 'closeScreen' } });
+    const json = Controls.toJSON(window);
+    window.dispose();
+    return json;
 }
 /** The second screen of the first visit, as JSON: the options, with a button back to the first one. */
 function options(){
@@ -74,8 +90,8 @@ editor = new ScreenEditor({
     screen: starter,
     starts: { gauge: { width: 160, height: 20 } }
 });
-// Nothing was saved: the project gets its second screen, and the first one is shown.
-if(firstVisit && editor.addScreen('options', options())){
+// Nothing was saved: the project gets its other screens, and the first one is shown.
+if(firstVisit && editor.addScreen('options', options()) && editor.addScreen('quit', quit())){
     editor.showScreen('main');
     editor.say("Drag a type onto the screen.");
 }

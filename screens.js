@@ -19,13 +19,22 @@
  *                         names. What is not one of them is refused, and the screens there were are kept. The
  *                         screen that is shown stays until another is opened.
  *   - names (read-only) : the names, in the order of the project. has(name).
- *   - open(name)        : shows this screen in place of the one before. Returns its window; null, and nothing
- *                         changes, if no screen has this name. A screen that cannot be read (an unknown type)
- *                         throws, and the one before stays.
- *   - close()           : closes the screen that is shown.
- *   - current, window   : the name of the screen that is shown and its window; null when there is none.
+ *   - open(name)        : shows this screen in place of those that are shown. Returns its window; null, and
+ *                         nothing changes, if no screen has this name. A screen that cannot be read (an unknown
+ *                         type) throws, and what was shown stays.
+ *   - openOver(name)    : shows this screen over the one that is shown, which stays behind it and waits: a pause
+ *                         over the game, a question before leaving. Its window is modal (form.modal): the mouse
+ *                         and the keyboard do not reach the windows behind it, which are shaded.
+ *   - close()           : closes the screen in front: the one behind it, if any, is used again.
+ *   - closeAll()        : closes every screen.
+ *   - current, window   : the name of the screen in front and its window; null when there is none.
+ *   - stack (read-only) : the names of the screens that are shown, from the one behind to the one in front.
  *   - onOpen(name, window) : to override; called when a screen has just been opened: fill it with the values of
  *                         the game here.
+ *
+ *     Actions.register('openOver', (control, value) => screens.openOver(value));   // "Pause", "Quit?"
+ *     Actions.register('closeScreen', () => screens.close());                      // "Resume", "No"
+ *
  * A screen is created again each time it is opened, as it was drawn: what the user changed in it (a check box)
  * is for the program to keep, in its actions, and to give back in onOpen.
  */
@@ -38,8 +47,7 @@ const PROJECT = 1;
 export class Screens {
     #desktop;
     #screens = new Map();   // name → { version, control }
-    #current = null;
-    #window = null;
+    #shown = [];            // [{ name, window }], from the one behind to the one in front
     constructor(desktop = Core){
         this.#desktop = desktop;
     }
@@ -74,31 +82,56 @@ export class Screens {
     }
     get names(){ return [...this.#screens.keys()]; }
     has(name){ return this.#screens.has(name); }
-    /** The name of the screen that is shown, or null. */
-    get current(){ return this.window === null ? null : this.#current; }
-    /** The window of the screen that is shown; null when there is none, or once it was closed. */
-    get window(){ return this.#window !== null && this.#desktop.controls.includes(this.#window) ? this.#window : null; }
+    /** The screens that are shown and still open: a window closed by the user is no longer one of them. */
+    #open(){
+        this.#shown = this.#shown.filter(one => this.#desktop.controls.includes(one.window));
+        return this.#shown;
+    }
+    get stack(){ return this.#open().map(one => one.name); }
+    /** The name of the screen in front, or null. */
+    get current(){ return this.#open().at(-1)?.name ?? null; }
+    /** The window of the screen in front; null when there is none, or once it was closed. */
+    get window(){ return this.#open().at(-1)?.window ?? null; }
     /** To override. */
     onOpen(name, window){}
 
-    open(name){
+    /** The window of this screen, created; null if no screen has this name. */
+    #create(name, method){
         const json = this.#screens.get(name);
         if(json === undefined) return null;
         const window = Controls.fromJSON(json, this.#desktop);
         if(!window.isForm()){
             window.dispose();
-            throw new TypeError('Screens.open("' + name + '"): this screen is not a window');
+            throw new TypeError('Screens.' + method + '("' + name + '"): this screen is not a window');
         }
-        this.close();
-        this.#window = window;
-        this.#current = name;
+        return window;
+    }
+    open(name){
+        const window = this.#create(name, 'open');
+        if(window === null) return null;
+        this.closeAll();
+        this.#shown.push({ name, window });
         this.onOpen(name, window);
         return window;
     }
+    openOver(name){
+        const window = this.#create(name, 'openOver');
+        if(window === null) return null;
+        window.modal = true;
+        this.#open().push({ name, window });
+        this.onOpen(name, window);
+        return window;
+    }
+    /** Closes the screen in front. Returns false if none is shown. */
     close(){
-        const window = this.window;
-        this.#window = null;
-        this.#current = null;
-        if(window !== null) window.dispose();
+        const front = this.#open().pop();
+        if(front === undefined) return false;
+        front.window.dispose();
+        return true;
+    }
+    closeAll(){
+        const shown = this.#open();
+        this.#shown = [];
+        for(const one of shown.reverse()) one.window.dispose();
     }
 }

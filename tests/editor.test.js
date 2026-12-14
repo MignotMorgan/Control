@@ -919,4 +919,150 @@ describe('ScreenEditor: the screens of a project', () => {
         editor.dispose();
         assert.equal(Core.controls.length, 0);
     });
+    it('renaming a screen rewrites the actions that open it, in every screen, in the menus and in the states to undo', () => {
+        scene();
+        Actions.register('openScreen', () => {});
+        const play = editor.screen.find('play');
+        play.actions = { click: { action: 'openScreen', value: 'options' }, move: { action: 'start', value: 'options' } };
+        editor.record();
+        const bar = editor.add('menuBar');
+        editor.setContentText('Go\n  Options = openOver : options\n  Other = openScreen : main\n  Say = start : options');
+        editor.addScreen('options');
+        const back = editor.add('button');
+        back.actions = { click: { action: 'openScreen', value: 'options' } };
+        editor.record();
+        editor.showScreen('main');
+        select('play');
+        assert.equal(editor.renameScreen('settings', 'options'), true);
+        assert.equal(status(), 'Renamed as "settings".\n3 actions follow.');
+        const again = editor.screen.find('play');
+        assert.deepEqual(again.actions, { click: { action: 'openScreen', value: 'settings' }, move: { action: 'start', value: 'options' } });
+        assert.equal(editor.selection, again, 'the selected control stays selected');
+        assert.deepEqual(editor.screen.find(bar.id).menus[0].items.map(item => item.value), ['settings', 'main', 'options']);
+        // A state before the renaming names the screen as it is called now.
+        editor.undo();
+        assert.deepEqual([editor.screen.find(bar.id).menus[0].items.length, editor.screen.find('play').actions.click.value], [2, 'settings']);
+        editor.showScreen('settings');
+        assert.deepEqual(editor.screen.find('button1').actions, { click: { action: 'openScreen', value: 'settings' } });
+        assert.deepEqual([editor.renameScreen('settings'), status()], [true, 'Renamed as\n"settings".']);
+    });
+    it('the option screenActions names the actions whose value is a screen', () => {
+        scene({ screenActions: ['goTo'] });
+        editor.screen.find('play').actions = { click: { action: 'goTo', value: 'main' } };
+        editor.screen.find('sound').actions = { change: { action: 'openScreen', value: 'main' } };
+        editor.renameScreen('menu');
+        assert.deepEqual([editor.screen.find('play').actions.click.value, editor.screen.find('sound').actions.change.value], ['menu', 'main']);
+    });
+    it('the value of an action that opens a screen is chosen among the screens; one that is not found is shown as such', () => {
+        scene();
+        Actions.register('openScreen', () => {});
+        editor.addScreen('options');
+        editor.showScreen('main');
+        const play = select('play');
+        assert.equal(line('p-on-click-value').items, undefined, 'a text for the other actions');
+        // The action is chosen: at the next frame, the line under it lists the screens.
+        const actions = line('p-on-click');
+        actions.selectedIndex = actions.items.indexOf('openScreen');
+        actions.onChange();
+        dispatcher.frame();
+        const screens = () => line('p-on-click-value');
+        assert.deepEqual([screens().items, screens().selectedIndex, play.actions], [['(none)', 'main', 'options'], 0, { click: 'openScreen' }]);
+        screens().selectedIndex = 2;
+        screens().onChange();
+        assert.deepEqual(play.actions, { click: { action: 'openScreen', value: 'options' } });
+        // The list follows the project: a screen added, renamed, removed.
+        editor.addScreen('credits');
+        editor.showScreen('main');
+        select('play');
+        assert.deepEqual([screens().items, screens().selectedIndex], [['(none)', 'main', 'options', 'credits'], 2]);
+        editor.removeScreen('options');
+        assert.deepEqual([screens().items, screens().selectedIndex], [['(none)', 'main', 'credits', 'options (not found)'], 3]);
+        screens().onChange();
+        assert.equal(editor.screen.find('play').actions.click.value, 'options', 'kept until another is chosen');
+        screens().selectedIndex = 0;
+        screens().onChange();
+        assert.deepEqual(editor.screen.find('play').actions, { click: 'openScreen' });
+        editor.undo();
+        assert.equal(editor.screen.find('play').actions.click.value, 'options');
+        // Another action: the line is a text again.
+        select('play');
+        line('p-on-click').selectedIndex = 1;
+        line('p-on-click').onChange();
+        dispatcher.frame();
+        assert.deepEqual([line('p-on-click-value').items, line('p-on-click-value').text], [undefined, 'options']);
+    });
+    it('tried, a screen is shown over another, which waits behind it; it is closed, and the end of the trial closes them all', () => {
+        scene();
+        Actions.register('openOver', (control, value) => editor.openOver(value));
+        Actions.register('closeScreen', () => editor.closeScreen());
+        Actions.register('openScreen', (control, value) => editor.openScreen(value));
+        editor.screen.find('play').actions = { click: { action: 'openOver', value: 'quit' } };
+        editor.addScreen('quit');
+        editor.screen.move.to(300, 380);
+        editor.add('button', 20, 20).actions = { click: 'closeScreen' };
+        editor.add('button', 20, 80).actions = { click: { action: 'openScreen', value: 'main' } };
+        editor.add('button', 20, 140).actions = { click: { action: 'openOver', value: 'quit' } };
+        editor.showScreen('main');
+        const click = (window, id) => {
+            const control = window.find(id);
+            const x = control.form.inside.x + control.absolute.x + 5, y = control.form.inside.y + control.absolute.y + 5;
+            dispatcher.pointerMove(x, y);
+            dispatcher.pointerDown('left', x, y);
+            dispatcher.pointerUp('left', x, y);
+            dispatcher.frame();
+        };
+        const overs = () => Core.controls.filter(control => control.id === 'over');
+        // Edited, the action shows the screen to be designed.
+        assert.deepEqual([editor.closeScreen(), status()], [false, 'No screen is shown\nover another.']);
+        assert.deepEqual([editor.openOver('quit'), editor.currentScreen, overs().length], [true, 'quit', 0]);
+        editor.showScreen('main');
+        const main = editor.screen, written = JSON.stringify(editor.written());
+        editor.trying = true;
+        click(main, 'play');
+        assert.deepEqual([overs().length, editor.currentScreen, editor.screen, status()], [1, 'main', main, '"quit" is shown\nover the screen.']);
+        assert.deepEqual([overs()[0].children.map(child => child.id), overs()[0].selecting, Core.modal], [['button1', 'button2', 'button3'], false, null]);
+        // The screen behind waits: its check box is not reached, and a click does not bring it in front.
+        click(main, 'sound');
+        assert.deepEqual([main.find('sound').checked, Core.controls.at(-1)], [false, overs()[0]]);
+        // Over the screen in front, another; each is closed in its turn.
+        click(overs()[0], 'button3');
+        assert.equal(overs().length, 2);
+        overs()[1].move.to(800, 380);
+        dispatcher.frame();
+        click(overs()[0], 'button1');
+        assert.equal(overs().length, 2, 'the one behind waits too');
+        click(overs()[1], 'button1');
+        click(overs()[0], 'button1');
+        assert.deepEqual([overs().length, status()], [0, 'Closed "quit".']);
+        click(main, 'sound');
+        assert.equal(main.find('sound').checked, true, 'the screen behind is used again');
+        main.find('sound').checked = false;
+        assert.equal(JSON.stringify(editor.written()), written, 'nothing is left in the screen');
+        // An action that opens a screen closes what was over; the end of the trial too.
+        click(main, 'play');
+        click(overs()[0], 'button2');
+        assert.deepEqual([overs().length, editor.currentScreen], [0, 'main']);
+        click(editor.screen, 'play');
+        editor.trying = false;
+        assert.deepEqual([overs().length, editor.currentScreen, JSON.stringify(editor.written()), editor.screen.raise], [0, 'main', written, true]);
+        assert.deepEqual([editor.trying = true, editor.openOver('nowhere'), status()], [true, false, 'No screen is named\n"nowhere".']);
+        editor.openOver('quit');
+        editor.dispose();
+        assert.equal(Core.controls.length, 0);
+    });
+    it('a screen is moved earlier or later in the project; the first one is the one a program opens first', () => {
+        scene();
+        editor.addScreen('options');
+        editor.addScreen('credits');
+        assert.equal(editor.moveScreen(-1), true);
+        assert.deepEqual([editor.screens, editor.currentScreen, list().items, list().selectedIndex, status()], [['main', 'credits', 'options'], 'credits', ['main', 'credits', 'options'], 1, '"credits" is the screen\nnumber 2.']);
+        assert.equal(editor.moveScreen(1, 'main'), true);
+        assert.deepEqual([editor.screens, editor.currentScreen, list().selectedIndex], [['credits', 'main', 'options'], 'credits', 0]);
+        assert.deepEqual([editor.moveScreen(-1), status(), editor.moveScreen(1, 'options'), editor.moveScreen(1, 'nowhere')], [false, '"credits" is already\nthe first.', false, false]);
+        assert.deepEqual(editor.writtenProject().screens.map(entry => entry.name), ['credits', 'main', 'options']);
+        editor.tools.find('screen-down').onClick();
+        editor.tools.find('screen-up').onClick();
+        editor.tools.find('screen-down').onClick();
+        assert.deepEqual(editor.screens, ['main', 'credits', 'options']);
+    });
 });

@@ -3,7 +3,8 @@
  *
  * A screen is a window and what it contains; a project is several screens, each under its name (screens.js).
  * The editor shows three windows:
- *   - "Tools": the screens of the project (a list to choose the one being designed; Add, Rename, Remove), the
+ *   - "Tools": the screens of the project (a list to choose the one being designed; Add, Rename, Remove, Move up,
+ *     Move down), the
  *     file (New, Open, Save), undo and redo, copy and paste, the order, "Try the screen", and the
  *     palette, which lists the types known to Controls (serialize.js), yours included once registered. A type is
  *     dragged onto the screen, or chosen and added by "Add to the screen".
@@ -35,18 +36,23 @@
  *                             It is the first screen of the project, named "main".
  *   - windowFactory (FactoryWindow) : the factory of the windows of the editor and of a new screen.
  *   - dialogFactory (FactoryDialog) : the factory of the boxes that ask the name of a screen, or before removing one.
+ *   - screenActions (['openScreen', 'openOver']) : the names of the actions whose value is the name of a screen.
+ *                             The panel offers the screens of the project for their value, and renaming a screen
+ *                             rewrites them.
  *
  * WHAT THE PROGRAM CAN DO: newScreen(), open(), save(), load(json), exportFile(name), importFile(), undo(), redo(), copy(), paste(), duplicate(),
  * order(front), add(type, x, y, parent), show(window), written(), writtenProject(), record(), say(text), dispose(),
  * contentText(control), setContentText(text, control), editContent(control),
- * addScreen(name, json), showScreen(name), openScreen(name), renameScreen(to, name), removeScreen(name);
+ * addScreen(name, json), showScreen(name), openScreen(name), openOver(name), closeScreen(), renameScreen(to, name),
+ * removeScreen(name), moveScreen(by, name);
  * and read: screen, selection, tools, panel, contentWindow, types, trying (get/set), canUndo, canRedo, screens,
  * currentScreen.
  *
  * THE PROJECT. "Save", "Open", "Export" and "Import" keep and read all the screens together:
  * { project: 1, screens: [{ name, screen }] }, which Screens (screens.js) shows in a program. A screen saved
  * alone by an earlier version ({ version, control }) is still read. "New", undo and redo act on the screen being
- * designed only: each screen has its own states to undo. Adding, renaming and removing a screen are not undone.
+ * designed only: each screen has its own states to undo. Adding, renaming, moving and removing a screen are not
+ * undone.
  *
  * Undo and redo go back through the states of the screen, kept as JSON after each change; copy, paste and
  * duplicate go through the JSON of the control too. Functions are not saved: an action is, by its name.
@@ -128,6 +134,7 @@ export class ScreenEditor {
     #firstScreen;
     #WindowFactory;
     #DialogFactory;
+    #screenActions;
     #screen = null;
     #tools = null;
     #panel = null;
@@ -148,6 +155,10 @@ export class ScreenEditor {
     // The screen that was designed when a trial went to another one (openScreen): the end of the trial comes back to it.
     #returnTo = null;
     #screenList = null;
+    // The screens a trial shows over the one being tried (openOver): [{ name, window, pane, raise }], the last in front.
+    #overs = [];
+    // The lines of the panel are to be built again at the next frame: the kind of one of them changed.
+    #rebuild = false;
     // The selected control was moved, resized or removed: its new state is noted once the gesture is over.
     #changed = false;
     // The chosen tab, row or item of the selected control when it was last looked at: a press on the title of a tab changes it.
@@ -164,7 +175,7 @@ export class ScreenEditor {
     #shortcutBefore = null;
     #disposed = false;
 
-    constructor({ desktop = Core, storageKey = 'control-screen', storage = browserStorage, files = browserFiles, types = null, starts = {}, screen = null, windowFactory = FactoryWindow, dialogFactory = FactoryDialog } = {}){
+    constructor({ desktop = Core, storageKey = 'control-screen', storage = browserStorage, files = browserFiles, types = null, starts = {}, screen = null, windowFactory = FactoryWindow, dialogFactory = FactoryDialog, screenActions = ['openScreen', 'openOver'] } = {}){
         this.#desktop = desktop;
         this.#storage = storage;
         this.#storageKey = storageKey;
@@ -175,6 +186,7 @@ export class ScreenEditor {
         this.#firstScreen = screen;
         this.#WindowFactory = windowFactory;
         this.#DialogFactory = dialogFactory;
+        this.#screenActions = new Set(screenActions);
         desktop.editing = true;
 
         const plain = new Factory(desktop).create(0, 0, 10);
@@ -234,6 +246,7 @@ export class ScreenEditor {
     set trying(value){
         // What was drawn is noted before it is used: a trial that goes to another screen leaves it as it was drawn.
         if(value === true && !this.trying) this.record();
+        this.#closeOvers();
         // The trial went to another screen (openScreen): the one that was designed comes back, and the screen
         // the trial ends on is left as it was drawn.
         const back = this.#returnTo;
@@ -276,6 +289,7 @@ export class ScreenEditor {
     /** Shows this window as the screen being designed; the one before is closed. The state is not noted: record() does. */
     show(window){
         const before = this.#screen;
+        this.#closeOvers();
         this.#closeContent();
         this.#screen = window;
         if(before !== null && before !== window && before.desktop !== null) before.dispose();
@@ -427,6 +441,8 @@ export class ScreenEditor {
         if(list === null) return;
         list.items = this.screens;
         list.selectedIndex = this.#current;
+        // The lines of the panel that choose a screen offer the same names.
+        this.#refresh(true);
     }
     /**
      * Adds a screen to the project and shows it to be designed: an empty one, or the one this JSON describes
@@ -477,19 +493,100 @@ export class ScreenEditor {
      */
     openScreen(name){
         if(this.trying && this.#returnTo === null) this.#returnTo = this.#entry.name;
+        this.#closeOvers();
         return this.showScreen(name);
     }
-    /** Gives another name to a screen (the one being designed by default). The actions that open it by its name are not rewritten. */
+    /**
+     * What an action "open this screen over the one that is shown" does in the editor: Actions.register('openOver',
+     * (control, value) => editor.openOver(value)). While the screen is tried, the other screen is shown in front,
+     * as it was drawn, and the one behind waits, shaded; closeScreen() closes it. Otherwise it is showScreen().
+     */
+    openOver(name){
+        if(!this.trying) return this.showScreen(name);
+        const entry = this.#entries.find(one => one.name === name);
+        if(entry === undefined){ this.say('No screen is named\n"' + name + '".'); return false; }
+        const desktop = this.#desktop;
+        const under = this.#overs.at(-1)?.window ?? this.#screen;
+        const window = Controls.fromJSON(JSON.parse(entry.history[entry.position]), desktop);
+        window.id = 'over';
+        // The screen behind waits: a shade over it takes the mouse, and a click no longer brings it in front. The
+        // tools stay within reach, to end the trial: the window in front is not modal here.
+        const pane = put(under, new Factory(desktop), [0, 0, under.size.width - under.border.left - under.border.right, under.size.height - under.border.top - under.border.bottom, 0], { owned: true, canFocus: false, canMove: true });
+        // (Movable, as the controls being designed are: a fixed control would go behind them.)
+        Object.assign(pane.customTheme().background, { color: "rgba(0, 0, 0, 0.25)" }).rectangle.lineWidth = 0;
+        this.#overs.push({ name, window, pane, under, raise: under.raise });
+        under.raise = false;
+        desktop.focus = null;
+        this.say('"' + name + '" is shown\nover the screen.');
+        return true;
+    }
+    /** What an action "close the screen in front" does in the editor: closes the screen a trial showed over another. Returns false if there is none. */
+    closeScreen(){
+        const over = this.#overs.pop();
+        if(over === undefined){ this.say("No screen is shown\nover another."); return false; }
+        over.window.dispose();
+        over.pane.dispose();
+        over.under.raise = over.raise;
+        this.say('Closed "' + over.name + '".');
+        return true;
+    }
+    #closeOvers(){
+        while(this.#overs.length > 0) this.closeScreen();
+    }
+    /** Rewrites, in what this JSON holds, the actions that open the screen "from": they open "to". Returns how many. */
+    #retarget(json, from, to){
+        let count = 0;
+        const walk = value => {
+            if(Array.isArray(value)){ value.forEach(walk); return; }
+            if(value === null || typeof value !== 'object') return;
+            // An action of a control ({ action, value }) and an item of a menu are written the same way.
+            if(typeof value.action === 'string' && this.#screenActions.has(value.action) && value.value === from){ value.value = to; count++; }
+            Object.values(value).forEach(walk);
+        };
+        walk(json);
+        return count;
+    }
+    /** Moves a screen (the one being designed by default) one place earlier (-1) or later (1) in the project. The first screen is the one a program opens first. */
+    moveScreen(by, name = this.#entry.name){
+        const index = this.#entries.findIndex(entry => entry.name === name);
+        if(index === -1){ this.say('No screen is named\n"' + name + '".'); return false; }
+        const to = index + (by < 0 ? -1 : 1);
+        if(to < 0 || to >= this.#entries.length){ this.say('"' + name + '" is already\nthe ' + (by < 0 ? "first" : "last") + "."); return false; }
+        const shown = this.#entry;
+        const [entry] = this.#entries.splice(index, 1);
+        this.#entries.splice(to, 0, entry);
+        this.#current = this.#entries.indexOf(shown);
+        this.#listScreens();
+        this.say('"' + name + '" is the screen\nnumber ' + (to + 1) + ".");
+        return true;
+    }
+    /**
+     * Gives another name to a screen (the one being designed by default). The actions that open it by its name
+     * (the option screenActions), in every screen and in every state to undo, open it under its new name.
+     */
     renameScreen(to, name = this.#entry.name){
         to = String(to).trim();
         const entry = this.#entries.find(one => one.name === name);
         if(entry === undefined){ this.say('No screen is named\n"' + name + '".'); return false; }
         const refused = this.#refused(to, entry);
         if(refused !== null){ this.say(refused); return false; }
+        this.record();
         entry.name = to;
         if(this.#returnTo === name) this.#returnTo = to;
+        let count = 0, shown = false;
+        if(to !== name) for(const one of this.#entries){
+            one.history = one.history.map((state, position) => {
+                const json = JSON.parse(state);
+                const found = this.#retarget(json, name, to);
+                if(found === 0) return state;
+                if(position === one.position){ count += found; shown ||= one === this.#entry; }
+                return JSON.stringify(json);
+            });
+        }
+        // The screen being designed has such actions: it is shown again as it is now written.
+        if(shown) this.#restore();
         this.#listScreens();
-        this.say('Renamed as\n"' + to + '".');
+        this.say(count === 0 ? 'Renamed as\n"' + to + '".' : 'Renamed as "' + to + '".\n' + count + (count === 1 ? " action follows." : " actions follow."));
         return true;
     }
     /** Removes a screen from the project (the one being designed by default), with its states: it is not undone. A project keeps one screen. */
@@ -671,7 +768,6 @@ export class ScreenEditor {
         const handing = action => () => { action(); desktop.focus = null; };
         // A button that asks something in a dialogue box leaves the keys to the box.
         const asking = action => () => { action(); };
-        const tool = (text, id, action) => Object.assign(put(tools, new FactoryButton(desktop), [0, 0, 100, 30], { dock: 'top', id, text }), { onClick: handing(action) });
         /** Buttons side by side, in a row docked at the top. */
         const pair = (...buttons) => {
             const row = put(tools, new Factory(desktop), [0, 0, 228, 30, 0], { dock: 'top', canFocus: false, clip: true });
@@ -683,9 +779,8 @@ export class ScreenEditor {
         const list = this.#screenList = put(tools, new FactoryDropDown(desktop), [0, 0, 100, 30], { dock: 'top', id: 'screens', items: this.screens, selectedIndex: this.#current });
         list.onChange = handing(() => { if(list.selectedItem !== null) this.showScreen(list.selectedItem); });
         pair(["Add", 'screen-add', () => this.addScreen()], ["Rename", 'screen-rename', () => { this.#askName(); }, asking], ["Remove", 'screen-remove', () => { this.#askRemove(); }, asking]);
-        tool("New", 'new', () => this.newScreen());
-        tool("Open", 'open', () => this.open());
-        tool("Save", 'save', () => this.save());
+        pair(["Move up", 'screen-up', () => this.moveScreen(-1)], ["Move down", 'screen-down', () => this.moveScreen(1)]);
+        pair(["New", 'new', () => this.newScreen()], ["Open", 'open', () => this.open()], ["Save", 'save', () => this.save()]);
         pair(["Export", 'export', () => this.exportFile()], ["Import", 'import', () => { this.importFile(); }]);
         pair(["Undo", 'undo', () => this.undo()], ["Redo", 'redo', () => this.redo()]);
         pair(["Copy", 'copy', () => this.copy()], ["Paste", 'paste', () => this.paste()]);
@@ -721,7 +816,12 @@ export class ScreenEditor {
     }
     /** At each frame: notes a finished gesture, and places the sheet of the lines behind its opening. */
     #place(){
-        const desktop = this.#desktop, holder = this.#holder, bar = this.#bar, sheet = this.#sheet;
+        const desktop = this.#desktop, holder = this.#holder, bar = this.#bar;
+        if(this.#rebuild){
+            this.#rebuild = false;
+            this.#build(desktop.selection);
+        }
+        const sheet = this.#sheet;
         // A press on the title of a tab showed another page (designDown): the panel says so, and it can be undone.
         const selected = desktop.selection;
         if(selected !== null && selected.selectedIndex !== this.#index){
@@ -744,6 +844,17 @@ export class ScreenEditor {
     #eventsOf(control){
         const named = Object.keys(control.actions ?? {});
         return Events.names.filter(name => named.includes(name) || (!this.#plainEvents.has(name) && typeof control[Events.method(name)] === 'function'));
+    }
+    /** Does this event of the control call an action that opens a screen (the option screenActions)? Its value is then chosen among the screens. */
+    #opensScreen(control, event){
+        const named = Actions.named(control.actions[event]);
+        return named !== null && this.#screenActions.has(named.action);
+    }
+    /** The choices of a line that names a screen: none, the screens of the project, and the one named if it is not one of them. */
+    #screenChoices(control, event){
+        const value = Actions.named(control.actions[event])?.value ?? "";
+        const names = this.screens;
+        return ["(none)", ...names, ...(value !== "" && !names.includes(value) ? [value + " (not found)"] : [])];
     }
     /** The choices of an action line: none, the declared actions, and the one the control names if it is not declared. */
     #choices(control, event){
@@ -792,6 +903,12 @@ export class ScreenEditor {
     #refresh(all = false){
         for(const row of this.#rows){
             if(row.kind === 'content') continue;
+            if(row.kind === 'screen'){
+                const value = Actions.named(row.control.actions[row.event])?.value ?? "";
+                row.editor.items = this.#screenChoices(row.control, row.event);
+                row.editor.selectedIndex = value === "" ? 0 : this.screens.includes(value) ? 1 + this.screens.indexOf(value) : row.editor.items.length - 1;
+                continue;
+            }
             if(row.kind === 'value'){
                 const value = Actions.named(row.control.actions[row.event])?.value ?? "";
                 if((all || this.#desktop.focus !== row.editor) && row.editor.text !== value) row.editor.setText(value);
@@ -827,7 +944,7 @@ export class ScreenEditor {
             }
             // After the id and the place: what its events do.
             // Under each one, the text the screen gives to its action.
-            keys.splice(5, 0, ...this.#eventsOf(control).flatMap(event => [{ key: 'on ' + event, kind: 'action', event }, { key: 'on ' + event + ' value', kind: 'value', event }]));
+            keys.splice(5, 0, ...this.#eventsOf(control).flatMap(event => [{ key: 'on ' + event, kind: 'action', event }, { key: 'on ' + event + ' value', kind: this.#opensScreen(control, event) ? 'screen' : 'value', event }]));
         }
         const sheet = this.#sheet = put(this.#holder, new Factory(desktop), [0, 0, NAME + FIELD + 12, Math.max(ROW, keys.length * ROW + 6), 0], { id: 'sheet', canFocus: false });
         sheet.customTheme().background.rectangle.lineWidth = 0;
@@ -838,7 +955,7 @@ export class ScreenEditor {
         }
         keys.forEach(({ key, kind, event }, index) => {
             const y = 4 + index * ROW;
-            put(sheet, new FactoryLabel(desktop), kind === 'value' ? [20, y, NAME - 20, ROW - 4] : [8, y, NAME - 8, ROW - 4], { text: kind === 'value' ? "its value" : key });
+            put(sheet, new FactoryLabel(desktop), kind === 'value' || kind === 'screen' ? [20, y, NAME - 20, ROW - 4] : [8, y, NAME - 8, ROW - 4], { text: kind === 'value' ? "its value" : kind === 'screen' ? "its screen" : key });
             let editor;
             if(kind === 'action'){
                 editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key.replace(' ', '-'), items: this.#choices(control, event) });
@@ -846,6 +963,18 @@ export class ScreenEditor {
                     // Another action keeps the value that was typed; no action has none.
                     if(editor.selectedIndex === 0) this.#setAction(control, event, "", "");
                     else if(editor.selectedIndex <= Actions.names.length) this.#setAction(control, event, Actions.names[editor.selectedIndex - 1], Actions.named(control.actions[event])?.value ?? "");
+                    this.#refresh(true);
+                    // An action that opens a screen has a list of the screens for value; another one, a text.
+                    const under = this.#rows.find(row => row.control === control && row.event === event && row.kind !== 'action');
+                    if(under !== undefined && (under.kind === 'screen') !== this.#opensScreen(control, event)) this.#rebuild = true;
+                };
+            } else if(kind === 'screen'){
+                editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key.replaceAll(' ', '-'), items: this.#screenChoices(control, event) });
+                editor.onChange = () => {
+                    const named = Actions.named(control.actions[event]);
+                    const names = this.screens;
+                    if(named !== null && editor.selectedIndex === 0) this.#setAction(control, event, named.action, "");
+                    else if(named !== null && editor.selectedIndex <= names.length) this.#setAction(control, event, named.action, names[editor.selectedIndex - 1]);
                     this.#refresh(true);
                 };
             } else if(kind === 'value'){
@@ -963,6 +1092,7 @@ export class ScreenEditor {
         for(const undo of this.#undoing) undo();
         desktop.shortcut = this.#shortcutBefore;
         this.#closeContent();
+        this.#closeOvers();
         const windows = [this.#screen, this.#tools, this.#panel];
         this.#screen = null;
         for(const window of windows) if(window !== null && window.desktop !== null) window.dispose();

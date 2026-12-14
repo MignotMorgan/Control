@@ -40,6 +40,9 @@ Actions.register('showInTitle', control => {
 Actions.register('emptyTitle', () => { screens.window.title = ""; });
 // One action for every button that leads to a screen: its value is the name of the screen.
 Actions.register('openScreen', (control, value) => { if(screens.open(value) === null) status.text = 'No screen is named\n"' + value + '".'; });
+// A screen shown over the one that is used, which waits behind it; and what closes it.
+Actions.register('openOver', (control, value) => { if(screens.openOver(value) === null) status.text = 'No screen is named\n"' + value + '".'; });
+Actions.register('closeScreen', () => { screens.close(); });
 
 // --- 2 and 3. Reading a screen and showing it ---
 
@@ -91,7 +94,7 @@ function read(json, name){
         status.text = "Cannot read " + name + ":\n" + error.message;
         return;
     } finally{
-        tried.close();
+        tried.closeAll();
     }
     screens.load(json);
     screens.open(names[0]);
