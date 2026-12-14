@@ -10,7 +10,9 @@
  *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
  *     box, a list of texts. Enter, or leaving the field, applies it (readState). The lines "on click",
  *     "on change"… name the action an event calls (control.actions, actions.js). Nothing here knows the types: a
- *     control of your own shows what its writeState gives.
+ *     control of your own shows what its writeState gives. What holds more than a value (the nodes of a tree, the
+ *     menus of a menu bar, the pages of tabs, the columns and the rows of a table) has a button "Edit…", which
+ *     opens it as a text in a fourth window, "Content": see content.js for the rules of these texts.
  *
  *     import { ScreenEditor } from './Editor/screeneditor.js';
  *     Controls.register(FactoryGauge);                        // your own controls, before the editor is created
@@ -29,8 +31,9 @@
  *   - windowFactory (FactoryWindow) : the factory of the windows of the editor and of a new screen.
  *
  * WHAT THE PROGRAM CAN DO: newScreen(), open(), save(), load(json), exportFile(name), importFile(), undo(), redo(), copy(), paste(), duplicate(),
- * order(front), add(type, x, y, parent), show(window), written(), record(), say(text), dispose();
- * and read: screen, selection, tools, panel, types, trying (get/set), canUndo, canRedo.
+ * order(front), add(type, x, y, parent), show(window), written(), record(), say(text), dispose(),
+ * contentText(control), setContentText(text, control), editContent(control);
+ * and read: screen, selection, tools, panel, contentWindow, types, trying (get/set), canUndo, canRedo.
  *
  * Undo and redo go back through the states of the screen, kept as JSON after each change; copy, paste and
  * duplicate go through the JSON of the control too. Functions are not saved: an action is, by its name.
@@ -52,6 +55,7 @@ import { FactoryText } from '../Controls/controltext.js';
 import { FactoryScrollBar } from '../Controls/controlscrollbar.js';
 import { FactoryDropDown } from '../Controls/controldropdown.js';
 import { matchesShortcut } from '../Controls/controlmenu.js';
+import { CONTENTS } from './content.js';
 
 // What a new control starts with, beside its type: a size that suits it and something to show. A type that is
 // not here (one of yours) starts at 140 × 32, unless the option starts says otherwise.
@@ -62,14 +66,15 @@ const STARTS = {
     checkBox: { height: 24, text: "Check box" },
     scrollBar: { width: 16, height: 120 },
     list: { height: 100, items: ["One", "Two", "Three"] },
-    tree: { width: 180, height: 120 },
-    table: { width: 220, height: 120 },
+    tree: { width: 180, height: 120, roots: [{ text: "One", expanded: true, children: [{ text: "Two" }] }, { text: "Three" }] },
+    table: { width: 220, height: 120, columns: [{ title: "Name", key: "Name" }, { title: "Value", key: "Value" }], items: [{ Name: "One", Value: 1 }, { Name: "Two", Value: 2 }] },
     splitter: { width: 6, height: 120 },
     dropDown: { items: ["One", "Two", "Three"], selectedIndex: 0 },
-    tabs: { width: 220, height: 120 },
+    tabs: { width: 220, height: 120, pages: [{ title: "One", control: { type: 'control', x: 0, y: 0, width: 100, height: 100, border: [0, 0, 0, 0] } },
+        { title: "Two", control: { type: 'control', x: 0, y: 0, width: 100, height: 100, border: [0, 0, 0, 0] } }] },
     text: { height: 80 },
     richText: { width: 220, height: 120 },
-    menuBar: { width: 220, height: 28 }
+    menuBar: { width: 220, height: 28, menus: [{ text: "Menu", items: [{ text: "One" }, { text: "Two" }] }] }
 };
 // What the editor sets on the controls to design them, and takes out of what it saves.
 const EDITOR_ONLY = ['canMove', 'canResize', 'canDrop'];
@@ -117,6 +122,9 @@ export class ScreenEditor {
     #holder = null;
     #sheet = null;
     #rows = [];
+    // The window "Content", while it is open, and the control whose content it shows.
+    #content = null;
+    #contentOf = null;
     // Undo and redo: the states of the screen, as texts of JSON.
     #history = [];
     #position = -1;
@@ -157,6 +165,7 @@ export class ScreenEditor {
         this.#undoing.push(desktop.events.on('select', (sender, control, before) => {
             if(before !== null){ before.events.off('move', this.#follow); before.events.off('resize', this.#follow); }
             if(control !== null){ control.events.on('move', this.#follow); control.events.on('resize', this.#follow); }
+            if(control !== this.#contentOf) this.#closeContent();
             this.#build(control);
         }));
         // The screen itself is not removed by the Delete key: "New" empties it.
@@ -186,6 +195,8 @@ export class ScreenEditor {
     }
     get tools(){ return this.#tools; }
     get panel(){ return this.#panel; }
+    /** The window "Content", while it is open; or null. */
+    get contentWindow(){ return this.#content !== null && this.#content.desktop !== null ? this.#content : null; }
     /** The types of the palette. */
     get types(){ return this.#types.slice(); }
     get canUndo(){ return this.#position > 0; }
@@ -212,8 +223,10 @@ export class ScreenEditor {
     /** Makes a control of the screen, and what it contains, ready to be designed. */
     #prepare(control){
         if(control !== this.#screen){
-            control.canMove = true;
-            control.canResize = true;
+            // The page of tabs fills them: it is not moved.
+            const page = control.parent !== null && typeof control.parent.addPage === 'function';
+            control.canMove = !page;
+            control.canResize = !page;
         }
         // The screen and the plain controls hold others: a type dropped on them is created there.
         if(control === this.#screen || control.type === 'control'){
@@ -228,6 +241,7 @@ export class ScreenEditor {
     /** Shows this window as the screen being designed; the one before is closed. The state is not noted: record() does. */
     show(window){
         const before = this.#screen;
+        this.#closeContent();
         this.#screen = window;
         if(before !== null && before !== window && before.desktop !== null) before.dispose();
         window.id = 'screen';
@@ -301,11 +315,13 @@ export class ScreenEditor {
     #freeId(type, taken = new Set()){
         for(let n = 1; ; n++) if(this.#screen.find(type + n) === null && !taken.has(type + n)) return type + n;
     }
-    /** Gives the JSON of a control, and of what it contains, ids that the screen does not have yet. */
-    #rename(json, taken = new Set()){
-        json.id = this.#freeId(json.type, taken);
+    /** Gives the JSON of a control, and of what it contains, ids that the screen does not have yet: button1, page1… */
+    #rename(json, taken = new Set(), name = json.type){
+        json.id = this.#freeId(name, taken);
         taken.add(json.id);
         (json.children ?? []).forEach(child => this.#rename(child, taken));
+        // The pages of tabs are controls too.
+        if(Array.isArray(json.pages)) json.pages.forEach(page => { if(page !== null && typeof page === 'object' && page.control) this.#rename(page.control, taken, 'page'); });
         return json;
     }
     /** Creates in parent the control this JSON describes, and selects it. The JSON is the way that works for every type. */
@@ -319,7 +335,9 @@ export class ScreenEditor {
         }
         // Movable before it is added: a fixed control would go behind the movable ones.
         control.canMove = true;
-        if(!parent.add(control)){ control.dispose(); this.say("It does not fit there."); return null; }
+        // Beside the pages of tabs, it becomes a page.
+        if(typeof parent.addPage === 'function') parent.addPage("Page " + (parent.pages.length + 1), control);
+        else if(!parent.add(control)){ control.dispose(); this.say("It does not fit there."); return null; }
         this.#prepare(control);
         this.#desktop.focus = null;
         this.#desktop.selection = control;
@@ -330,7 +348,9 @@ export class ScreenEditor {
     /** Creates a control of this type at (x, y) in parent (the screen by default), and selects it. Returns it, or null. */
     add(type, x = 20, y = 20, parent = this.#screen){
         if(!this.#types.includes(type)){ this.say("The palette has no " + type + "."); return null; }
-        return this.#insert(parent, { type, x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)), width: 140, height: 32, ...this.#starts[type], id: this.#freeId(type) }, "Added");
+        // What it starts with is copied: the controls do not share it. Its pages, if any, get ids of their own.
+        const start = JSON.parse(JSON.stringify(this.#starts[type] ?? {}));
+        return this.#insert(parent, this.#rename({ type, x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)), width: 140, height: 32, ...start }), "Added");
     }
 
     // --- Undo and redo ---
@@ -505,8 +525,9 @@ export class ScreenEditor {
         const names = Actions.names;
         return ["(none)", ...names, ...(current !== "" && !names.includes(current) ? [current + " (not declared)"] : [])];
     }
-    /** What the panel can show of a value: 'boolean', 'number', 'string', 'list' (texts, numbers), or null. */
+    /** What the panel can show of a value: 'boolean', 'number', 'string', 'list' (texts, numbers), 'content' (edited as a text, content.js), or null. */
     #kindOf(key, value){
+        if(CONTENTS[key] !== undefined && Array.isArray(value)) return 'content';
         if(value === null){ this.#emptiable.add(key); return 'number'; }
         if(typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') return typeof value;
         if(Array.isArray(value) && value.every(item => typeof item === 'string' || typeof item === 'number')) return 'list';
@@ -537,6 +558,7 @@ export class ScreenEditor {
     /** Shows in each line the value the control has now; not in the field being typed in, unless all is true. */
     #refresh(all = false){
         for(const row of this.#rows){
+            if(row.kind === 'content') continue;
             if(row.kind === 'action'){
                 const current = row.control.actions[row.event] ?? "";
                 row.editor.items = this.#choices(row.control, row.event);
@@ -557,7 +579,9 @@ export class ScreenEditor {
         const keys = [];
         if(control !== null){
             const state = control.writeState();
-            const names = Object.keys(state).filter(key => !EDITOR_ONLY.includes(key) && key !== 'id');
+            // What is edited with a content (the rows of a table, with its columns) has no line of its own.
+            const covered = new Set(Object.keys(state).filter(key => this.#kindOf(key, state[key]) === 'content').flatMap(key => CONTENTS[key].covers ?? []));
+            const names = Object.keys(state).filter(key => !EDITOR_ONLY.includes(key) && key !== 'id' && !covered.has(key));
             for(const key of ['id', ...PLACE, ...names.filter(key => !this.#common.has(key)), ...names.filter(key => this.#common.has(key))]){
                 const kind = PLACE.includes(key) ? 'number' : this.#kindOf(key, state[key]);
                 if(kind !== null) keys.push({ key, kind });
@@ -585,6 +609,9 @@ export class ScreenEditor {
                     this.#apply(control, 'actions', actions);
                     this.#refresh(true);
                 };
+            } else if(kind === 'content'){
+                editor = put(sheet, new FactoryButton(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, text: "Edit…" });
+                editor.onClick = () => { this.editContent(control); };
             } else if(kind === 'boolean'){
                 editor = put(sheet, new FactoryCheckBox(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key });
                 editor.onChange = () => { this.#apply(control, key, editor.checked); this.#refresh(true); };
@@ -604,6 +631,78 @@ export class ScreenEditor {
         this.#refresh(true);
     }
 
+    // --- The content: nodes, menus, pages, columns and rows, as a text ---
+
+    /** The value of this control that is edited as a text (content.js): 'roots', 'menus', 'pages', 'columns'; or null. */
+    #contentKey(control){
+        if(control === null || control === undefined || control.desktop === null) return null;
+        const state = control.writeState();
+        return Object.keys(CONTENTS).find(key => Array.isArray(state[key])) ?? null;
+    }
+    /** The content of this control (the selected one by default) as a text; null if it has none. */
+    contentText(control = this.selection){
+        const key = this.#contentKey(control);
+        return key === null ? null : CONTENTS[key].write(control);
+    }
+    /** Sets the content of this control (the selected one by default) from a text. Returns false if it has none, or if the text is refused. */
+    setContentText(text, control = this.selection){
+        const key = this.#contentKey(control);
+        if(key === null){ this.say("This control has no content to edit."); return false; }
+        // The controls the text adds (a new page) are made ready to be designed once they are in place.
+        const made = [];
+        const make = json => {
+            const created = Controls.fromJSON({ ...json, id: this.#freeId('page', new Set(made.map(one => one.id))) }, this.#desktop);
+            made.push(created);
+            return created;
+        };
+        try{
+            CONTENTS[key].apply(control, String(text), make);
+        } catch(error){
+            this.say("The content: " + error.message);
+            return false;
+        }
+        for(const created of made) if(created.desktop !== null) this.#prepare(created);
+        this.record();
+        this.#refresh(true);
+        this.say("Content of " + control.id + " changed.");
+        return true;
+    }
+    #closeContent(){
+        const window = this.#content;
+        this.#content = null;
+        this.#contentOf = null;
+        if(window !== null && window.desktop !== null) window.dispose();
+    }
+    /** Opens the content of this control (the selected one by default) as a text, in the window "Content". Returns the window, or null. */
+    editContent(control = this.selection){
+        const key = this.#contentKey(control);
+        if(key === null){ this.say("This control has no content to edit."); return null; }
+        const desktop = this.#desktop;
+        this.#closeContent();
+        const window = this.#content = new this.#WindowFactory(desktop).create(280, 150, 460, 400);
+        this.#contentOf = control;
+        window.id = 'content';
+        window.title = "Content of " + control.id;
+        put(window, new FactoryLabel(desktop), [0, 0, 100, 64, 6], { dock: 'top', id: 'content-help', text: CONTENTS[key].help });
+        const row = put(window, new Factory(desktop), [0, 0, 100, 34, 0], { dock: 'bottom', canFocus: false, clip: true });
+        row.customTheme().background.rectangle.lineWidth = 0;
+        const field = put(window, new FactoryText(desktop), [0, 0, 100, 100, 1], { dock: 'fill', id: 'content-text', acceptsTab: false, wrap: false });
+        field.customTheme().text.font.family = "monospace";
+        field.setText(CONTENTS[key].write(control));
+        Object.assign(put(row, new FactoryButton(desktop), [4, 2, 110, 30], { id: 'content-apply', text: "Apply" }), {
+            onClick: () => {
+                if(control.desktop === null){ this.say("This control is no longer in the screen."); this.#closeContent(); }
+                else if(this.setContentText(field.text, control)) this.#closeContent();
+                desktop.focus = null;
+            }
+        });
+        Object.assign(put(row, new FactoryButton(desktop), [120, 2, 110, 30], { id: 'content-cancel', text: "Cancel" }), {
+            onClick: () => { this.#closeContent(); desktop.focus = null; }
+        });
+        field.focus();
+        return window;
+    }
+
     /** Closes the editor: its windows and the screen, its listeners, its shortcuts. The desktop stays in the mode it is in. */
     dispose(){
         if(this.#disposed) return;
@@ -612,6 +711,7 @@ export class ScreenEditor {
         desktop.selection = null;
         for(const undo of this.#undoing) undo();
         desktop.shortcut = this.#shortcutBefore;
+        this.#closeContent();
         const windows = [this.#screen, this.#tools, this.#panel];
         this.#screen = null;
         for(const window of windows) if(window !== null && window.desktop !== null) window.dispose();

@@ -4,6 +4,7 @@ import { Factory } from '../factory.js';
 import { DrawForm, FactoryForm } from '../form.js';
 import { ControlPopup } from './controlpopup.js';
 import { Mouse, Keyboard } from '../input.js';
+import { Actions } from '../actions.js';
 
 const PADDING = 14;    // on each side of the text of a menu item
 const SEPARATOR = 9;   // the height of a separator
@@ -43,10 +44,21 @@ export function findShortcut(items, keys){
 }
 
 /**
+ * What choosing a menu item does: its onClick is called, then the action it names (actions.js), with the control
+ * the menu was opened for and the item.
+ */
+export function runItem(item, control){
+    if(typeof item.onClick === 'function') item.onClick(item);
+    if(typeof item.action === 'string' && item.action !== '') Actions.run(item.action, control, item);
+}
+
+/**
  * ControlMenu: a menu that opens over everything, at a point of the page. It is a small window of its own: it can
  * go past the window that opens it. A press elsewhere, Escape, or the choice of an item close it.
- *   - items ([])   : [{ text, onClick, enabled, separator, shortcut, items }]. onClick(item) is called when the item
- *                    is chosen; enabled: false fades it; separator: true draws a line instead.
+ *   - items ([])   : [{ text, onClick, action, enabled, separator, shortcut, items }]. onClick(item) is called when
+ *                    the item is chosen; enabled: false fades it; separator: true draws a line instead.
+ *                    action ("save"): the name of an action (actions.js), called after onClick with owner and
+ *                    the item. A function is not written in JSON; a name is.
  *                    shortcut ("Ctrl+S"): written on the right of the item. The menu only shows it: a menu bar
  *                    makes the shortcuts of its menus work; elsewhere, see findShortcut().
  *                    items: the item opens a sub-menu with them, beside it, instead of being chosen.
@@ -54,6 +66,8 @@ export function findShortcut(items, keys){
  *                    focus, and gives it back when it closes.
  *   - close()      : closes it. onHide(): to override; called once it is closed.
  *   - index (-1)   : the highlighted item.
+ *   - owner (null) : the control the menu is opened for: the menu bar, or the control of a right click. The
+ *                    actions of its items are called with it; with the menu itself when there is none.
  * With the keyboard: Up, Down, Home, End, then Enter or Space; Escape closes. Right opens the sub-menu of the item,
  * Left or Escape closes it. With the mouse, a sub-menu opens when the mouse comes over its item, or on a click.
  * Create it with new FactoryMenu(desktop).create(): it is created closed. For the menu of a right click:
@@ -68,6 +82,7 @@ export class ControlMenu extends ControlPopup {
         super(desktop);
         this.items = [];
         this.index = -1;
+        this.owner = null;
     }
     /** The sub-menu this menu opens, created the first time it is needed. To override for another kind of menu. */
     createSubMenu(){ return new FactoryMenu(this.desktop).create(); }
@@ -152,15 +167,17 @@ export class ControlMenu extends ControlPopup {
         return -1;
     }
     /**
-     * Chooses this item: the menus close, then onClick is called. A separator or a disabled item: nothing.
+     * Chooses this item: the menus close, then onClick and the action it names are called (runItem). A separator
+     * or a disabled item: nothing.
      * An item with a sub-menu opens it instead.
      */
     choose(index){
         const item = this.items[index];
         if(!this.canChoose(item)) return;
         if(this.hasSubMenu(item)){ this.openSubMenu(index); return; }
-        this.root.close();
-        if(typeof item.onClick === 'function') item.onClick(item);
+        const root = this.root;
+        root.close();
+        runItem(item, root.owner ?? root);
     }
     /** Highlights the next item that can be chosen, forwards (1) or backwards (-1), from this one; the end leads to the start. */
     step(direction, from = this.index){
@@ -286,7 +303,8 @@ export class FactoryMenu extends FactoryForm {
 
 /**
  * ControlMenuBar: a bar of titles, each of which opens a menu below it.
- *   - menus ([])  : [{ text, items }]; items: those of a menu (ControlMenu).
+ *   - menus ([])  : [{ text, items }]; items: those of a menu (ControlMenu). An item that names an action
+ *                   (action: "save") still works after the bar was saved in JSON and read again.
  *   - open(index), close(), openIndex (read-only, -1 if none).
  * A press on a title opens its menu; while one is open, the mouse over another title opens that one, and Left
  * and Right go to the menu beside. The bar does not take the focus: it goes back where it was when the menu closes.
@@ -346,6 +364,7 @@ export class ControlMenuBar extends Control {
         const menu = this.#menu;
         menu.drawing.theme = this.theme;
         menu.items = entry.items ?? [];
+        menu.owner = this;
         menu.onSide = direction => {
             const count = this.menus.length;
             this.open(((this.#open + direction) % count + count) % count);
@@ -380,12 +399,12 @@ export class MouseMenuBar extends Mouse {
 }
 
 export class KeyboardMenuBar extends Keyboard {
-    /** The shortcut of an item of its menus: choosing it calls its onClick. */
+    /** The shortcut of an item of its menus: choosing it calls its onClick and its action. */
     shortcut(keys){
         const bar = this.control;
         for(const menu of bar.menus){
             const item = findShortcut(menu.items, keys);
-            if(item !== null) return () => { bar.close(); if(typeof item.onClick === 'function') item.onClick(item); };
+            if(item !== null) return () => { bar.close(); runItem(item, bar); };
         }
         return null;
     }

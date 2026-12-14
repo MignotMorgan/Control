@@ -169,6 +169,9 @@ bar.menus = [{ text: "Fichier", items: [{ text: "Nouveau", onClick: () => {} }, 
   barre de menus fonctionnent tant que sa fenêtre a le focus, pour les touches que le contrôle qui a le focus n'utilise pas
   lui-même (Suppr dans un champ de texte reste dans le champ). Un navigateur en garde certains (Ctrl+N, Ctrl+T, Ctrl+W) :
   choisissez-en d'autres. Pour un menu sans barre : `findShortcut(menu.items, keys)`, ou la pièce `Keyboard.shortcut(keys)` d'un contrôle.
+- Un élément peut nommer une action au lieu de porter une fonction : `{ text: "Enregistrer", action: 'save' }`. Elle est
+  appelée après `onClick`, avec le contrôle pour lequel le menu s'est ouvert (la barre de menus, ou le contrôle du
+  clic droit) et l'élément. Le nom est écrit en JSON avec la barre de menus : voir « Les actions » plus bas.
 - Pas encore là : les icônes, les coches dans les menus.
 
 ## Boîtes de dialogue, fenêtres modales et liste déroulante
@@ -387,10 +390,14 @@ again.find('save').onClick = save;                      // les fonctions ne sont
 | Écrit | Pas écrit |
 |---|---|
 | le type, la place, la taille, les bordures | les fonctions et les abonnés (`onClick`, `events.on`) |
-| les réglages qui ont changé depuis la création (`dock`, `canMove`, `text`, `title`…) | les données du programme : les lignes d'un tableau, les nœuds d'un arbre, les éléments qui ne sont pas de simples textes |
+| les réglages qui ont changé depuis la création (`dock`, `canMove`, `text`, `title`…) | les données du programme : les lignes, les nœuds et les éléments qui contiennent plus que des valeurs simples (voir plus bas) |
 | le thème, si ce n'est pas celui par défaut | le focus, le défilement |
 | les enfants ; les pages des onglets ; les colonnes d'un tableau ; les menus d'une barre de menus | les menus, les boîtes de dialogue : le programme les ouvre |
 
+- Les lignes d'une liste sont écrites quand ce sont des textes, des nombres ou des booléens ; celles d'un tableau
+  quand chacune est un objet ordinaire de telles valeurs (`{ name: "Épée", price: 12 }`) ; les nœuds d'un arbre
+  quand ils ne contiennent que `text`, `children` et `expanded`. Avec autre chose dedans (un objet, une fonction,
+  une clé à vous dans un nœud), ce sont les données du programme : il les redonne après la lecture.
 - Un réglage resté à la valeur que sa classe lui donne n'est pas écrit : un bouton donne `{ type, x, y, width, height, border, text }`.
 - `control.find(id)` donne le premier contrôle qui a cet identifiant, parmi un contrôle et ce qu'il contient.
 - Un type inconnu, un nombre manquant, une valeur du mauvais genre ou une autre version sont refusés avec un message qui
@@ -437,6 +444,8 @@ button.actions = { click: 'startGame' };                               // l'écr
 - Un nom qui n'est pas déclaré ne fait rien : un écran dessiné avant le programme s'ouvre quand même ;
   `Actions.has(name)` dit ce qui manque. Déclarez les actions avant que l'utilisateur puisse cliquer.
 - `actions` est vide par défaut, et rien n'est alors écrit. Un événement qui n'existe pas est refusé à la lecture.
+- Les éléments d'un menu nomment aussi des actions : `{ text: "Quitter", action: 'quit' }`, appelée avec la barre de
+  menus et l'élément.
 - Pas encore là : des valeurs données à l'action par l'écran (« ouvrir l'écran X »). L'action reçoit le contrôle,
   donc elle peut lire son id.
 
@@ -492,8 +501,9 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   par défaut), `files` (un objet avec `save` et `open` ; le navigateur par défaut), `types` (ceux de la palette), `starts` (ce avec quoi démarre un nouveau contrôle d'un type),
   `screen` (une fonction qui donne la fenêtre de la première visite), `windowFactory`.
 - Ce que le programme peut appeler : `newScreen()`, `open()`, `save()`, `load(json)`, `exportFile(name)`, `importFile()`, `undo()`, `redo()`, `copy()`, `paste()`,
-  `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (le JSON de l'écran), `dispose()` ; et lire :
-  `screen`, `selection`, `trying`, `canUndo`, `canRedo`.
+  `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (le JSON de l'écran), `contentText(control)`,
+  `setContentText(text, control)`, `editContent(control)`, `dispose()` ; et lire : `screen`, `selection`, `trying`,
+  `canUndo`, `canRedo`, `contentWindow`.
 - `examples/editor.js` est ce qu'un programme écrit : une jauge à lui, trois actions, et l'éditeur.
 
 | Partie | Ce qu'elle fait | Ce sur quoi elle s'appuie |
@@ -502,6 +512,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Écran | la fenêtre en cours de conception | `selecting`, `Core.selection` |
 | Propriétés | une ligne par valeur du contrôle sélectionné : texte, nombre, case à cocher, liste de textes | `writeState()` pour montrer, `readState()` pour appliquer |
 | Actions | une ligne « on click », « on change »… par événement du contrôle : une liste des actions déclarées | `control.actions`, `Actions.names` |
+| Contenu | un bouton « Edit… » pour ce qui contient plus qu'une valeur : il s'ouvre comme un texte dans une fenêtre « Content » | `Editor/content.js`, `readState()` |
 | Enregistrer, Ouvrir | l'écran dans le navigateur, rouvert au retour sur la page | `Controls.toJSON`, `storage` |
 | Essayer l'écran | les contrôles servent au lieu d'être sélectionnés | `Core.editing = false` |
 
@@ -514,7 +525,22 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 - Annuler et refaire (Ctrl+Z, Ctrl+Y) gardent jusqu'à 50 états de l'écran, en JSON ; copier, coller et dupliquer
   (Ctrl+C, Ctrl+V, Ctrl+D) passent par le JSON du contrôle ; « To front » et « To back » changent l'ordre. Sur un Mac,
   Cmd fait ce que fait Ctrl.
-- Ce qui n'y est pas : plusieurs contrôles sélectionnés à la fois, le contenu des tableaux, onglets et menus.
+- **Le contenu s'écrit comme un texte**, une ligne par élément ; « Apply » l'applique, et c'est un état à annuler :
+
+| Contrôle | Le texte | Exemple |
+|---|---|---|
+| Arbre | une ligne par nœud ; deux espaces de plus au début la mettent sous la ligne du dessus | `Armes` puis `  Épée` |
+| Barre de menus | pareil : un menu, puis ses éléments. Un élément s'écrit `Texte = action \| raccourci` ; une ligne de `-` est un trait de séparation ; les lignes sous un élément sont son sous-menu | `  Nouveau = newGame \| Ctrl+N` |
+| Onglets | une ligne par page : son titre. Une ligne de plus ajoute une page vide, une ligne de moins retire la dernière | `Son` |
+| Tableau | la première ligne donne les titres des colonnes, puis une ligne par rangée, avec `\|` entre les cases | `Épée \| 12` |
+
+- Les pages des onglets reçoivent les types qu'on y dépose, comme la fenêtre. Pendant que l'écran est en édition, un
+  clic sur un titre sélectionne les onglets : la page affichée se choisit par la ligne `selectedIndex` du panneau
+  (0 est la première).
+- Dans un tableau, une colonne garde sa largeur et sa clé quand son titre change ; une case qui est un nombre reste
+  un nombre. Pour écrire `|` dans une case, ou `=` et `|` dans le texte d'un élément de menu : `\|` et `\=`.
+- Ce qui n'y est pas : plusieurs contrôles sélectionnés à la fois ; choisir une page par un clic en édition ; les
+  icônes, les coches et les éléments grisés dans les menus ; la largeur d'une colonne, écrite.
 
 ### De l'éditeur au jeu
 

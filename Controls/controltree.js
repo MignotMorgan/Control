@@ -3,11 +3,21 @@ import { ControlList, MouseList, KeyboardList, DrawList, FactoryList, MARGIN } f
 const SIGN = 16;          // the width kept for the sign that opens a node
 const DOUBLE_CLICK = 400; // the delay between the two clicks of a double click
 
+/** Are these nodes nothing but a text, children and the open sign, all the way down? The tree can then write them. */
+export const plainNodes = nodes => Array.isArray(nodes) && nodes.every(node =>
+    node !== null && typeof node === 'object' && !Array.isArray(node)
+    && Object.keys(node).every(key => key === 'text' || key === 'children' || key === 'expanded')
+    && (typeof node.text === 'string' || typeof node.text === 'number')
+    && (node.expanded === undefined || typeof node.expanded === 'boolean')
+    && (node.children === undefined || plainNodes(node.children)));
+const copyNodes = nodes => nodes.map(node => ({ ...node, ...(node.children === undefined ? {} : { children: copyNodes(node.children) }) }));
+
 /**
  * ControlTree: a tree of nodes that open and close, one of which can be chosen. It is a list (ControlList) whose
  * rows are the visible nodes: scrolling, choice, keys and events are those of the list.
  *   - roots ([])          : the first nodes. A node is an ordinary object: { text, children: [...], expanded: false }.
- *                           Changing the nodes is enough, nothing has to be called.
+ *                           Changing the nodes is enough, nothing has to be called. They are written in JSON
+ *                           when they hold nothing else (see writeState).
  *   - itemText(node)      : the text of a node; node.text by default.
  *   - canExpand(node)     : can it be opened? By default, when it has children. To load them only when needed,
  *                           override it (tree.canExpand = node => node.folder) and fill node.children in onExpand.
@@ -32,8 +42,15 @@ export class ControlTree extends ControlList {
     onExpand(node){}
     onCollapse(node){}
     itemText(node){ return String(node.text); }
-    /** The nodes are the data of the program, and the rows come from them: neither is written. */
-    writeState(){ return { ...super.writeState(), items: undefined, selectedIndex: undefined, indent: this.indent }; }
+    /**
+     * The rows come from the nodes: they are not written. The nodes are written only when they are nothing but
+     * { text, children, expanded }, all the way down: a tree drawn in an editor. With anything else in them, they
+     * are the data of the program, which gives them again after reading.
+     */
+    writeState(){
+        return { ...super.writeState(), items: undefined, selectedIndex: undefined, indent: this.indent,
+            roots: plainNodes(this.roots) ? copyNodes(this.roots) : undefined };
+    }
     canExpand(node){ return Array.isArray(node.children) && node.children.length > 0; }
     isExpanded(node){ return node.expanded === true && this.canExpand(node); }
 

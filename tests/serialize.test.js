@@ -148,14 +148,26 @@ describe('The ready-made controls in JSON', () => {
         const copy = again(drop);
         assert.deepEqual([copy.items, copy.selectedItem, copy.maxRows, copy.size.height], [['All', 'TXT', 'PDF'], 'PDF', 5, 30]);
     });
-    it('a tree keeps its settings, not its nodes', () => {
+    it('a tree keeps its settings, and its nodes when they are nothing but texts, children and the open sign', () => {
         Core.reset();
-        const tree = make(new FactoryTree(), [0, 0, 150, 100], { roots: [{ text: 'Root', children: [] }], indent: 24 });
+        const roots = [{ text: 'Root', expanded: true, children: [{ text: 'Leaf' }, { text: 7, children: [] }] }, { text: 'Other' }];
+        const tree = make(new FactoryTree(), [0, 0, 150, 100], { roots, indent: 24 });
         const json = tree.toJSON();
-        assert.deepEqual([json.indent, 'items' in json, 'roots' in json], [24, false, false]);
-        assert.deepEqual([again(tree).indent, again(tree).roots], [24, []]);
+        assert.deepEqual([json.indent, 'items' in json, json.roots], [24, false, roots]);
+        assert.notEqual(json.roots[0], roots[0], 'a copy: the JSON does not share the nodes');
+        const copy = again(tree);
+        copy.layout();
+        assert.deepEqual([copy.indent, copy.roots, copy.items.map(node => node.text)], [24, roots, ['Root', 'Leaf', 7, 'Other']]);
     });
-    it('a table keeps its columns without their functions, and the sorted column; not its rows', () => {
+    it('the nodes of the program, which hold something else, are not written', () => {
+        Core.reset();
+        for(const roots of [[{ text: 'Folder', files: [] }], [{ text: 'A', children: [{ text: 'B', path: '/a/b' }] }], [{ text: 'A', expanded: 'yes' }], [{ text: {} }], ['A']]){
+            const tree = make(new FactoryTree(), [0, 0, 150, 100], { roots });
+            assert.equal('roots' in tree.toJSON(), false, JSON.stringify(roots));
+            assert.deepEqual(again(tree).roots, []);
+        }
+    });
+    it('a table keeps its columns without their functions, the sorted column, and its rows of plain values', () => {
         Core.reset();
         const table = make(new FactoryTable(), [0, 0, 300, 100], { columns: [{ title: 'Name', key: 'name', width: 120 },
             { title: 'Size', key: 'size', width: 60, align: 'right', text: item => item.size + ' KB' }, { title: 'Note', key: 'note', sortable: false }] });
@@ -164,7 +176,22 @@ describe('The ready-made controls in JSON', () => {
         table.sortDescending = true;
         const copy = again(table);
         assert.deepEqual(copy.columns, [{ title: 'Name', key: 'name', width: 120 }, { title: 'Size', key: 'size', width: 60, align: 'right' }, { title: 'Note', key: 'note', sortable: false }]);
-        assert.deepEqual([copy.sortColumn, copy.sortDescending, copy.items, copy.children.length], [copy.columns[1], true, [], 2]);
+        assert.deepEqual([copy.sortColumn, copy.sortDescending, copy.items, copy.children.length], [copy.columns[1], true, [{ name: 'a', size: 1 }], 2]);
+        assert.notEqual(table.toJSON().items[0], table.items[0], 'a copy: the JSON does not share the rows');
+        table.items.push({ name: 'b', size: 2, note: null });
+        table.selectedIndex = 1;
+        assert.deepEqual([again(table).selectedIndex, again(table).selectedItem], [1, { name: 'b', size: 2, note: null }]);
+    });
+    it('the rows of the program, which are not plain values, are not written with the table', () => {
+        Core.reset();
+        class File { name = 'a'; }
+        for(const items of [[new File()], [{ name: 'a', tags: ['x'] }], [{ name: 'a', owner: { id: 1 } }], [{ name: 'a' }, null], [['a', 1]]]){
+            const table = make(new FactoryTable(), [0, 0, 300, 100], { columns: [{ title: 'Name', key: 'name' }], items });
+            table.selectedIndex = 0;
+            const json = table.toJSON();
+            assert.deepEqual(['items' in json, 'selectedIndex' in json], [false, false]);
+            assert.deepEqual(again(table).items, []);
+        }
     });
     it('a text field keeps its text and its settings', () => {
         Core.reset();

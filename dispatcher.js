@@ -627,6 +627,8 @@ export class Dispatcher {
         if(owner.hears('contextMenu')) owner.notify('contextMenu', event);
         const menu = event.menu;
         if(event.cancel === true || menu === null || menu === undefined || owner.desktop !== this.#desktop) return false;
+        // The actions of its items are called with the control that answers for the menu.
+        if('owner' in menu) menu.owner = owner;
         menu.show(owner.form.inside.x + owner.absolute.x + event.x, owner.form.inside.y + owner.absolute.y + event.y);
         return true;
     }

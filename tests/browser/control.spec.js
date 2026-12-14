@@ -570,6 +570,110 @@ test.describe('with the mouse', () => {
         expect(await state()).toMatchObject({ title: 'play: done', modal: false, play: { click: 'showInTitle' } });
     });
 
+    test('the editor: tabs take controls in their pages; pages and menus are typed as a text, saved, and the menu acts', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const { storage } = await import('/browser.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined || tools === undefined) return null;
+            const tabs = screen.find('tabs1'), bar = screen.find('menuBar1');
+            const saved = storage.get('control-demo-screen');
+            const kept = saved === null ? [] : saved.control.children;
+            return { children: screen.children.map(c => c.id).sort(), selected: Core.selection === null ? null : Core.selection.id,
+                pages: tabs === null ? null : tabs.pages.map(page => [page.title, page.control.id, page.control.children.map(c => c.id)]),
+                menus: bar === null ? null : bar.menus, content: Core.controls.some(c => c.id === 'content'), modal: Core.modal !== null, popup: Core.popup !== null,
+                saved: { pages: kept.find(c => c.id === 'tabs1')?.pages.map(page => [page.title, (page.control.children ?? []).map(c => c.id)]), menus: kept.find(c => c.id === 'menuBar1')?.menus } };
+        });
+        const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === window).find(id);
+            return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
+        }, [window, id, dx, dy]);
+        /** Drags a row of the palette, by its type, to a point of the page. */
+        const drag = async (type, x, y) => {
+            const index = await page.evaluate(async type => {
+                const { Core } = await import('/core.js');
+                return Core.controls.find(c => c.id === 'tools').find('palette').items.indexOf(type);
+            }, type);
+            await page.mouse.move(100, 306 + 24 * index);
+            await page.mouse.down();
+            await page.mouse.move(x - 40, y - 20, { steps: 4 });
+            await page.mouse.move(x, y, { steps: 4 });
+            await page.mouse.up();
+        };
+        await expect.poll(async () => (await state())?.children).toEqual(['levels', 'play', 'sound', 'title']);
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        await page.mouse.click(...await at('tools', 'new'));
+        expect((await state()).children).toEqual([]);
+
+        // Tabs are dragged onto the screen: two pages. A button is dropped in the page that shows: it is in the page.
+        await drag('tabs', 300, 80);
+        expect(await state()).toMatchObject({ selected: 'tabs1', pages: [['One', 'page1', []], ['Two', 'page2', []]] });
+        await drag('button', 340, 140);
+        expect(await state()).toMatchObject({ selected: 'button1', children: ['tabs1'], pages: [['One', 'page1', ['button1']], ['Two', 'page2', []]] });
+
+        // The tabs are selected by their bar; "Edit…" opens their pages as a text. A line more is a page more.
+        await page.mouse.click(480, 92);
+        expect((await state()).selected).toBe('tabs1');
+        await page.mouse.click(...await at('properties', 'p-pages'));
+        await expect.poll(async () => (await state()).content).toBe(true);
+        await page.keyboard.press('Control+A');
+        await page.keyboard.type('Sound\nKeys\nScreen');
+        await page.mouse.click(...await at('content', 'content-apply'));
+        expect(await state()).toMatchObject({ content: false, selected: 'tabs1', pages: [['Sound', 'page1', ['button1']], ['Keys', 'page2', []], ['Screen', 'page3', []]] });
+        // Cancel changes nothing.
+        await page.mouse.click(...await at('properties', 'p-pages'));
+        await page.keyboard.press('Control+A');
+        await page.keyboard.type('Alone');
+        await page.mouse.click(...await at('content', 'content-cancel'));
+        expect(await state()).toMatchObject({ content: false, pages: [['Sound', 'page1', ['button1']], ['Keys', 'page2', []], ['Screen', 'page3', []]] });
+
+        // A menu bar is added, and its menus are typed: an item names an action of the program.
+        await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const palette = Core.controls.find(c => c.id === 'tools').find('palette');
+            palette.selectedIndex = palette.items.indexOf('menuBar');
+        });
+        await page.mouse.click(...await at('tools', 'add'));
+        expect(await state()).toMatchObject({ selected: 'menuBar1', menus: [{ text: 'Menu', items: [{ text: 'One' }, { text: 'Two' }] }] });
+        await page.mouse.click(...await at('properties', 'p-menus'));
+        await expect.poll(async () => (await state()).content).toBe(true);
+        await page.keyboard.press('Control+A');
+        await page.keyboard.type('Game\n  Say hello = showMessage | Ctrl+H\n  -\n  More\n    Deep\nHelp');
+        await page.mouse.click(...await at('content', 'content-apply'));
+        const menus = [{ text: 'Game', items: [{ text: 'Say hello', action: 'showMessage', shortcut: 'Ctrl+H' }, { separator: true }, { text: 'More', items: [{ text: 'Deep' }] }] }, { text: 'Help', items: [] }];
+        expect((await state()).menus).toEqual(menus);
+
+        // Edited, a click on the bar selects it and opens nothing. Tried, it opens its menu, and the item calls its action.
+        const title = await at('screen', 'menuBar1', 20, 10);
+        await page.mouse.click(...title);
+        expect(await state()).toMatchObject({ popup: false, selected: 'menuBar1' });
+        await page.mouse.click(...await at('tools', 'save'));
+        expect((await state()).saved).toEqual({ pages: [['Sound', ['button1']], ['Keys', []], ['Screen', []]], menus });
+        await page.mouse.click(...await at('tools', 'try'));
+        await page.mouse.click(...title);
+        await expect.poll(async () => (await state()).popup).toBe(true);
+        await page.mouse.click(title[0] + 20, title[1] + 32);
+        await expect.poll(async () => (await state()).modal).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => (await state()).modal).toBe(false);
+        // Its shortcut too, while its window is the one that has the focus: a click in the screen gives it.
+        await page.mouse.click(640, 320);
+        await page.keyboard.press('Control+H');
+        await expect.poll(async () => (await state()).modal).toBe(true);
+        await page.keyboard.press('Enter');
+
+        // The page loaded again shows what was saved.
+        await page.reload();
+        await expect.poll(async () => (await state())?.children).toEqual(['menuBar1', 'tabs1']);
+        expect(await state()).toMatchObject({ pages: [['Sound', 'page1', ['button1']], ['Keys', 'page2', []], ['Screen', 'page3', []]], menus });
+        expect(errors).toEqual([]);
+    });
     test('the editor: undo and redo, copy, paste and duplicate, and the order of the controls', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         await page.goto('/examples/editor.html');

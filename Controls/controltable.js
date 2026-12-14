@@ -5,6 +5,10 @@ const COLUMN_MIN = 24;  // the smallest width of a column, in pixels
 const COLUMN_WIDTH = 100;
 const BORDER_GRIP = 4;  // how close to the edge of a column header the mouse grabs it
 
+/** Is this row an ordinary object of texts, numbers and booleans? The table can then write it. */
+const isRecord = item => item !== null && typeof item === 'object' && Object.getPrototypeOf(item) === Object.prototype
+    && Object.values(item).every(value => value === null || ['string', 'number', 'boolean'].includes(typeof value));
+
 /**
  * ControlTable: a list with columns and a row of headers. It is a list (ControlList): items, choice, scrolling,
  * keys and events are those of the list.
@@ -39,12 +43,19 @@ export class ControlTable extends ControlList {
     }
     /**
      * The columns are written without their functions (text): the program gives those again. The sorted column is
-     * written by its place in the columns. The rows are the data of the program: see ControlList.
+     * written by its place in the columns. The rows are written, with the chosen one, when each is an ordinary
+     * object of texts, numbers and booleans ({ name: "Sword", price: 12 }); otherwise they are the data of the
+     * program, which gives them again after reading: see ControlList.
      */
     writeState(){
         const columns = this.columns.map(column => Object.fromEntries(Object.entries(column).filter(([, value]) => typeof value !== 'function')));
         const sorted = this.columns.indexOf(this.sortColumn);
-        return { ...super.writeState(), columns, sortIndex: sorted, sortDescending: this.sortDescending };
+        const state = super.writeState();
+        if(state.items === undefined && Array.isArray(this.items) && this.items.every(isRecord)){
+            state.items = this.items.map(item => ({ ...item }));
+            state.selectedIndex = this.selectedIndex;
+        }
+        return { ...state, columns, sortIndex: sorted, sortDescending: this.sortDescending };
     }
     readState(state, create){
         const { sortIndex, columns, ...rest } = state;

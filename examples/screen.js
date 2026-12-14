@@ -65,8 +65,14 @@ function read(json, name){
     screen = window;
     // The names of the actions that this program does not declare: the screen works, those do nothing.
     const missing = new Set();
+    const inMenus = items => (items ?? []).forEach(item => {
+        if(typeof item.action === 'string' && !Actions.has(item.action)) missing.add(item.action);
+        inMenus(item.items);
+    });
     const look = control => {
         for(const action of Object.values(control.actions)) if(!Actions.has(action)) missing.add(action);
+        // The items of a menu bar name actions too.
+        if(Array.isArray(control.menus)) inMenus(control.menus);
         control.children.forEach(look);
     };
     look(screen);

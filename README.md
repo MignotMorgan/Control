@@ -167,6 +167,9 @@ bar.menus = [{ text: "File", items: [{ text: "New", onClick: () => {} }, { separ
   bar work while its window has the focus, for the keys the focused control does not use itself (Del in a text
   field stays in the field). A browser keeps some for itself (Ctrl+N, Ctrl+T, Ctrl+W): choose others.
   For a menu without a bar: `findShortcut(menu.items, keys)`, or the part `Keyboard.shortcut(keys)` of a control.
+- An item can name an action instead of holding a function: `{ text: "Save", action: 'save' }`. It is called
+  after `onClick`, with the control the menu was opened for (the menu bar, or the control of the right click)
+  and the item. The name is written in JSON with the menu bar: see "The actions" below.
 - Not there yet: icons, check marks in the menus.
 
 ## Dialogue boxes, modal windows and a drop-down list
@@ -384,10 +387,14 @@ again.find('save').onClick = save;                      // functions are not wri
 | Written | Not written |
 |---|---|
 | the type, the place, the size, the borders | functions and listeners (`onClick`, `events.on`) |
-| the settings that changed since the creation (`dock`, `canMove`, `text`, `title`…) | the data of the program: the rows of a table, the nodes of a tree, items that are not plain texts |
+| the settings that changed since the creation (`dock`, `canMove`, `text`, `title`…) | the data of the program: rows, nodes and items that hold more than plain values (see below) |
 | the theme, if it is not the default one | the focus, the scrolling |
 | the children; the pages of tabs; the columns of a table; the menus of a menu bar | menus, dialogue boxes: the program opens them |
 
+- The rows of a list are written when they are texts, numbers or booleans; those of a table when each is an
+  ordinary object of such values (`{ name: "Sword", price: 12 }`); the nodes of a tree when they hold nothing but
+  `text`, `children` and `expanded`. With anything else in them (an object, a function, a key of your own in a
+  node), they are the data of the program: it gives them again after reading.
 - A setting left at the value its class gives it is not written: a button is `{ type, x, y, width, height, border, text }`.
 - `control.find(id)` gives the first control with this id among a control and what it contains.
 - An unknown type, a missing number, a value of the wrong kind or another version is refused with a message that
@@ -433,6 +440,7 @@ button.actions = { click: 'startGame' };                               // the sc
 - A name that is not declared does nothing, so a screen drawn before the program still opens; `Actions.has(name)`
   says what is missing. Declare the actions before the user can click.
 - `actions` is empty by default, and then nothing is written. An event that does not exist is refused when read.
+- The items of a menu name actions too: `{ text: "Quit", action: 'quit' }`, called with the menu bar and the item.
 - Not there yet: values given to the action by the screen (« open the screen X »). The action receives the control,
   so it can read its id.
 
@@ -487,8 +495,9 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   default), `files` (an object with `save` and `open`; the browser by default), `types` (those of the palette), `starts` (what a new control of a type starts with), `screen` (a
   function that gives the window of the first visit), `windowFactory`.
 - What the program can call: `newScreen()`, `open()`, `save()`, `load(json)`, `exportFile(name)`, `importFile()`, `undo()`, `redo()`, `copy()`, `paste()`,
-  `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (the JSON of the screen), `dispose()`; and read:
-  `screen`, `selection`, `trying`, `canUndo`, `canRedo`.
+  `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (the JSON of the screen), `contentText(control)`,
+  `setContentText(text, control)`, `editContent(control)`, `dispose()`; and read: `screen`, `selection`, `trying`,
+  `canUndo`, `canRedo`, `contentWindow`.
 - `examples/editor.js` is what a program writes: a gauge of its own, three actions, and the editor.
 
 | Part | What it does | What it relies on |
@@ -497,6 +506,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Screen | the window being designed | `selecting`, `Core.selection` |
 | Properties | one line for each value of the selected control: text, number, check box, list of texts | `writeState()` to show, `readState()` to apply |
 | Actions | a line "on click", "on change"… for each event of the control: a list of the declared actions | `control.actions`, `Actions.names` |
+| Content | a button "Edit…" for what holds more than a value: it opens as a text in a window "Content" | `Editor/content.js`, `readState()` |
 | Save, Open | the screen in the browser, opened again when the page comes back | `Controls.toJSON`, `storage` |
 | Try the screen | the controls work instead of being selected | `Core.editing = false` |
 
@@ -508,7 +518,21 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 - Undo and redo (Ctrl+Z, Ctrl+Y) keep up to 50 states of the screen, as JSON; copy, paste and duplicate (Ctrl+C,
   Ctrl+V, Ctrl+D) go through the JSON of the control; "To front" and "To back" change the order. On a Mac, Cmd
   does what Ctrl does.
-- What is not there: several controls selected at once, the content of tables, tabs and menus.
+- **The content is typed as a text**, one line for each element; "Apply" sets it, and it is one state to undo:
+
+| Control | The text | Example |
+|---|---|---|
+| Tree | one line for each node; two spaces more at the start put it under the line above | `Weapons` then `  Sword` |
+| Menu bar | the same: a menu, then its items. An item is `Text = action \| shortcut`; a line of `-` is a separator; lines under an item are its sub-menu | `  New = newGame \| Ctrl+N` |
+| Tabs | one line for each page: its title. A line more adds an empty page, a line less removes the last one | `Sound` |
+| Table | the first line is the titles of the columns, then one line for each row, with `\|` between the cells | `Sword \| 12` |
+
+- The pages of tabs take the types dropped on them, like the window. While the screen is edited, a click on a
+  title selects the tabs: the page shown is chosen by the line `selectedIndex` of the panel (0 is the first).
+- In a table, a column keeps its width and its key when its title changes; a cell that is a number is kept as a
+  number. To write `|` in a cell, or `=` and `|` in the text of a menu item: `\|` and `\=`.
+- What is not there: several controls selected at once; choosing a page by a click while editing; icons, check
+  marks and faded items in the menus; the width of a column, typed.
 
 ### From the editor to the game
 

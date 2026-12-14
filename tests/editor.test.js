@@ -10,6 +10,7 @@ import { Actions } from '../actions.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
 import { FactoryButton } from '../Controls/controlbutton.js';
 import { FactoryCheckBox } from '../Controls/controlcheckbox.js';
+import { runItem } from '../Controls/controlmenu.js';
 import { ScreenEditor } from '../Editor/screeneditor.js';
 import { PaintRecorder } from './helpers.js';
 
@@ -449,5 +450,152 @@ describe('ScreenEditor: the actions in the panel', () => {
         editor.screen.find('play').actions = { click: 'start', resize: 'quit' };
         select('play');
         assert.equal(line('p-on-resize').selectedIndex, 2);
+    });
+});
+
+describe('ScreenEditor: the content of a tree, a menu bar, tabs and a table', () => {
+    const win = id => editor.contentWindow === null ? null : editor.contentWindow.find(id);
+    it('a tree: a line for each node, two spaces to put it under the one above; open nodes stay open', () => {
+        scene();
+        const tree = editor.add('tree');
+        assert.equal(editor.contentText(), 'One\n  Two\nThree');
+        assert.equal(editor.setContentText('Weapons\n  Sword\n  Bow\n    Long bow\n\nOne\n  Two\n\tTab\nAlone'), true);
+        assert.deepEqual(tree.roots, [{ text: 'Weapons', children: [{ text: 'Sword' }, { text: 'Bow', children: [{ text: 'Long bow' }] }] },
+            { text: 'One', expanded: true, children: [{ text: 'Two' }, { text: 'Tab' }] }, { text: 'Alone' }]);
+        assert.equal(editor.contentText(), 'Weapons\n  Sword\n  Bow\n    Long bow\nOne\n  Two\n  Tab\nAlone');
+        assert.deepEqual(editor.written().control.children.at(-1).roots, tree.roots, 'saved with the screen');
+        editor.undo();
+        assert.equal(editor.contentText(editor.screen.find(tree.id)), 'One\n  Two\nThree');
+    });
+    it('a menu bar: menus, items with an action and a shortcut, separators, sub-menus', () => {
+        scene();
+        const bar = editor.add('menuBar');
+        assert.equal(editor.contentText(), 'Menu\n  One\n  Two');
+        bar.menus[0].items[1].enabled = false;
+        editor.setContentText('File\n  New = start | Ctrl+N\n  Open | Ctrl+O\n  ---\n  Recent\n    a \\= b \\| c\n  Quit = quit\nMenu\n  Two = start\nEmpty');
+        assert.deepEqual(bar.menus, [
+            { text: 'File', items: [{ text: 'New', action: 'start', shortcut: 'Ctrl+N' }, { text: 'Open', shortcut: 'Ctrl+O' }, { separator: true },
+                { text: 'Recent', items: [{ text: 'a = b | c' }] }, { text: 'Quit', action: 'quit' }] },
+            { text: 'Menu', items: [{ enabled: false, text: 'Two', action: 'start' }] },
+            { text: 'Empty', items: [] }]);
+        assert.equal(editor.contentText(), 'File\n  New = start | Ctrl+N\n  Open | Ctrl+O\n  -\n  Recent\n    a \\= b \\| c\n  Quit = quit\nMenu\n  Two = start\nEmpty');
+        assert.deepEqual(editor.written().control.children.at(-1).menus, bar.menus);
+    });
+    it('tabs: a line for each page; the pages keep what they contain, a line more adds one, a line less removes the last', () => {
+        scene();
+        const tabs = editor.add('tabs');
+        assert.equal(editor.contentText(), 'One\nTwo');
+        const [first, second] = tabs.pages.map(page => page.control);
+        assert.deepEqual([first.id, second.id, first.type, first.canDrop, first.canMove, first.canResize], ['page1', 'page2', 'control', true, false, false]);
+        const inside = editor.add('button', 10, 10, first);
+        assert.equal(inside.parent, first);
+        select(tabs.id);
+        editor.setContentText('Sound\nKeys\nScreen');
+        assert.deepEqual(tabs.pages.map(page => [page.title, page.control.id]), [['Sound', 'page1'], ['Keys', 'page2'], ['Screen', 'page3']]);
+        assert.deepEqual([tabs.pages[0].control, inside.parent, tabs.pages[2].control.canDrop], [first, first, true]);
+        editor.setContentText('Sound');
+        assert.deepEqual([tabs.pages.map(page => page.title), second.desktop, editor.screen.find(inside.id)], [['Sound'], null, inside]);
+        editor.undo();
+        const again = editor.screen.find(tabs.id);
+        assert.deepEqual(again.pages.map(page => [page.title, page.control.id]), [['Sound', 'page1'], ['Keys', 'page2'], ['Screen', 'page3']]);
+        assert.notEqual(again.pages[0].control.find(inside.id), null);
+        assert.equal(again.pages[1].control.canDrop, true, 'a page read again takes what is dropped on it');
+    });
+    it('a type is dropped in a page as in the window, and a copy pasted beside a page becomes a page', () => {
+        scene();
+        const tabs = editor.add('tabs');
+        const page = tabs.pages[0].control;
+        // The page takes the room below the bar at the next frame.
+        dispatcher.frame();
+        assert.deepEqual([page.size.width, page.size.height], [218, 89]);
+        page.events.emit('drop', { source: editor.tools.find('palette'), data: 'label', x: 30, y: 40 });
+        const label = editor.selection;
+        assert.deepEqual([label.type, label.parent, label.inside.x - page.inside.x, label.inside.y - page.inside.y], ['label', page, 30, 40]);
+        select(page.id);
+        const copy = editor.duplicate();
+        assert.deepEqual([tabs.pages.length, tabs.pages[2].control, tabs.pages[2].title, copy.children.length, copy.canMove], [3, copy, 'Page 3', 1, false]);
+    });
+    it('a table: the titles of the columns, then the rows; a column keeps its width and its key, a number stays a number', () => {
+        scene();
+        const table = editor.add('table');
+        assert.equal(editor.contentText(), 'Name | Value\nOne | 1\nTwo | 2');
+        assert.equal(line('p-items'), null, 'the rows are edited with the columns');
+        table.columns[1].width = 60;
+        editor.setContentText('Object | Price | Note\nSword | 12 | sharp \\| heavy\nBow | 8,5\n\nShield');
+        assert.deepEqual(table.columns, [{ title: 'Object', key: 'Name' }, { title: 'Price', key: 'Value', width: 60 }, { title: 'Note', key: 'Note' }]);
+        assert.deepEqual(table.items, [{ Name: 'Sword', Value: 12, Note: 'sharp | heavy' }, { Name: 'Bow', Value: '8,5', Note: '' }, { Name: 'Shield', Value: '', Note: '' }]);
+        assert.equal(editor.contentText(), 'Object | Price | Note\nSword | 12 | sharp \\| heavy\nBow | 8,5 | \nShield |  | ');
+        assert.deepEqual(editor.written().control.children.at(-1).items, table.items, 'saved with the screen');
+        editor.setContentText('A | A |  | A');
+        assert.deepEqual([table.columns.map(column => column.key), table.items], [['Name', 'Value', 'Note', 'A'], []]);
+        editor.setContentText('');
+        assert.deepEqual([table.columns, table.items], [[], []]);
+        editor.setContentText('X | X');
+        assert.deepEqual(table.columns.map(column => column.key), ['X', 'X2']);
+    });
+    it('the rows a program gave, which are not plain values, are left alone', () => {
+        scene();
+        const table = editor.add('table');
+        const rows = [{ Name: 'a', more: { deep: true } }];
+        table.items = rows;
+        assert.equal(editor.contentText(), 'Name | Value');
+        editor.setContentText('Title | Value\nignored | 1');
+        assert.deepEqual([table.columns[0].title, table.items], ['Title', rows]);
+    });
+    it('the panel has a button for the content; it opens the window "Content", Apply sets it and closes', () => {
+        scene();
+        const tree = editor.add('tree');
+        assert.deepEqual([line('p-roots').text, editor.contentWindow], ['Edit…', null]);
+        line('p-roots').onClick();
+        assert.deepEqual([editor.contentWindow.id, editor.contentWindow.title, win('content-text').text, Core.focus], ['content', 'Content of ' + tree.id, 'One\n  Two\nThree', win('content-text')]);
+        assert.match(win('content-help').text, /Two spaces/);
+        win('content-text').setText('Alone');
+        win('content-apply').onClick();
+        assert.deepEqual([tree.roots, editor.contentWindow, Core.focus, Core.selection], [[{ text: 'Alone' }], null, null, tree]);
+        assert.equal(Core.controls.some(control => control.id === 'content'), false);
+        editor.undo();
+        assert.deepEqual(editor.screen.find(tree.id).roots.length, 2);
+    });
+    it('Cancel changes nothing; selecting another control, undo or a new screen close the window', () => {
+        scene();
+        const tree = editor.add('tree');
+        editor.editContent();
+        win('content-text').setText('Alone');
+        win('content-cancel').onClick();
+        assert.deepEqual([tree.roots.length, editor.contentWindow, editor.canUndo], [2, null, true]);
+        editor.editContent();
+        select('play');
+        assert.equal(editor.contentWindow, null);
+        editor.editContent(tree);
+        editor.undo();
+        assert.equal(editor.contentWindow, null);
+        editor.add('tree');
+        editor.editContent();
+        editor.newScreen();
+        assert.equal(editor.contentWindow, null);
+        editor.add('tabs');
+        editor.editContent();
+        editor.dispose();
+        assert.equal(Core.controls.length, 0);
+    });
+    it('a control without content has no button, and says so', () => {
+        scene();
+        select('play');
+        assert.deepEqual([editor.contentText(), editor.setContentText('x'), editor.editContent(), editor.contentWindow], [null, false, null, null]);
+        Core.selection = null;
+        assert.deepEqual([editor.contentText(), editor.editContent()], [null, null]);
+    });
+    it('a menu drawn in the editor calls its actions once the screen is read by a program', () => {
+        scene();
+        const told = [];
+        Actions.register('start', (control, item) => told.push([control.id, item.text]));
+        const bar = editor.add('menuBar');
+        editor.setContentText('Game\n  Play = start');
+        const json = JSON.parse(JSON.stringify(editor.written()));
+        editor.dispose();
+        const copy = Controls.fromJSON(json).find(bar.id);
+        assert.deepEqual(copy.menus, [{ text: 'Game', items: [{ text: 'Play', action: 'start' }] }]);
+        runItem(copy.menus[0].items[0], copy);
+        assert.deepEqual(told, [[bar.id, 'Play']]);
     });
 });

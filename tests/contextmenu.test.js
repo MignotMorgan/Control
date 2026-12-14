@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Core } from '../core.js';
 import { Dispatcher } from '../dispatcher.js';
 import { Events } from '../events.js';
+import { Actions } from '../actions.js';
 import { FactoryMenu } from '../Controls/controlmenu.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
 import { PaintRecorder, createForm, createControl, inside } from './helpers.js';
@@ -126,6 +127,21 @@ describe('The menu of the right click', () => {
         assert.equal(Core.focus, child, 'the focus goes back to the control of the click');
         rightClick(135, 85);
         assert.deepEqual([menu.shown, at(menu)], [true, [135, 85]], 'on panel itself');
+    });
+    it('the actions of its items are called with the control that has the menu', () => {
+        scene();
+        const told = [];
+        Actions.clear();
+        Actions.register('open', (control, item) => told.push([control.id, item.text]));
+        menu.items = [{ text: 'Open', action: 'open' }];
+        panel.contextMenu = menu;
+        rightClick(180, 130);
+        assert.equal(menu.owner, panel);
+        menu.choose(0);
+        other.contextMenu = menu;
+        rightClick(520, 100);
+        menu.choose(0);
+        assert.deepEqual(told, [['panel', 'Open'], ['other', 'Open']]);
     });
     it('the nearest menu wins, and a control without any opens nothing', () => {
         scene();

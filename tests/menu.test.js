@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { Core } from '../core.js';
 import { Dispatcher } from '../dispatcher.js';
 import { FactoryMenu, FactoryMenuBar, matchesShortcut, findShortcut } from '../Controls/controlmenu.js';
+import { Actions } from '../actions.js';
+import { Controls } from '../serialize.js';
 import { FactoryText } from '../Controls/controltext.js';
 import { FactoryButton } from '../Controls/controlbutton.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
@@ -255,6 +257,65 @@ describe('ControlMenuBar', () => {
         assert.deepEqual(w.paint.named('withAlpha'), []);
         assert.deepEqual(ids(Core.controls.slice(-1)), ['']);
         popup.close();
+    });
+});
+
+describe('The menus and the actions', () => {
+    // A function is not written in JSON; the name of an action is: a menu that was saved still works.
+    let bar, told;
+    function actionScene(){
+        scene();
+        form.remove(under);
+        Actions.clear();
+        told = [];
+        Actions.register('save', (control, item) => told.push(['save', control.id, item.text]));
+        Actions.register('deep', (control, item) => told.push(['deep', control.id, item.text]));
+        bar = Object.assign(new FactoryMenuBar().create(), { id: 'bar', dock: 'top' });
+        bar.createMenu = () => Object.assign(new FactoryMenuRecorder().create(), { id: 'popup', createSubMenu: () => new FactoryMenuRecorder().create() });
+        bar.menus = [{ text: 'File', items: [{ text: 'Save', action: 'save', shortcut: 'Ctrl+S', onClick: () => told.push(['onClick']) },
+            { text: 'Unknown', action: 'nobody' }, { text: 'More', items: [{ text: 'Deep', action: 'deep' }] }] }];
+        form.add(bar);
+        dispatcher.frame();
+    }
+    it('an item of a menu bar calls its onClick, then its action with the bar and the item', () => {
+        actionScene();
+        bar.open(0);
+        bar.menu.choose(0);
+        assert.deepEqual([told, bar.openIndex], [[['onClick'], ['save', 'bar', 'Save']], -1]);
+    });
+    it('an action that is not declared does nothing; an item of a sub-menu calls its own with the bar too', () => {
+        actionScene();
+        bar.open(0);
+        bar.menu.choose(1);
+        assert.deepEqual(told, []);
+        bar.open(0);
+        bar.menu.choose(2);
+        bar.menu.subMenu.choose(0);
+        assert.deepEqual(told, [['deep', 'bar', 'Deep']]);
+    });
+    it('the shortcut of an item calls its action', () => {
+        actionScene();
+        dispatcher.keyDown({ ...keys('s'), ctrl: true });
+        assert.deepEqual(told, [['onClick'], ['save', 'bar', 'Save']]);
+    });
+    it('a menu bar read from its JSON has lost its functions, and still calls its actions', () => {
+        actionScene();
+        const copy = Controls.fromJSON(JSON.parse(JSON.stringify(bar.write())));
+        copy.createMenu = () => Object.assign(new FactoryMenuRecorder().create(), { id: 'popup' });
+        form.remove(bar);
+        form.add(copy);
+        dispatcher.frame();
+        assert.deepEqual(copy.menus[0].items[0], { text: 'Save', action: 'save', shortcut: 'Ctrl+S' });
+        copy.open(0);
+        copy.menu.choose(0);
+        assert.deepEqual(told, [['save', 'bar', 'Save']]);
+    });
+    it('a menu opened alone calls the actions with itself', () => {
+        actionScene();
+        menu.items = [{ text: 'Save', action: 'save' }];
+        menu.show(300, 200);
+        menu.choose(0);
+        assert.deepEqual(told, [['save', 'menu', 'Save']]);
     });
 });
 
