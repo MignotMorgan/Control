@@ -37,6 +37,8 @@ async function windowDemoReady(page){
         const explorer = Core.controls.find(c => c.id === 'explorer');
         return explorer === undefined ? 0 : explorer.find('folders').items.length;
     })).toBe(5);
+    // The docked controls take their place at a frame: two frames later, a click finds them where they are drawn.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 async function openWindowDemo(page){
     await page.goto('/examples/window.html');
