@@ -21,12 +21,14 @@
  *   - desktop (Core)        : the desktop the editor opens in. It is put in edit mode.
  *   - storageKey ('control-screen') : the name under which "Save" keeps the screen.
  *   - storage (browser.js)  : where it is kept: an object with get(key) and set(key, value), in JSON values.
+ *   - files (browser.js)    : the files of the user, for "Export" and "Import": an object with save(name, text)
+ *                             and open(), a promise of { name, text } or of null.
  *   - types (null)          : the types of the palette; null: every registered type, except the windows.
  *   - starts ({})           : what a new control of a type starts with, beside its type: { gauge: { width: 160 } }.
  *   - screen (null)         : a function that returns the window shown when nothing is saved; null: an empty one.
  *   - windowFactory (FactoryWindow) : the factory of the windows of the editor and of a new screen.
  *
- * WHAT THE PROGRAM CAN DO: newScreen(), open(), save(), undo(), redo(), copy(), paste(), duplicate(),
+ * WHAT THE PROGRAM CAN DO: newScreen(), open(), save(), load(json), exportFile(name), importFile(), undo(), redo(), copy(), paste(), duplicate(),
  * order(front), add(type, x, y, parent), show(window), written(), record(), say(text), dispose();
  * and read: screen, selection, tools, panel, types, trying (get/set), canUndo, canRedo.
  *
@@ -35,7 +37,7 @@
  * The shortcuts, while the screen is edited: Ctrl or Cmd with Z, Y, Shift+Z, C, V, D.
  */
 import { Core } from '../core.js';
-import { storage as browserStorage } from '../browser.js';
+import { storage as browserStorage, files as browserFiles } from '../browser.js';
 import { Controls } from '../serialize.js';
 import { Actions } from '../actions.js';
 import { Events } from '../events.js';
@@ -100,6 +102,7 @@ export class ScreenEditor {
     #desktop;
     #storage;
     #storageKey;
+    #files;
     #types;
     #starts;
     #firstScreen;
@@ -131,10 +134,11 @@ export class ScreenEditor {
     #shortcutBefore = null;
     #disposed = false;
 
-    constructor({ desktop = Core, storageKey = 'control-screen', storage = browserStorage, types = null, starts = {}, screen = null, windowFactory = FactoryWindow } = {}){
+    constructor({ desktop = Core, storageKey = 'control-screen', storage = browserStorage, files = browserFiles, types = null, starts = {}, screen = null, windowFactory = FactoryWindow } = {}){
         this.#desktop = desktop;
         this.#storage = storage;
         this.#storageKey = storageKey;
+        this.#files = files;
         // Windows are not placed inside a window.
         this.#types = (types ?? Controls.types.filter(type => type !== 'form' && type !== 'window')).slice();
         this.#starts = { ...STARTS, ...starts };
@@ -258,14 +262,37 @@ export class ScreenEditor {
     open(){
         const json = this.#storage.get(this.#storageKey);
         if(json === null || json === undefined){ this.say("Nothing is saved yet."); return false; }
+        return this.load(json);
+    }
+    /**
+     * Shows the screen this JSON describes (what written() gives). Returns false, and keeps the screen, if it is
+     * not a screen: an unknown type, another version, a control that is not a window…
+     */
+    load(json, done = "Opened."){
         let window;
         try{ window = Controls.fromJSON(json, this.#desktop); }
         catch(error){ this.say("Cannot open: " + error.message); return false; }
-        if(!window.isForm()){ window.dispose(); this.say("What is saved is not a window."); return false; }
+        if(!window.isForm()){ window.dispose(); this.say("Cannot open: it is not a window."); return false; }
         this.show(window);
         this.record();
-        this.say("Opened.");
+        this.say(done);
         return true;
+    }
+    /** Gives the screen to the user as a file of JSON, named after storageKey by default. Returns false if it could not. */
+    exportFile(name = this.#storageKey + '.json'){
+        const given = this.#files.save(name, JSON.stringify(this.written(), null, 2)) !== false;
+        this.say(given ? "Exported as " + name + "." : "The file could not be written.");
+        return given;
+    }
+    /** Asks the user for a file and shows the screen it holds. A promise of true, or of false if nothing was opened. */
+    async importFile(){
+        const file = await this.#files.open();
+        if(this.#disposed) return false;
+        if(file === null || file === undefined){ this.say("No file was chosen."); return false; }
+        let json;
+        try{ json = JSON.parse(file.text); }
+        catch{ this.say("Cannot open " + file.name + ": it is not JSON."); return false; }
+        return this.load(json, "Imported " + file.name + ".");
     }
 
     // --- Adding controls ---
@@ -404,7 +431,7 @@ export class ScreenEditor {
 
     #buildTools(){
         const desktop = this.#desktop;
-        const tools = this.#tools = new this.#WindowFactory(desktop).create(20, 20, 230, 640);
+        const tools = this.#tools = new this.#WindowFactory(desktop).create(20, 20, 230, 670);
         tools.id = 'tools';
         tools.title = "Tools";
         tools.closable = false;
@@ -420,6 +447,7 @@ export class ScreenEditor {
         tool("New", 'new', () => this.newScreen());
         tool("Open", 'open', () => this.open());
         tool("Save", 'save', () => this.save());
+        pair(["Export", 'export', () => this.exportFile()], ["Import", 'import', () => { this.importFile(); }]);
         pair(["Undo", 'undo', () => this.undo()], ["Redo", 'redo', () => this.redo()]);
         pair(["Copy", 'copy', () => this.copy()], ["Paste", 'paste', () => this.paste()]);
         pair(["To front", 'front', () => this.order(true)], ["To back", 'back', () => this.order(false)]);

@@ -67,6 +67,52 @@ export const storage = {
     }
 };
 
+/**
+ * The files of the user, which a page cannot reach by itself: it hands one over, or asks for one.
+ *   - save(name, text) : gives the text as a file to keep; the browser downloads it. Returns false if it cannot.
+ *   - open(accept)     : asks the user for a file; a promise of { name, text }, or of null if none was chosen or
+ *                        if it cannot be read. accept: the kinds offered, ".json,application/json" by default.
+ * Both must be called while the user acts (a click, a key): a browser refuses them otherwise.
+ */
+export const files = {
+    save(name, text, type = 'application/json'){
+        try{
+            const url = URL.createObjectURL(new Blob([String(text)], { type }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = String(name);
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            // The browser reads the address after the click: it is given back a little later.
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+            return true;
+        } catch { return false; }
+    },
+    open(accept = '.json,application/json'){
+        return new Promise(resolve => {
+            let input;
+            try{
+                input = document.createElement('input');
+                input.type = 'file';
+                input.accept = accept;
+                input.style.display = 'none';
+                input.addEventListener('change', async () => {
+                    const file = input.files === null ? undefined : input.files[0];
+                    input.remove();
+                    if(file === undefined){ resolve(null); return; }
+                    try{ resolve({ name: file.name, text: await file.text() }); }
+                    catch{ resolve(null); }
+                });
+                input.addEventListener('cancel', () => { input.remove(); resolve(null); });
+                document.body.appendChild(input);
+                input.click();
+            } catch { resolve(null); }
+        });
+    }
+};
+
 function startIn(container){
     if(!container) throw new Error('start({ container }): the container is missing');
     if(containers.has(container)) throw new Error('start({ container }): Control is already started in this container');

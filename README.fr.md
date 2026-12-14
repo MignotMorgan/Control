@@ -25,7 +25,8 @@ Puis ouvrir :
 - <http://localhost:5501/examples/> : la liste des démos ;
 - <http://localhost:5501/examples/basic-controls.html> : les contrôles de base ;
 - <http://localhost:5501/examples/window.html> : un explorateur de fichiers : fenêtre standard, menu, arbre, séparation, tableau, boîtes de dialogue, liste déroulante, onglets ;
-- <http://localhost:5501/examples/editor.html> : un éditeur d'écrans : palette, sélection, propriétés, enregistrement en JSON ;
+- <http://localhost:5501/examples/editor.html> : un éditeur d'écrans : palette, sélection, propriétés, enregistrement en JSON, fichier à exporter ;
+- <http://localhost:5501/examples/screen.html> : le programme qui se sert de l'écran dessiné dans l'éditeur, sans l'éditeur ;
 - <http://localhost:5501/examples/controls.html> : les fenêtres, le déplacement, le glisser-déposer ;
 - <http://localhost:5501/examples/rich-text.html> : le texte enrichi ;
 - <http://localhost:5501/examples/embedded.html> : deux Control dans une page ordinaire.
@@ -395,6 +396,9 @@ again.find('save').onClick = save;                      // les fonctions ne sont
 - Un type inconnu, un nombre manquant, une valeur du mauvais genre ou une autre version sont refusés avec un message qui
   dit où ; rien ne reste créé à moitié.
 - `storage` (`browser.js`) garde des valeurs JSON dans le navigateur d'une visite à l'autre : `get`, `set`, `remove`.
+- `files` (`browser.js`) atteint les fichiers de l'utilisateur : `files.save(name, text)` lui remet un fichier (le
+  navigateur le télécharge), `await files.open()` lui en demande un et donne `{ name, text }`, ou `null`. Les deux
+  demandent que l'utilisateur soit en train d'agir : appelez-les depuis un clic ou une touche.
 - Pour un contrôle à vous, donnez un nom à sa fabrique, inscrivez-la, et dites ce qu'il écrit :
 
 ```js
@@ -485,9 +489,9 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 ```
 
 - Options, toutes facultatives : `desktop`, `storageKey`, `storage` (un objet avec `get` et `set` ; le navigateur
-  par défaut), `types` (ceux de la palette), `starts` (ce avec quoi démarre un nouveau contrôle d'un type),
+  par défaut), `files` (un objet avec `save` et `open` ; le navigateur par défaut), `types` (ceux de la palette), `starts` (ce avec quoi démarre un nouveau contrôle d'un type),
   `screen` (une fonction qui donne la fenêtre de la première visite), `windowFactory`.
-- Ce que le programme peut appeler : `newScreen()`, `open()`, `save()`, `undo()`, `redo()`, `copy()`, `paste()`,
+- Ce que le programme peut appeler : `newScreen()`, `open()`, `save()`, `load(json)`, `exportFile(name)`, `importFile()`, `undo()`, `redo()`, `copy()`, `paste()`,
   `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (le JSON de l'écran), `dispose()` ; et lire :
   `screen`, `selection`, `trying`, `canUndo`, `canRedo`.
 - `examples/editor.js` est ce qu'un programme écrit : une jauge à lui, trois actions, et l'éditeur.
@@ -511,6 +515,29 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   (Ctrl+C, Ctrl+V, Ctrl+D) passent par le JSON du contrôle ; « To front » et « To back » changent l'ordre. Sur un Mac,
   Cmd fait ce que fait Ctrl.
 - Ce qui n'y est pas : plusieurs contrôles sélectionnés à la fois, le contenu des tableaux, onglets et menus.
+
+### De l'éditeur au jeu
+
+Un écran sort de l'éditeur sous la forme d'un fichier, et un programme s'en sert sans l'éditeur :
+
+| Qui | Fait quoi | Avec |
+|---|---|---|
+| Celui qui dessine | compose l'écran, nomme l'action de chaque bouton, appuie sur « Export » | l'éditeur ; il en sort un fichier `menu.json` |
+| Le programme | enregistre ses contrôles, déclare ses actions, lit le fichier, montre l'écran | `Controls.register`, `Actions.register`, `Controls.fromJSON` |
+
+```js
+Core.editing = false;                                    // en utilisation : rien n'est déplacé ni sélectionné
+Controls.register(FactoryGauge);                         // les contrôles que l'écran peut contenir
+Actions.register('startGame', control => game.start());  // ce que font ses boutons, décidé ici et pas dans le fichier
+const screen = Controls.fromJSON(await (await fetch('./menu.json')).json());
+```
+
+- `examples/screen.js` est ce programme : il lit ce que l'éditeur a enregistré dans le navigateur, ou un fichier
+  donné par « Export ».
+- Le fichier contient des noms, pas des fonctions : le même écran sert à un autre programme, qui donne ses propres
+  fonctions aux mêmes noms. Un nom que le programme ne déclare pas ne fait rien ; `Actions.has(name)` les trouve.
+- « Import », dans l'éditeur, rouvre un fichier pour continuer à y travailler. Un fichier qui n'est pas un écran est
+  refusé, et l'écran en cours est gardé.
 
 ## Organisation
 

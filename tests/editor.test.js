@@ -179,6 +179,65 @@ describe('ScreenEditor: save and open', () => {
     });
 });
 
+describe('ScreenEditor: a file to export and to import', () => {
+    /** The files of the user, in memory: what was given, and what the user will choose. */
+    function folder(chosen = null){
+        const given = [];
+        return { given, chosen, save(name, text){ given.push([name, text]); return true; }, open(){ return Promise.resolve(this.chosen); } };
+    }
+    it('export gives the screen as a file of JSON, named after the key', () => {
+        const files = folder();
+        scene({ files });
+        assert.equal(editor.exportFile(), true);
+        const [name, text] = files.given[0];
+        assert.equal(name, 'test.json');
+        assert.deepEqual(JSON.parse(text), editor.written());
+        assert.ok(text.includes('\n'), 'laid out to be read');
+        editor.exportFile('menu.json');
+        assert.deepEqual([files.given[1][0], status()], ['menu.json', 'Exported as menu.json.']);
+    });
+    it('import shows the screen of the chosen file; it is a state to undo', async () => {
+        const files = folder();
+        scene({ files });
+        editor.add('gauge');
+        editor.exportFile();
+        editor.newScreen();
+        files.chosen = { name: 'menu.json', text: files.given[0][1] };
+        assert.equal(await editor.importFile(), true);
+        assert.deepEqual([ids(), status(), editor.screen.find('gauge1').canMove], [['play', 'sound', 'gauge1'], 'Imported menu.json.', true]);
+        editor.undo();
+        assert.deepEqual(ids(), []);
+    });
+    it('no file, a file that is not JSON, a file that is not a screen: said, and the screen is kept', async () => {
+        const files = folder();
+        scene({ files });
+        assert.equal(await editor.importFile(), false);
+        assert.equal(status(), 'No file was chosen.');
+        files.chosen = { name: 'notes.txt', text: 'hello' };
+        assert.equal(await editor.importFile(), false);
+        assert.equal(status(), 'Cannot open notes.txt: it is not JSON.');
+        files.chosen = { name: 'other.json', text: '{"version":1,"control":{"type":"rocket","x":0,"y":0,"width":1,"height":1}}' };
+        assert.equal(await editor.importFile(), false);
+        assert.match(status(), /unknown type "rocket"/);
+        files.chosen = { name: 'button.json', text: JSON.stringify(editor.screen.find('play').write()) };
+        assert.equal(await editor.importFile(), false);
+        assert.match(status(), /not a window/);
+        assert.deepEqual([ids(), editor.canUndo], [['play', 'sound'], false]);
+    });
+    it('a place that refuses the file: said', () => {
+        scene({ files: { save: () => false, open: () => Promise.resolve(null) } });
+        assert.equal(editor.exportFile(), false);
+        assert.equal(status(), 'The file could not be written.');
+    });
+    it('load shows a screen given by the program', () => {
+        scene();
+        const json = editor.written();
+        editor.newScreen();
+        assert.equal(editor.load(json), true);
+        assert.deepEqual(ids(), ['play', 'sound']);
+    });
+});
+
 describe('ScreenEditor: undo and redo', () => {
     it('each change is a state; undo and redo go through them and keep the selection', () => {
         scene();

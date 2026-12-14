@@ -24,7 +24,8 @@ Then open:
 - <http://localhost:5501/examples/>: the list of demos;
 - <http://localhost:5501/examples/basic-controls.html>: the basic controls;
 - <http://localhost:5501/examples/window.html>: a file explorer: standard window, menu, tree, splitter, table, dialogue boxes, drop-down list, tabs;
-- <http://localhost:5501/examples/editor.html>: a screen editor: palette, selection, properties, saving in JSON;
+- <http://localhost:5501/examples/editor.html>: a screen editor: palette, selection, properties, saving in JSON, a file to export;
+- <http://localhost:5501/examples/screen.html>: the program that uses the screen drawn in the editor, without the editor;
 - <http://localhost:5501/examples/controls.html>: windows, moving, drag and drop;
 - <http://localhost:5501/examples/rich-text.html>: the rich text;
 - <http://localhost:5501/examples/embedded.html>: two Controls in an ordinary page.
@@ -392,6 +393,9 @@ again.find('save').onClick = save;                      // functions are not wri
 - An unknown type, a missing number, a value of the wrong kind or another version is refused with a message that
   says where; nothing is left half created.
 - `storage` (`browser.js`) keeps JSON values in the browser from one visit to the next: `get`, `set`, `remove`.
+- `files` (`browser.js`) reaches the files of the user: `files.save(name, text)` hands a file over (the browser
+  downloads it), `await files.open()` asks for one and gives `{ name, text }`, or `null`. Both need the user to be
+  acting: call them from a click or a key.
 - For a control of your own, give its factory a name and register it, and say what it writes:
 
 ```js
@@ -480,9 +484,9 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 ```
 
 - Options, all optional: `desktop`, `storageKey`, `storage` (an object with `get` and `set`; the browser by
-  default), `types` (those of the palette), `starts` (what a new control of a type starts with), `screen` (a
+  default), `files` (an object with `save` and `open`; the browser by default), `types` (those of the palette), `starts` (what a new control of a type starts with), `screen` (a
   function that gives the window of the first visit), `windowFactory`.
-- What the program can call: `newScreen()`, `open()`, `save()`, `undo()`, `redo()`, `copy()`, `paste()`,
+- What the program can call: `newScreen()`, `open()`, `save()`, `load(json)`, `exportFile(name)`, `importFile()`, `undo()`, `redo()`, `copy()`, `paste()`,
   `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (the JSON of the screen), `dispose()`; and read:
   `screen`, `selection`, `trying`, `canUndo`, `canRedo`.
 - `examples/editor.js` is what a program writes: a gauge of its own, three actions, and the editor.
@@ -505,6 +509,28 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   Ctrl+V, Ctrl+D) go through the JSON of the control; "To front" and "To back" change the order. On a Mac, Cmd
   does what Ctrl does.
 - What is not there: several controls selected at once, the content of tables, tabs and menus.
+
+### From the editor to the game
+
+A screen leaves the editor as a file, and a program uses it without the editor:
+
+| Who | Does what | With |
+|---|---|---|
+| The one who draws | composes the screen, names the action of each button, presses "Export" | the editor; a file `menu.json` comes out |
+| The program | registers its controls, declares its actions, reads the file, shows the screen | `Controls.register`, `Actions.register`, `Controls.fromJSON` |
+
+```js
+Core.editing = false;                                    // in use: nothing is moved or selected
+Controls.register(FactoryGauge);                         // the controls the screen may hold
+Actions.register('startGame', control => game.start());  // what its buttons do, decided here and not in the file
+const screen = Controls.fromJSON(await (await fetch('./menu.json')).json());
+```
+
+- `examples/screen.js` is that program: it reads what the editor saved in the browser, or a file given by "Export".
+- The file holds names, not functions: the same screen serves another program, which gives its own functions to
+  the same names. A name the program does not declare does nothing; `Actions.has(name)` finds them.
+- "Import" in the editor opens a file again, to go on with it. A file that is not a screen is refused, and the
+  screen being drawn is kept.
 
 ## How it is organised
 

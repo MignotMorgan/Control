@@ -49,10 +49,10 @@ const tap = (page, hasTouch, x, y) => hasTouch ? page.touchscreen.tap(x, y) : pa
 test.describe('partout', () => {
     test('the list of demos opens without an error', async ({ page }) => {
         await page.goto('/examples/');
-        await expect(page.getByRole('link')).toHaveCount(6);
+        await expect(page.getByRole('link')).toHaveCount(7);
     });
 
-    for(const demo of ['basic-controls.html', 'window.html', 'editor.html', 'controls.html', 'rich-text.html', 'embedded.html'])
+    for(const demo of ['basic-controls.html', 'window.html', 'editor.html', 'screen.html', 'controls.html', 'rich-text.html', 'embedded.html'])
         test(`the ${demo} demo opens without an error`, async ({ page }) => {
             await page.goto('/examples/' + demo);
             await expect(page.locator('canvas').first()).toBeVisible();
@@ -415,8 +415,8 @@ test.describe('with the mouse', () => {
         expect(types).toBeGreaterThan(10);
 
         // A row of the palette is dragged onto the screen: the control is created where it is dropped, and selected.
-        // 'button' is the third row, at (100, 324); the screen's inside starts at (271, 52).
-        await page.mouse.move(100, 324);
+        // 'button' is the third row, at (100, 354); the screen's inside starts at (271, 52).
+        await page.mouse.move(100, 354);
         await page.mouse.down();
         await page.mouse.move(300, 300, { steps: 4 });
         await page.mouse.move(471, 302, { steps: 4 });
@@ -700,6 +700,82 @@ test.describe('with the mouse', () => {
         await page.mouse.click(...await at('tools', 'try'));
         await page.mouse.click(...await at('screen', 'gauge1', 80, 10));
         expect(await state()).toMatchObject({ gauge: ['gauge', 100, 200, 160, 20, { change: 'showInTitle' }], title: 'gauge1: 100' });
+        expect(errors).toEqual([]);
+    });
+
+    test('the editor: the screen is exported to a file and imported; the program reads it and its buttons act', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined) return null;
+            return { children: screen.children.map(c => c.id), play: screen.find('play')?.inside.x ?? null, title: screen.title, editing: Core.editing,
+                modal: Core.modal !== null, selected: Core.selection === null ? null : Core.selection.id,
+                status: (tools ?? Core.controls.find(c => c.id === 'source'))?.find('status').text ?? null };
+        });
+        const at = (window, id) => page.evaluate(async ([window, id]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === window).find(id);
+            return [control.absolute.x + control.form.inside.x + 12, control.absolute.y + control.form.inside.y + 12];
+        }, [window, id]);
+        const START = ['title', 'play', 'sound', 'levels'];
+        await expect.poll(async () => (await state())?.children).toEqual(START);
+        await expect.poll(async () => (await at('tools', 'export'))[1]).toBeGreaterThan(100);
+
+        // The button is moved, and the screen exported: the browser downloads a file of JSON.
+        await page.mouse.click(350, 130);
+        await page.keyboard.press('Shift+ArrowRight');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.mouse.click(...await at('tools', 'export'))]);
+        expect(download.suggestedFilename()).toBe('control-demo-screen.json');
+        const stream = await download.createReadStream();
+        let text = '';
+        for await (const chunk of stream) text += chunk.toString('utf8');
+        const json = JSON.parse(text);
+        expect(json.control.children.map(child => [child.id, child.x])).toEqual([['title', 20], ['play', 30], ['sound', 20], ['levels', 240]]);
+        expect(text.includes('canMove')).toBe(false);
+        expect((await state()).status).toBe('Exported as control-demo-screen.json.');
+
+        // A new screen, then the file is imported: the screen is back, and the import can be undone.
+        await page.mouse.click(...await at('tools', 'new'));
+        expect((await state()).children).toEqual([]);
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.mouse.click(...await at('tools', 'import'))]);
+        await chooser.setFiles({ name: 'menu.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+        await expect.poll(async () => (await state()).status).toBe('Imported menu.json.');
+        expect(await state()).toMatchObject({ children: START, play: 30 });
+        // A file that is not a screen is refused, and the screen is kept.
+        const [again] = await Promise.all([page.waitForEvent('filechooser'), page.mouse.click(...await at('tools', 'import'))]);
+        await again.setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+        await expect.poll(async () => (await state()).status).toBe('Cannot open notes.txt: it is not JSON.');
+        expect((await state()).children).toEqual(START);
+        await page.mouse.click(...await at('tools', 'save'));
+
+        // The program, without the editor: it reads what was saved, in use. Its buttons act; nothing is selected.
+        await page.goto('/examples/screen.html');
+        await expect.poll(async () => (await state())?.children).toEqual(START);
+        expect(await state()).toMatchObject({ play: 30, editing: false, status: 'Showing what is saved.' });
+        const tools = await page.evaluate(async () => (await import('/core.js')).Core.controls.map(c => c.id).sort());
+        expect(tools).toEqual(['screen', 'source']);
+        // The check box is at (291, 162) in the page; the button, moved, at (301, 112).
+        await page.mouse.click(302, 174);
+        expect(await state()).toMatchObject({ title: 'sound: off', selected: null });
+        await page.mouse.click(360, 130);
+        await expect.poll(async () => (await state()).modal).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => (await state()).modal).toBe(false);
+
+        // The same program reads the exported file.
+        await expect.poll(async () => (await at('source', 'file'))[1]).toBeGreaterThan(50);
+        const moved = JSON.parse(text);
+        moved.control.title = 'From a file';
+        moved.control.children[1].actions = { click: 'launchRocket' };
+        const [file] = await Promise.all([page.waitForEvent('filechooser'), page.mouse.click(...await at('source', 'file'))]);
+        await file.setFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(moved)) });
+        await expect.poll(async () => (await state()).title).toBe('From a file');
+        expect((await state()).status).toBe('Showing other.json.\nNot declared: launchRocket.');
         expect(errors).toEqual([]);
     });
 
