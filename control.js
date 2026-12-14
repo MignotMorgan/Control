@@ -95,84 +95,6 @@ export class Control {
         if(failed) throw error;
         return result;
     }
-    // === JSON ===
-    // A control writes itself as plain values, and its children with it: control.write(), or
-    // Controls.toJSON(control) for a file with its version; Controls.fromJSON(json) creates it again (serialize.js).
-    // Functions are not written (onClick, listeners): after reading, find each control by its id, control.find(id),
-    // and connect them again.
-
-    /**
-     * What is written beside the place, the size and the children: { name: value }, in plain JSON values. A class
-     * adds its own: writeState(){ return { ...super.writeState(), text: this.text }; }. A value left undefined is
-     * not written. Only what changed since the factory created the control ends in the JSON.
-     */
-    writeState(){
-        return {
-            id: this.id, enabled: this.enabled, visible: this.visible, canFocus: this.canFocus, tabStop: this.tabStop, dock: this.dock,
-            minWidth: this.minWidth, minHeight: this.minHeight,
-            // JSON has no infinity: null stands for "no limit".
-            maxWidth: this.maxWidth === Infinity ? null : this.maxWidth, maxHeight: this.maxHeight === Infinity ? null : this.maxHeight,
-            canMove: this.canMove, canResize: this.canResize, canScale: this.canScale, canDrag: this.canDrag, canDrop: this.canDrop, clip: this.clip,
-            actions: { ...this.actions }
-        };
-    }
-    /**
-     * Takes back what writeState gave: each value present in state is written in the property of the same name.
-     * A value of another kind than the one the control has (a text for a number) is refused. A class reads what
-     * needs more than that before calling super.readState with the rest. create(json) creates a control from
-     * its JSON: for those a class keeps elsewhere than in its children (the pages of tabs).
-     */
-    readState(state, create){
-        // The actions: an event that exists, and the name of an action. The control keeps its own copy.
-        if('actions' in state && state.actions !== undefined){
-            const actions = state.actions;
-            if(kind(actions) !== 'object') throw new TypeError('Control.readState: "actions" must be an object: { click: "name of the action" }');
-            for(const [name, action] of Object.entries(actions)){
-                if(!Events.has(name)) throw new TypeError(`Control.readState: "actions" names the unknown event "${name}"`);
-                if(typeof action !== 'string') throw new TypeError(`Control.readState: the action of "${name}" must be a text, the name of the action`);
-            }
-            state = { ...state, actions: { ...actions } };
-        }
-        const current = this.writeState();
-        for(const key of Object.keys(current)){
-            if(!(key in state)) continue;
-            let value = state[key];
-            const expected = kind(current[key]), given = kind(value);
-            if(current[key] !== undefined && expected !== 'null' && given !== 'null' && expected !== given)
-                throw new TypeError(`Control.readState: "${key}" must be ${expected === 'array' || expected === 'object' ? 'an ' + expected : 'a ' + expected}, not ${given}`);
-            if((key === 'maxWidth' || key === 'maxHeight') && value === null) value = Infinity;
-            this[key] = value;
-        }
-    }
-    /** Called by the factory once the control is created: its state at that moment is what write() leaves out. */
-    noteDefaults(){ this.#defaults = this.writeState(); }
-    /**
-     * The control in plain JSON values: its type, its place in its parent (in the page, for a window), its size,
-     * its borders, what changed since its creation, its theme if it is not the default one, and its children.
-     */
-    write(){
-        if(typeof this.type !== 'string') throw new Error('Control.write: this control' + (this.id ? ' ("' + this.id + '")' : '') + ' has no type: its factory gives none (Factory.type)');
-        const border = this.border;
-        const json = { type: this.type, ...this.writePlace(), border: [border.top, border.right, border.bottom, border.left] };
-        const state = this.writeState(), defaults = this.#defaults ?? {};
-        for(const key of Object.keys(state))
-            if(state[key] !== undefined && !same(state[key], defaults[key])) json[key] = state[key];
-        const theme = this.drawing.theme;
-        if(theme.customized) json.theme = theme.toJSON();
-        else if(theme !== Themes.default) json.themeName = theme.name;
-        const children = this.writeChildren();
-        if(children.length > 0) json.children = children;
-        return json;
-    }
-    /**
-     * What JSON.stringify(control) writes: the same as write(). A class may give toJSON another meaning (the rich
-     * text writes its document): write() is the one that always writes the control.
-     */
-    toJSON(){ return this.write(); }
-    /** { x, y, width, height }: where it is and its size, as its factory takes them. */
-    writePlace(){ return { x: this.inside.x, y: this.inside.y, width: this.size.width, height: this.size.height }; }
-    /** The JSON of the children that are written: not those their parent creates itself (owned). */
-    writeChildren(){ return this.children.filter(child => !child.owned).map(child => child.write()); }
     /** The first control with this id among this one and what it contains, or null. */
     find(id){
         if(this.id === id) return this;
@@ -264,5 +186,84 @@ export class Control {
             this.parent.focus();
         }
     }
+    // === JSON ===
+    // A control writes itself as plain values, and its children with it: control.write(), or
+    // Controls.toJSON(control) for a file with its version; Controls.fromJSON(json) creates it again (serialize.js).
+    // Functions are not written (onClick, listeners): after reading, find each control by its id, control.find(id),
+    // and connect them again.
+
+    /**
+     * What is written beside the place, the size and the children: { name: value }, in plain JSON values. A class
+     * adds its own: writeState(){ return { ...super.writeState(), text: this.text }; }. A value left undefined is
+     * not written. Only what changed since the factory created the control ends in the JSON.
+     */
+    writeState(){
+        return {
+            id: this.id, enabled: this.enabled, visible: this.visible, canFocus: this.canFocus, tabStop: this.tabStop, dock: this.dock,
+            minWidth: this.minWidth, minHeight: this.minHeight,
+            // JSON has no infinity: null stands for "no limit".
+            maxWidth: this.maxWidth === Infinity ? null : this.maxWidth, maxHeight: this.maxHeight === Infinity ? null : this.maxHeight,
+            canMove: this.canMove, canResize: this.canResize, canScale: this.canScale, canDrag: this.canDrag, canDrop: this.canDrop, clip: this.clip,
+            actions: { ...this.actions }
+        };
+    }
+    /**
+     * Takes back what writeState gave: each value present in state is written in the property of the same name.
+     * A value of another kind than the one the control has (a text for a number) is refused. A class reads what
+     * needs more than that before calling super.readState with the rest. create(json) creates a control from
+     * its JSON: for those a class keeps elsewhere than in its children (the pages of tabs).
+     */
+    readState(state, create){
+        // The actions: an event that exists, and the name of an action. The control keeps its own copy.
+        if('actions' in state && state.actions !== undefined){
+            const actions = state.actions;
+            if(kind(actions) !== 'object') throw new TypeError('Control.readState: "actions" must be an object: { click: "name of the action" }');
+            for(const [name, action] of Object.entries(actions)){
+                if(!Events.has(name)) throw new TypeError(`Control.readState: "actions" names the unknown event "${name}"`);
+                if(typeof action !== 'string') throw new TypeError(`Control.readState: the action of "${name}" must be a text, the name of the action`);
+            }
+            state = { ...state, actions: { ...actions } };
+        }
+        const current = this.writeState();
+        for(const key of Object.keys(current)){
+            if(!(key in state)) continue;
+            let value = state[key];
+            const expected = kind(current[key]), given = kind(value);
+            if(current[key] !== undefined && expected !== 'null' && given !== 'null' && expected !== given)
+                throw new TypeError(`Control.readState: "${key}" must be ${expected === 'array' || expected === 'object' ? 'an ' + expected : 'a ' + expected}, not ${given}`);
+            if((key === 'maxWidth' || key === 'maxHeight') && value === null) value = Infinity;
+            this[key] = value;
+        }
+    }
+    /** Called by the factory once the control is created: its state at that moment is what write() leaves out. */
+    noteDefaults(){ this.#defaults = this.writeState(); }
+    /**
+     * The control in plain JSON values: its type, its place in its parent (in the page, for a window), its size,
+     * its borders, what changed since its creation, its theme if it is not the default one, and its children.
+     */
+    write(){
+        if(typeof this.type !== 'string') throw new Error('Control.write: this control' + (this.id ? ' ("' + this.id + '")' : '') + ' has no type: its factory gives none (Factory.type)');
+        const border = this.border;
+        const json = { type: this.type, ...this.writePlace(), border: [border.top, border.right, border.bottom, border.left] };
+        const state = this.writeState(), defaults = this.#defaults ?? {};
+        for(const key of Object.keys(state))
+            if(state[key] !== undefined && !same(state[key], defaults[key])) json[key] = state[key];
+        const theme = this.drawing.theme;
+        if(theme.customized) json.theme = theme.toJSON();
+        else if(theme !== Themes.default) json.themeName = theme.name;
+        const children = this.writeChildren();
+        if(children.length > 0) json.children = children;
+        return json;
+    }
+    /**
+     * What JSON.stringify(control) writes: the same as write(). A class may give toJSON another meaning (the rich
+     * text writes its document): write() is the one that always writes the control.
+     */
+    toJSON(){ return this.write(); }
+    /** { x, y, width, height }: where it is and its size, as its factory takes them. */
+    writePlace(){ return { x: this.inside.x, y: this.inside.y, width: this.size.width, height: this.size.height }; }
+    /** The JSON of the children that are written: not those their parent creates itself (owned). */
+    writeChildren(){ return this.children.filter(child => !child.owned).map(child => child.write()); }
+
 }
 
