@@ -24,8 +24,10 @@ class FactoryDialogRecorder extends FactoryDialog { createPaint(){ return new Pa
 class Gauge extends Control {
     value = 30;
     max = 100;
+    shape = 'round';
     onChange(){}
-    writeState(){ return { ...super.writeState(), value: this.value, max: this.max }; }
+    writeState(){ return { ...super.writeState(), value: this.value, max: this.max, shape: this.shape }; }
+    stateChoices(){ return { ...super.stateChoices(), shape: ['round', 'square'] }; }
 }
 class FactoryGauge extends Factory {
     static type = 'gauge';
@@ -1140,5 +1142,48 @@ describe('ScreenEditor: the value of the program a control shows', () => {
         editor.trying = false;
         dispatcher.frame();
         assert.deepEqual([editor.screen.find('sound').checked, Core.values.names], [false, []]);
+    });
+});
+
+describe('ScreenEditor: the image, and what is chosen in a list', () => {
+    it('the palette has the image; its panel has a field for its address and a list for the way it is placed', () => {
+        scene();
+        assert.ok(editor.types.includes('image'));
+        const image = editor.add('image', 200, 150);
+        assert.deepEqual([image.type, image.size.width, image.size.height, Core.selection], ['image', 120, 90, image]);
+        assert.deepEqual([line('p-image').text, line('p-imageMode').type, line('p-imageMode').items, line('p-imageMode').selectedIndex],
+            ['', 'dropDown', ['contain', 'cover', 'stretch', 'none'], 0]);
+        type('p-image', 'images/logo.png');
+        line('p-imageMode').selectedIndex = 1;
+        line('p-imageMode').notify('change');
+        assert.deepEqual([image.image, image.imageMode], ['images/logo.png', 'cover']);
+        const written = editor.written().control.children.at(-1);
+        assert.deepEqual([written.type, written.image, written.imageMode], ['image', 'images/logo.png', 'cover']);
+        // Undone: the list of the panel follows.
+        editor.undo();
+        assert.deepEqual([Core.selection.imageMode, line('p-imageMode').selectedIndex], ['contain', 0]);
+    });
+    it('a control of the program says what is chosen in a list: the panel offers it', () => {
+        scene();
+        const gauge = editor.add('gauge');
+        assert.deepEqual([line('p-shape').type, line('p-shape').items, line('p-shape').selectedIndex], ['dropDown', ['round', 'square'], 0]);
+        line('p-shape').selectedIndex = 1;
+        line('p-shape').notify('change');
+        assert.deepEqual([gauge.shape, editor.written().control.children.at(-1).shape], ['square', 'square']);
+    });
+    it('a button and the screen itself have the same two lines', () => {
+        scene();
+        const play = select('play');
+        type('p-image', 'play.png');
+        line('p-imageMode').selectedIndex = 2;
+        line('p-imageMode').notify('change');
+        assert.deepEqual([play.image, play.imageMode], ['play.png', 'stretch']);
+        select('screen');
+        assert.deepEqual([line('p-image').text, line('p-imageMode').selectedIndex], ['', 2]);
+        type('p-image', 'menu.png');
+        assert.equal(editor.written().control.image, 'menu.png');
+        // A check box has no image.
+        select('sound');
+        assert.deepEqual([line('p-image'), line('p-imageMode')], [null, null]);
     });
 });

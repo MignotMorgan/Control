@@ -123,7 +123,7 @@ export class Control {
         if(this.valueKey !== null && typeof value === typeof this[this.valueKey]) this[this.valueKey] = value;
     }
     /** Is the control being designed: in a control that selects, on a desktop that is edited? It then keeps what was drawn. */
-    #designed(){
+    get designed(){
         if(!this.desktop.editing) return false;
         for(let current = this; current !== null; current = current.parent)
             if(current.selecting === true) return true;
@@ -136,7 +136,7 @@ export class Control {
      */
     #follow(){
         const name = this.shows;
-        if(typeof name !== 'string' || name === '' || this.valueKey === null || this.desktop === null || this.#designed()){ this.#shown = null; return; }
+        if(typeof name !== 'string' || name === '' || this.valueKey === null || this.desktop === null || this.designed){ this.#shown = null; return; }
         const values = this.desktop.values;
         const first = this.#shown === null || this.#shown.name !== name;
         const stored = values.get(name);
@@ -290,6 +290,11 @@ export class Control {
             this[key] = value;
         }
     }
+    /**
+     * The values of writeState that are chosen among a few texts: { name: ['one', 'two'] }. An editor then offers a
+     * list instead of a field. A class adds its own: stateChoices(){ return { ...super.stateChoices(), … }; }.
+     */
+    stateChoices(){ return {}; }
     /** Called by the factory once the control is created: its state at that moment is what write() leaves out. */
     noteDefaults(){ this.#defaults = this.writeState(); }
     /**

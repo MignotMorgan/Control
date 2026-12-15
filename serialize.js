@@ -4,6 +4,7 @@ import { Factory } from './factory.js';
 import { FactoryForm } from './form.js';
 import { FactoryLabel } from './Controls/controllabel.js';
 import { FactoryButton } from './Controls/controlbutton.js';
+import { FactoryImage } from './Controls/controlimage.js';
 import { FactoryCheckBox } from './Controls/controlcheckbox.js';
 import { FactoryScrollBar } from './Controls/controlscrollbar.js';
 import { FactoryList } from './Controls/controllist.js';
@@ -120,4 +121,4 @@ export class Controls {
 }
 
 for(const FactoryClass of [Factory, FactoryForm, FactoryWindow, FactoryLabel, FactoryButton, FactoryCheckBox, FactoryScrollBar, FactoryList, FactoryTree,
-    FactoryTable, FactorySplitter, FactoryDropDown, FactoryTabs, FactoryText, FactoryRichText, FactoryMenuBar]) Controls.register(FactoryClass);
+    FactoryTable, FactorySplitter, FactoryDropDown, FactoryTabs, FactoryText, FactoryRichText, FactoryMenuBar, FactoryImage]) Controls.register(FactoryClass);

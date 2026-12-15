@@ -67,10 +67,11 @@ Each control is in its own file, in `Controls/`, with its factory:
 | Control | Factory | File | Properties | Event |
 |---|---|---|---|---|
 | Label | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
-| Button | `FactoryButton` | `controlbutton.js` | `text`, `align` | `onClick()` |
+| Button | `FactoryButton` | `controlbutton.js` | `text`, `align`, `image`, `imageMode` | `onClick()` |
 | Check box | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
 | Scroll bar | `FactoryScrollBar` | `controlscrollbar.js` | `value`, `max`, `page`, `step`, `horizontal` | `onChange()` |
 | List | `FactoryList` | `controllist.js` | `items`, `selectedIndex`, `selectedItem` | `onChange()` |
+| Image | `FactoryImage` | `controlimage.js` | `image`, `imageMode` | |
 
 ```js
 import { FactoryButton } from './Controls/controlbutton.js';
@@ -90,6 +91,34 @@ form.add(button);
 - A list only draws its visible rows. Its items can be objects: `list.itemText = user => user.name`.
   With a finger, it scrolls with its bar, not by dragging the rows.
 - For your own control, override `Mouse.click()`, and extend `DrawFlat` (`draw.js`) to get the same look.
+
+**Images.** An image is given by its address, as the page would write it, and adapts to the rectangle of its
+control: there is no anchor and no scale to set.
+
+```js
+import { FactoryImage } from './Controls/controlimage.js';
+
+const logo = new FactoryImage().create(20, 20, 240, 160);
+logo.image = "images/logo.png";      // loaded once, whatever the number of controls that show it
+logo.imageMode = 'contain';          // how it is placed in the rectangle
+form.add(logo);
+play.image = "images/play.png";      // a button: its image is drawn behind its text
+window.image = "images/menu.png";    // a window: the background of its content
+```
+
+| `imageMode` | The image | Deformed | Cut |
+|---|---|---|---|
+| `'contain'` | is whole, centred; the rectangle may show beside it | no | no |
+| `'cover'` | fills the rectangle, centred | no | what goes past |
+| `'stretch'` | fills the rectangle | if its shape is not that of the rectangle | no |
+| `'none'` | keeps its own size, from the top left corner | no | what goes past |
+
+- `'contain'` is what an image and a button start with; a window starts with `'stretch'`. Another text is refused.
+- While the image is not loaded, or if its address is wrong, nothing is drawn, and no error is raised. In the
+  screen editor, the image control then draws a frame with its address, so that it can be seen and taken.
+- A button without a text is a button made of an image; the tint of the mouse over it is still drawn.
+- Not there yet: another image when the button is pressed or disabled; a part of a larger image (a sprite sheet);
+  an image chosen on the computer and kept inside the project.
 
 These controls are drawn: a screen reader does not see them.
 
@@ -518,7 +547,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 |---|---|---|
 | Palette | lists every type; a type is dragged onto the screen, or added by a button | `Controls.types`, `list.dragRows`, `Controls.fromJSON` |
 | Screen | the window being designed | `selecting`, `Core.selection` |
-| Properties | one line for each value of the selected control: text, number, check box, list of texts | `writeState()` to show, `readState()` to apply |
+| Properties | one line for each value of the selected control: text, number, check box, list of texts; a drop-down list for what is chosen among a few texts (`imageMode`) | `writeState()` to show, `readState()` to apply, `stateChoices()` for the lists |
 | Actions | a line "on click", "on change"… for each event of the control: a list of the declared actions; under it, a line "its value": the text given to the action | `control.actions`, `Actions.names` |
 | Shows | a line "shows", for a control that can show a value of the program: the name of that value (`music`, `volume`) | `control.shows`, `desktop.values` |
 | Content | a button "Edit…" for what holds more than a value: it opens as a text in a window "Content" | `Editor/content.js`, `readState()` |
@@ -529,6 +558,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 - **Your own controls enter it by themselves**: once `Controls.register(FactoryGauge)` is called, the type is in the
   palette, the panel shows what its `writeState()` gives, and a line appears for each event its class has a
   method for (`onChange`). Nothing in the editor names a type; the gauge of the demo is tested that way.
+  For a value chosen among a few texts, the class says which: `stateChoices(){ return { ...super.stateChoices(), shape: ['round', 'square'] }; }`.
 - A value the control refuses (a text where a number is expected) changes nothing.
 - The three actions of the demo (`showMessage`, `showInTitle`, `emptyTitle`) are examples: a game declares its own.
   `showMessage` shows the text typed in "its value". A value typed while no action is chosen is not kept.

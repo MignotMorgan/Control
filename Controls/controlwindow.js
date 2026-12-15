@@ -2,6 +2,7 @@ import { Form, DrawForm, FactoryForm } from '../form.js';
 import { Mouse } from '../input.js';
 import { byUser } from '../transformation.js';
 import { ThemeImages } from '../theme.js';
+import { IMAGE_MODES, imageMode } from '../draw.js';
 
 // The width of a button of the title bar, and the delay between the two clicks of a double click.
 const BUTTON = 46;
@@ -10,6 +11,8 @@ const DOUBLE_CLICK = 400;
 /**
  * ControlWindow: a standard window, with a title bar. The title bar is its top border.
  *   - title ("")          : the text of the title bar.
+ *   - image (""), imageMode ("stretch"): the address of an image drawn as the background of its content, and how
+ *     it is placed, as for the image (controlimage.js).
  *   - closable (true)     : shows the close button; it calls close(), so onClosing() can refuse.
  *   - maximizable (true)  : shows the maximise button; a double click on the title bar does the same.
  *   - maximize(), restore(), toggleMaximize(), maximized (read-only): the window fills the area given by
@@ -22,9 +25,11 @@ const DOUBLE_CLICK = 400;
  */
 export class ControlWindow extends Form {
     #restore = null; // its place before it was maximised: { x, y, width, height, canMove, canResize }
+    #mode = 'stretch';
     constructor(desktop){
         super(desktop);
         this.title = "";
+        this.image = "";
         this.closable = true;
         this.maximizable = true;
         this.minWidth = 160;
@@ -44,7 +49,7 @@ export class ControlWindow extends Form {
 
     /** A maximised window is written with the place, the size and the settings it will take back. */
     writeState(){
-        const state = { ...super.writeState(), title: this.title, closable: this.closable, maximizable: this.maximizable, maximized: this.maximized };
+        const state = { ...super.writeState(), title: this.title, image: this.image, imageMode: this.imageMode, closable: this.closable, maximizable: this.maximizable, maximized: this.maximized };
         if(this.#restore !== null) Object.assign(state, { canMove: this.#restore.canMove, canResize: this.#restore.canResize });
         return state;
     }
@@ -58,6 +63,9 @@ export class ControlWindow extends Form {
         super.readState(rest, create);
         if(maximized === true) this.maximize();
     }
+    get imageMode(){ return this.#mode; }
+    set imageMode(value){ this.#mode = imageMode(value); }
+    stateChoices(){ return { ...super.stateChoices(), imageMode: IMAGE_MODES }; }
     get maximized(){ return this.#restore !== null; }
     /** Fills the area given by the host. Returns false if the host gives none: nothing changes. */
     maximize(){
@@ -191,6 +199,7 @@ export class DrawWindow extends DrawForm {
         const theme = this.theme.background;
         this.paint.fillRectangle(rect.x, rect.y, rect.width, rect.height, theme.color);
         if(theme.image.url !== "") this.drawBackgroundImage(rect.x, rect.y, rect.width, rect.height, ThemeImages.get(theme.image.url), theme.image.mode);
+        this.drawImageAt(this.control.image, rect.x, rect.y, rect.width, rect.height, this.control.imageMode);
     }
     /** The title bar, in place of the top border, and a line for each of the other borders. */
     drawBorder(){

@@ -69,10 +69,11 @@ Chaque contrôle est dans son fichier, dans `Controls/`, avec sa fabrique :
 | Contrôle | Fabrique | Fichier | Propriétés | Événement |
 |---|---|---|---|---|
 | Étiquette | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
-| Bouton | `FactoryButton` | `controlbutton.js` | `text`, `align` | `onClick()` |
+| Bouton | `FactoryButton` | `controlbutton.js` | `text`, `align`, `image`, `imageMode` | `onClick()` |
 | Case à cocher | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
 | Barre de défilement | `FactoryScrollBar` | `controlscrollbar.js` | `value`, `max`, `page`, `step`, `horizontal` | `onChange()` |
 | Liste | `FactoryList` | `controllist.js` | `items`, `selectedIndex`, `selectedItem` | `onChange()` |
+| Image | `FactoryImage` | `controlimage.js` | `image`, `imageMode` | |
 
 ```js
 import { FactoryButton } from './Controls/controlbutton.js';
@@ -92,6 +93,34 @@ form.add(button);
 - Une liste ne dessine que ses lignes visibles. Ses éléments peuvent être des objets :
   `list.itemText = user => user.name`. Au doigt, elle défile par sa barre, pas en glissant les lignes.
 - Pour son propre contrôle, remplacer `Mouse.click()`, et hériter de `DrawFlat` (`draw.js`) pour le même dessin.
+
+**Les images.** Une image est donnée par son adresse, comme la page l'écrirait, et s'adapte au rectangle de son
+contrôle : il n'y a ni point d'ancrage ni échelle à régler.
+
+```js
+import { FactoryImage } from './Controls/controlimage.js';
+
+const logo = new FactoryImage().create(20, 20, 240, 160);
+logo.image = "images/logo.png";      // chargée une seule fois, quel que soit le nombre de contrôles qui la montrent
+logo.imageMode = 'contain';          // comment elle est placée dans le rectangle
+form.add(logo);
+play.image = "images/play.png";      // un bouton : son image est dessinée derrière son texte
+window.image = "images/menu.png";    // une fenêtre : le fond de son contenu
+```
+
+| `imageMode` | L'image | Déformée | Coupée |
+|---|---|---|---|
+| `'contain'` | est entière, centrée ; le rectangle peut se voir à côté | non | non |
+| `'cover'` | remplit le rectangle, centrée | non | ce qui dépasse |
+| `'stretch'` | remplit le rectangle | si sa forme n'est pas celle du rectangle | non |
+| `'none'` | garde sa taille, depuis le coin en haut à gauche | non | ce qui dépasse |
+
+- Une image et un bouton partent de `'contain'` ; une fenêtre part de `'stretch'`. Un autre texte est refusé.
+- Tant que l'image n'est pas chargée, ou si son adresse est fausse, rien n'est dessiné, et aucune erreur n'est
+  levée. Dans l'éditeur d'écrans, le contrôle image dessine alors un cadre avec son adresse, pour être vu et pris.
+- Un bouton sans texte est un bouton fait d'une image ; la teinte de la souris au-dessus est toujours dessinée.
+- Pas encore là : une autre image quand le bouton est enfoncé ou désactivé ; une partie d'une image plus grande
+  (une planche) ; une image choisie sur l'ordinateur et gardée dans le projet.
 
 Ces contrôles sont dessinés : un lecteur d'écran ne les voit pas.
 
@@ -523,7 +552,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 |---|---|---|
 | Palette | liste tous les types ; un type se glisse sur l'écran, ou s'ajoute par un bouton | `Controls.types`, `list.dragRows`, `Controls.fromJSON` |
 | Écran | la fenêtre en cours de conception | `selecting`, `Core.selection` |
-| Propriétés | une ligne par valeur du contrôle sélectionné : texte, nombre, case à cocher, liste de textes | `writeState()` pour montrer, `readState()` pour appliquer |
+| Propriétés | une ligne par valeur du contrôle sélectionné : texte, nombre, case à cocher, liste de textes ; une liste déroulante pour ce qui se choisit parmi quelques textes (`imageMode`) | `writeState()` pour montrer, `readState()` pour appliquer, `stateChoices()` pour les listes |
 | Actions | une ligne « on click », « on change »… par événement du contrôle : une liste des actions déclarées ; dessous, une ligne « its value » : le texte donné à l'action | `control.actions`, `Actions.names` |
 | Montre | une ligne « shows », pour un contrôle qui peut montrer une valeur du programme : le nom de cette valeur (`music`, `volume`) | `control.shows`, `desktop.values` |
 | Contenu | un bouton « Edit… » pour ce qui contient plus qu'une valeur : il s'ouvre comme un texte dans une fenêtre « Content » | `Editor/content.js`, `readState()` |
@@ -534,7 +563,8 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 - **Vos propres contrôles y entrent d'eux-mêmes** : une fois `Controls.register(FactoryGauge)` appelé, le type est dans
   la palette, le panneau montre ce que donne son `writeState()`, et une ligne apparaît pour chaque événement pour
   lequel sa classe a une méthode (`onChange`). Rien dans l'éditeur ne nomme un type ; la jauge de la démo est
-  essayée ainsi.
+  essayée ainsi. Pour une valeur choisie parmi quelques textes, la classe dit lesquels :
+  `stateChoices(){ return { ...super.stateChoices(), shape: ['round', 'square'] }; }`.
 - Une valeur que le contrôle refuse (un texte là où un nombre est attendu) ne change rien.
 - Les trois actions de la démo (`showMessage`, `showInTitle`, `emptyTitle`) sont des exemples : un jeu déclare les siennes.
   `showMessage` affiche le texte tapé dans « its value ». Une valeur tapée sans action choisie n'est pas gardée.

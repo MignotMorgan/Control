@@ -770,7 +770,7 @@ test.describe('with the mouse', () => {
             const control = Core.controls.find(c => c.id === window).find(id);
             return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
         }, [window, id, dx, dy]);
-        const MAIN = ['title', 'play', 'sound', 'levels', 'options', 'quit'], OPTIONS = ['title', 'music', 'volume', 'percent', 'back'];
+        const MAIN = ['title', 'play', 'sound', 'levels', 'options', 'quit'], OPTIONS = ['title', 'music', 'volume', 'percent', 'logo', 'back'];
         await expect.poll(async () => (await state())?.children).toEqual(MAIN);
         await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
         expect(await state()).toMatchObject({ screens: ['main', 'options', 'quit'], shown: 'main', title: 'Screen', windows: 1 });
@@ -1001,6 +1001,54 @@ test.describe('with the mouse', () => {
         await page.mouse.click(...await at('screen', 'options'));
         await expect.poll(async () => (await state()).percent).toBe('20');
         expect(await state()).toMatchObject({ music: false, volume: 20, title: 'Options' });
+        expect(errors).toEqual([]);
+    });
+    test('an image: loaded from its address and drawn in its rectangle, in the editor and in the program', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        // The colour of the canvas at this point of the image "logo": its sun is there, when it is whole in its rectangle.
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const { Controls } = await import('/serialize.js');
+            const screen = Core.controls.filter(c => c.id === 'screen').at(-1);
+            if(screen === undefined) return null;
+            const logo = screen.find('logo');
+            let sun = null;
+            if(logo !== null){
+                const canvas = screen.paint.context.canvas;
+                const ratio = canvas.width / screen.size.width;
+                const [left, top] = [logo.absolute.x + logo.size.width * 176 / 240, logo.absolute.y + logo.size.height / 2 - logo.size.width / 3 + logo.size.width * 52 / 240];
+                sun = [...screen.paint.context.getImageData(Math.round(left * ratio), Math.round(top * ratio), 1, 1).data].slice(0, 3);
+            }
+            return { title: screen.title, types: Controls.types.includes('image'), sun, logo: logo === null ? null : [logo.type, logo.image, logo.imageMode, logo.size.width, logo.size.height] };
+        });
+        const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.filter(c => c.id === window).at(-1).find(id);
+            return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
+        }, [window, id, dx, dy]);
+        const SUN = [246, 196, 83];
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        expect(await state()).toMatchObject({ types: true, logo: null });
+
+        // Tried: the options hold the image.
+        await page.mouse.click(...await at('tools', 'try'));
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).title).toBe('Options');
+        expect((await state()).logo).toEqual(['image', 'logo.svg', 'contain', 130, 90]);
+        await expect.poll(async () => (await state()).sun).toEqual(SUN);
+        await page.mouse.click(...await at('tools', 'try'));
+        await page.mouse.click(...await at('tools', 'save'));
+
+        // The program: the same image, from the same address.
+        await page.goto('/examples/screen.html');
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).title).toBe('Options');
+        await expect.poll(async () => (await state()).sun).toEqual(SUN);
         expect(errors).toEqual([]);
     });
     test('the editor: undo and redo, copy, paste and duplicate, and the order of the controls', async ({ page, hasTouch }) => {

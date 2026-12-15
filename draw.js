@@ -1,5 +1,13 @@
 import { ThemeImages } from './theme.js';
 
+/** How an image is placed in a rectangle (drawBackgroundImage). */
+export const IMAGE_MODES = ['contain', 'cover', 'stretch', 'none'];
+/** This way of placing an image, if it is one; an error otherwise. */
+export function imageMode(value){
+    if(!IMAGE_MODES.includes(value)) throw new TypeError('imageMode must be ' + IMAGE_MODES.map(mode => '"' + mode + '"').join(', ').replace(/, ([^,]*)$/, ' or $1'));
+    return value;
+}
+
 export class Draw {
     #paint;
     #clip;
@@ -86,6 +94,17 @@ export class Draw {
         if (theme.rectangle.lineWidth > 0){
             paint.strokeRectangleStyled(rect.x, rect.y, rect.width, rect.height, { color: theme.rectangle.color, lineWidth: theme.rectangle.lineWidth });
         }
+    }
+    /**
+     * Draws the image of this address in the rectangle, placed as mode says. Returns false, and draws nothing, if
+     * there is no address or while the image is not loaded.
+     */
+    drawImageAt(url, x, y, w, h, mode = 'contain'){
+        if(typeof url !== 'string' || url === '' || w <= 0 || h <= 0) return false;
+        const image = ThemeImages.get(url);
+        if(!(image.naturalWidth || image.width) || !(image.naturalHeight || image.height)) return false;
+        this.drawBackgroundImage(x, y, w, h, image, mode);
+        return true;
     }
     drawBackgroundImage(x, y, w, h, image, mode = 'stretch'){
         const paint = this.paint;

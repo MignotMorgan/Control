@@ -17,6 +17,7 @@ import { Actions } from '../actions.js';
 import { Dialog } from '../Controls/controldialog.js';
 import { FactoryLabel } from '../Controls/controllabel.js';
 import { FactoryButton } from '../Controls/controlbutton.js';
+import { FactoryImage } from '../Controls/controlimage.js';
 import { FactoryCheckBox } from '../Controls/controlcheckbox.js';
 import { FactoryList } from '../Controls/controllist.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
@@ -81,6 +82,8 @@ function options(){
     put(new FactoryCheckBox(), [20, 60, 160, 24], { id: 'music', text: "Music", checked: true, shows: 'music' });
     put(new FactoryGauge(), [20, 100, 160, 20], { id: 'volume', value: 60, shows: 'volume' });
     put(new FactoryLabel(), [190, 98, 60, 24], { id: 'percent', text: "60", shows: 'volume' });
+    // An image: its address, as the page would write it. It adapts to the rectangle it is given.
+    put(new FactoryImage(), [290, 20, 130, 90], { id: 'logo', image: 'logo.svg' });
     put(new FactoryButton(), [20, 190, 120, 32], { id: 'back', text: "Back", actions: { click: { action: 'openScreen', value: 'main' } } });
     const json = Controls.toJSON(window);
     window.dispose();

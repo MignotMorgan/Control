@@ -17,7 +17,15 @@ export class ControlCheckBox extends ControlButton {
         this.valueKey = 'checked';
         this.checked = false;
     }
-    writeState(){ return { ...super.writeState(), checked: this.checked }; }
+    // A check box draws its box and its text: it has no image, unlike the button it comes from.
+    writeState(){
+        const { image, imageMode, ...state } = super.writeState();
+        return { ...state, checked: this.checked };
+    }
+    stateChoices(){
+        const { imageMode, ...choices } = super.stateChoices();
+        return choices;
+    }
     /** To override. */
     onChange(){}
     onClick(){

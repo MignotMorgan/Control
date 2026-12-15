@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160">
+  <!-- Drawn for Control: a sun over two tiles seen from above, for the demo of the image. -->
+  <rect width="240" height="160" rx="14" fill="#22335a"/>
+  <circle cx="176" cy="52" r="24" fill="#f6c453"/>
+  <path d="M120 60 L200 100 L120 140 L40 100 Z" fill="#4f9d69"/>
+  <path d="M80 40 L140 70 L80 100 L20 70 Z" fill="#7cc48d"/>
+  <path d="M20 70 L80 100 L80 112 L20 82 Z" fill="#3c7a50"/>
+  <path d="M140 70 L80 100 L80 112 L140 82 Z" fill="#2f6341"/>
+</svg>

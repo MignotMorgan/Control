@@ -100,7 +100,8 @@ const STARTS = {
         { title: "Two", control: { type: 'control', x: 0, y: 0, width: 100, height: 100, border: [0, 0, 0, 0] } }] },
     text: { height: 80 },
     richText: { width: 220, height: 120 },
-    menuBar: { width: 220, height: 28, menus: [{ text: "Menu", items: [{ text: "One" }, { text: "Two" }] }] }
+    menuBar: { width: 220, height: 28, menus: [{ text: "Menu", items: [{ text: "One" }, { text: "Two" }] }] },
+    image: { width: 120, height: 90 }
 };
 // What the editor sets on the controls to design them, and takes out of what it saves.
 const EDITOR_ONLY = ['canMove', 'canResize', 'canDrop'];
@@ -940,6 +941,7 @@ export class ScreenEditor {
                 continue;
             }
             const value = read(row.control, row.key);
+            if(row.kind === 'choice'){ row.editor.selectedIndex = row.choices.indexOf(value); continue; }
             if(row.kind === 'boolean') row.editor.checked = value === true;
             else if((all || this.#desktop.focus !== row.editor) && row.editor.text !== shown(row.kind, value)) row.editor.setText(shown(row.kind, value));
         }
@@ -954,14 +956,16 @@ export class ScreenEditor {
         const keys = [];
         if(control !== null){
             const state = control.writeState();
+            // What is chosen among a few texts (how an image is placed) has a list instead of a field.
+            const choices = typeof control.stateChoices === 'function' ? control.stateChoices() : {};
             // What is edited with a content (the rows of a table, with its columns) has no line of its own.
             const covered = new Set(Object.keys(state).filter(key => this.#kindOf(key, state[key]) === 'content').flatMap(key => CONTENTS[key].covers ?? []));
             const names = Object.keys(state).filter(key => !EDITOR_ONLY.includes(key) && key !== 'id' && key !== 'shows' && !covered.has(key));
             // After the id and the place: the value of the program it shows, for a control that can show one (valueKey).
             const shows = control.valueKey !== null && control.valueKey !== undefined && 'shows' in state ? ['shows'] : [];
             for(const key of ['id', ...PLACE, ...shows, ...names.filter(key => !this.#common.has(key)), ...names.filter(key => this.#common.has(key))]){
-                const kind = PLACE.includes(key) ? 'number' : this.#kindOf(key, state[key]);
-                if(kind !== null) keys.push({ key, kind });
+                const kind = PLACE.includes(key) ? 'number' : Array.isArray(choices[key]) && typeof state[key] === 'string' ? 'choice' : this.#kindOf(key, state[key]);
+                if(kind !== null) keys.push({ key, kind, choices: kind === 'choice' ? choices[key].slice() : undefined });
             }
             // Then what its events do. Under each one, the text the screen gives to its action.
             keys.splice(5 + shows.length, 0, ...this.#eventsOf(control).flatMap(event => [{ key: 'on ' + event, kind: 'action', event }, { key: 'on ' + event + ' value', kind: this.#opensScreen(control, event) ? 'screen' : 'value', event }]));
@@ -973,7 +977,7 @@ export class ScreenEditor {
             sheet.resize.to(sheet.size.width, 80);
             return;
         }
-        keys.forEach(({ key, kind, event }, index) => {
+        keys.forEach(({ key, kind, event, choices }, index) => {
             const y = 4 + index * ROW;
             put(sheet, new FactoryLabel(desktop), kind === 'value' || kind === 'screen' ? [20, y, NAME - 20, ROW - 4] : [8, y, NAME - 8, ROW - 4], { text: kind === 'value' ? "its value" : kind === 'screen' ? "its screen" : key });
             let editor;
@@ -1009,6 +1013,9 @@ export class ScreenEditor {
                 };
                 editor.events.on('keyDown', (field, pressed) => { if(pressed.key === 'Enter') commit(); });
                 editor.events.on('blur', () => { if(control.desktop !== null && !this.#disposed) commit(); });
+            } else if(kind === 'choice'){
+                editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, items: choices });
+                editor.onChange = () => { if(choices[editor.selectedIndex] !== undefined) this.#apply(control, key, choices[editor.selectedIndex]); this.#refresh(true); };
             } else if(kind === 'content'){
                 editor = put(sheet, new FactoryButton(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, text: "Edit…" });
                 editor.onClick = () => { this.editContent(control); };
@@ -1026,7 +1033,7 @@ export class ScreenEditor {
                 editor.events.on('keyDown', (field, pressed) => { if(pressed.key === 'Enter') commit(); });
                 editor.events.on('blur', () => { if(control.desktop !== null && !this.#disposed) commit(); });
             }
-            this.#rows.push({ control, key, kind, event, editor });
+            this.#rows.push({ control, key, kind, event, editor, choices });
         });
         this.#refresh(true);
     }
