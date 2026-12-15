@@ -1,5 +1,6 @@
 import { DragDropManager } from './dragdropmanager.js';
 import { Events } from './events.js';
+import { Values } from './values.js';
 
 // The initial state of a desktop: when it is created, and after reset().
 // middleControl: the control that received the press of the middle button; the drag and the release go to it.
@@ -31,6 +32,8 @@ const initialTransformation = () => ({ control:null, offsetX:0, offsetY:0, grabX
 export class Desktop {
     /** The element of the page where the windows are shown, chosen by start() (browser.js); null: the whole page. */
     container = null;
+    /** The values of the program, by their names (values.js): what the controls that name one show (control.shows). */
+    values = new Values();
     dragDropManager = new DragDropManager(this);
     /**
      * Where the windows can be shown: { x, y, width, height }, or null if the host does not tell.
@@ -155,6 +158,7 @@ export class Desktop {
         this.events.clear();
         this.popup = null;
         this.editing = true;
+        this.values = new Values();
     }
 
     get DRAG_ACTIVATION(){ return this.#DRAG_ACTIVATION; }

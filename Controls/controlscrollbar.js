@@ -28,6 +28,7 @@ export class ControlScrollBar extends Control {
     constructor(){
         super();
         this.tabStop = true;
+        this.valueKey = 'value';
         this.max = 100;
         this.page = 10;
         this.step = 1;

@@ -520,6 +520,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Screen | the window being designed | `selecting`, `Core.selection` |
 | Properties | one line for each value of the selected control: text, number, check box, list of texts | `writeState()` to show, `readState()` to apply |
 | Actions | a line "on click", "on change"… for each event of the control: a list of the declared actions; under it, a line "its value": the text given to the action | `control.actions`, `Actions.names` |
+| Shows | a line "shows", for a control that can show a value of the program: the name of that value (`music`, `volume`) | `control.shows`, `desktop.values` |
 | Content | a button "Edit…" for what holds more than a value: it opens as a text in a window "Content" | `Editor/content.js`, `readState()` |
 | Screens | a list of the screens of the project, to choose the one being designed; "Add", "Rename", "Remove", "Move up", "Move down" | `screens.js`, `Dialog` |
 | Save, Open | the project, all its screens, in the browser; opened again when the page comes back | `Controls.toJSON`, `storage` |
@@ -569,7 +570,8 @@ A game has a menu, its options, its credits. The editor keeps them together, eac
   actions these are.
 - Renaming a screen rewrites the actions that open it, in every screen, in the menus and in the states to undo.
 - "Try the screen" then goes from screen to screen; unchecked, it comes back to the screen that was designed.
-  A screen the trial leaves comes back as it was drawn.
+  A screen the trial leaves comes back as it was drawn, and so does the screen that was tried: what the trial
+  changed in it (a box checked, a text typed) is not kept in the drawing.
 - **A screen over another**: a pause, a question before leaving. The action `openOver` shows a screen in front
   of the one that is used, which waits behind it, shaded; `closeScreen` closes it. In the editor:
   `Actions.register('openOver', (control, value) => editor.openOver(value))` and
@@ -613,8 +615,7 @@ screens.open(screens.names[0]);                          // its window is create
 - `openOver(name)` shows a screen over the one that is shown: its window is modal, so the windows behind it are
   shaded and receive neither the mouse nor the keyboard until `close()`. `open(name)` replaces them all.
 - A screen is created again each time it is opened, as it was drawn; the one that waits behind another keeps
-  what was done in it. What the user
-  changed in it (a check box) is for the program to keep, in its actions, and to give back in `onOpen`.
+  what was done in it. What the user changed in it (a check box) is kept by the values of the program, below.
 - One screen alone still opens without `Screens`: `Controls.fromJSON(project.screens[0].screen)`.
 - `examples/screen.js` is that program: it reads what the editor saved in the browser, or a file given by "Export".
 - The file holds names, not functions: the same screens serve another program, which gives its own functions to
@@ -622,6 +623,55 @@ screens.open(screens.names[0]);                          // its window is create
 - "Import" in the editor opens a file again, to go on with it. A file that is neither a project nor a screen is
   refused, and what is being drawn is kept.
 - Not there yet: hiding the screen behind instead of shading it.
+
+### What the program keeps: the values
+
+A screen is created again each time it is opened: the box "Music" would come back as it was drawn. The values
+of the program keep what the user set, by names, and a control says which one it shows:
+
+| Who | Does what | With |
+|---|---|---|
+| The one who draws | types `music` in the line "shows" of the check box, `volume` in that of the gauge | the editor; `control.shows` in the file |
+| The control | takes the value when its screen opens, gives it when the user changes it | nothing to write |
+| The program | reads the values, listens to them, keeps them from one visit to the next | `Core.values` (`values.js`) |
+
+```js
+Core.values.set('volume', 60);                           // before the screens open: where the game starts
+Core.values.on((name, value, before) => { if(name === 'volume') sound.volume = value / 100; });
+Core.values.get('music');                                // true, false, or undefined while nobody gave it
+Core.values.keep(storage, 'my-game-values');             // kept in the browser, read again at the next visit
+```
+
+- `Values` (each desktop has its own: `desktop.values`): `get(name)`, `set(name, value)`, `has(name)`, `names`,
+  `remove(name)`, `clear()`, `on(listener)` (returns the function that removes the listener), `toJSON()`,
+  `load(json)`, `keep(storage, key)` (returns the function that stops it).
+- A value is a text, a number or a boolean; `set` refuses anything else. Setting the same value again tells nothing.
+- What each control shows:
+
+| Control | Shows | Kind |
+|---|---|---|
+| Check box | `checked` | boolean |
+| Scroll bar | `value` | number |
+| List, drop-down list, tabs | `selectedIndex` | number |
+| Text box | `text` | text |
+| Label | `text`; it only shows: any value is written as a text, and it gives none | text |
+| Button, tree, table, rich text, window | nothing | |
+
+- Two controls that name the same value follow each other, in the same screen or not: a label that shows
+  `volume` writes the number the gauge beside it holds.
+- When a screen opens, the value wins if there is one; otherwise the control gives what was drawn, which is so
+  the value the game starts with. A value of another kind than the control's (a text for a check box) is not taken.
+- The control and the value are compared once per frame, in `update()`: one follows the other at the next frame.
+  A value taken that way raises no `change` event: actions answer the user, not the program.
+- A control of yours takes part by saying which of its properties is its value:
+  `valueKey = 'value'` in its class (the gauge of the demo). `shownValue()` and `showValue(value)` are to
+  override for more than a property.
+- In the editor, nothing follows while a screen is drawn: it keeps what was drawn. "Try the screen" starts from
+  no value, as a first visit would, and the values the program had come back when it ends.
+- `keep` takes the storage it writes in (`storage` of `browser.js`, or any object with `get(key)` and
+  `set(key, value)`), so the engine itself asks nothing of the browser.
+- Not there yet: a list of the names already used, in the line "shows"; a value shown by a tree, a table or a
+  rich text; a text made of several values ("Volume: 60 %").
 
 ## How it is organised
 
@@ -631,7 +681,8 @@ screens.open(screens.names[0]);                          // its window is create
 - `dispatcher.js` holds the logic and knows nothing about the browser.
 - `core.js` holds the desktops: what the windows share.
 - `events.js` holds the listeners of a control; `actions.js` the actions a saved screen calls by their names;
-  `screens.js` the screens of a project, one shown at a time.
+  `screens.js` the screens of a project, one shown at a time; `values.js` the values of a program, which the
+  controls show and the screens share.
 - `browser.js` (events), `paint.js` (canvas) and `theme.js` (images) talk to the browser.
 - `Controls/` holds the ready-made controls, `Editor/` the screen editor, `examples/` the demos, `tests/` the tests.
 - A window is only repainted if its image changes: the painter (`Paint`) records the drawing orders of each

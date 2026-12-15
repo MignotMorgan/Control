@@ -14,6 +14,8 @@ export class ControlButton extends ControlLabel {
         super();
         this.align = "center";
         this.canFocus = true;
+        // A button shows no value of the program: its text says what it does.
+        this.valueKey = null;
         this.tabStop = true;
     }
     /** To override. */

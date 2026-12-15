@@ -14,7 +14,8 @@
  *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
  *     box, a list of texts. Enter, or leaving the field, applies it (readState). The lines "on click",
  *     "on change"… name the action an event calls (control.actions, actions.js); under each, "its value" is the
- *     text the screen gives to that action. Nothing here knows the types: a
+ *     text the screen gives to that action. The line "shows" names the value of the program a control shows
+ *     (control.shows, values.js): "music" for a check box, "score" for a label. Nothing here knows the types: a
  *     control of your own shows what its writeState gives. What holds more than a value (the nodes of a tree, the
  *     menus of a menu bar, the pages of tabs, the columns and the rows of a table) has a button "Edit…", which
  *     opens it as a text in a fourth window, "Content": see content.js for the rules of these texts.
@@ -53,6 +54,10 @@
  * alone by an earlier version ({ version, control }) is still read. "New", undo and redo act on the screen being
  * designed only: each screen has its own states to undo. Adding, renaming, moving and removing a screen are not
  * undone.
+ *
+ * THE TRIAL. "Try the screen" puts the desktop in use. At its end the screen is shown again as it was drawn: what
+ * the trial changed in it (a box that was checked) is not kept. The values of the program (desktop.values) are put
+ * aside while it lasts, so that it starts from what was drawn, and given back at its end.
  *
  * Undo and redo go back through the states of the screen, kept as JSON after each change; copy, paste and
  * duplicate go through the JSON of the control too. Functions are not saved: an action is, by its name.
@@ -159,6 +164,8 @@ export class ScreenEditor {
     #overs = [];
     // The lines of the panel are to be built again at the next frame: the kind of one of them changed.
     #rebuild = false;
+    // The values of the program (desktop.values) as they were before a trial, given back at its end.
+    #valuesBefore = null;
     // The selected control was moved, resized or removed: its new state is noted once the gesture is over.
     #changed = false;
     // The chosen tab, row or item of the selected control when it was last looked at: a press on the title of a tab changes it.
@@ -244,14 +251,26 @@ export class ScreenEditor {
     /** Is the screen being tried? The desktop is then in use: the controls work, nothing is selected. */
     get trying(){ return !this.#desktop.editing; }
     set trying(value){
-        // What was drawn is noted before it is used: a trial that goes to another screen leaves it as it was drawn.
-        if(value === true && !this.trying) this.record();
+        const was = this.trying, values = this.#desktop.values;
+        // What was drawn is noted before it is used: the end of the trial shows it again.
+        if(value === true && !was){
+            this.record();
+            // The trial starts from what was drawn: the values of the program (values.js) are put aside until its end.
+            this.#valuesBefore = values.toJSON();
+            values.clear();
+        }
         this.#closeOvers();
         // The trial went to another screen (openScreen): the one that was designed comes back, and the screen
         // the trial ends on is left as it was drawn.
         const back = this.#returnTo;
         this.#returnTo = null;
         if(value !== true && back !== null && back !== this.#entry.name && this.screens.includes(back)) this.showScreen(back);
+        else if(value !== true && was) this.#showEntry();
+        if(value !== true && was){
+            values.clear();
+            values.load(this.#valuesBefore);
+            this.#valuesBefore = null;
+        }
         this.#desktop.editing = value !== true;
         this.#trial.checked = value === true;
         if(value === true) this.#desktop.selection = null;
@@ -937,14 +956,15 @@ export class ScreenEditor {
             const state = control.writeState();
             // What is edited with a content (the rows of a table, with its columns) has no line of its own.
             const covered = new Set(Object.keys(state).filter(key => this.#kindOf(key, state[key]) === 'content').flatMap(key => CONTENTS[key].covers ?? []));
-            const names = Object.keys(state).filter(key => !EDITOR_ONLY.includes(key) && key !== 'id' && !covered.has(key));
-            for(const key of ['id', ...PLACE, ...names.filter(key => !this.#common.has(key)), ...names.filter(key => this.#common.has(key))]){
+            const names = Object.keys(state).filter(key => !EDITOR_ONLY.includes(key) && key !== 'id' && key !== 'shows' && !covered.has(key));
+            // After the id and the place: the value of the program it shows, for a control that can show one (valueKey).
+            const shows = control.valueKey !== null && control.valueKey !== undefined && 'shows' in state ? ['shows'] : [];
+            for(const key of ['id', ...PLACE, ...shows, ...names.filter(key => !this.#common.has(key)), ...names.filter(key => this.#common.has(key))]){
                 const kind = PLACE.includes(key) ? 'number' : this.#kindOf(key, state[key]);
                 if(kind !== null) keys.push({ key, kind });
             }
-            // After the id and the place: what its events do.
-            // Under each one, the text the screen gives to its action.
-            keys.splice(5, 0, ...this.#eventsOf(control).flatMap(event => [{ key: 'on ' + event, kind: 'action', event }, { key: 'on ' + event + ' value', kind: this.#opensScreen(control, event) ? 'screen' : 'value', event }]));
+            // Then what its events do. Under each one, the text the screen gives to its action.
+            keys.splice(5 + shows.length, 0, ...this.#eventsOf(control).flatMap(event => [{ key: 'on ' + event, kind: 'action', event }, { key: 'on ' + event + ' value', kind: this.#opensScreen(control, event) ? 'screen' : 'value', event }]));
         }
         const sheet = this.#sheet = put(this.#holder, new Factory(desktop), [0, 0, NAME + FIELD + 12, Math.max(ROW, keys.length * ROW + 6), 0], { id: 'sheet', canFocus: false });
         sheet.customTheme().background.rectangle.lineWidth = 0;

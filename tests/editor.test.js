@@ -1066,3 +1066,79 @@ describe('ScreenEditor: the screens of a project', () => {
         assert.deepEqual(editor.screens, ['main', 'credits', 'options']);
     });
 });
+
+describe('ScreenEditor: the value of the program a control shows', () => {
+    it('a line "shows" for the controls that can show a value, after the place; typed, saved, undone', () => {
+        scene();
+        const sound = select('sound');
+        const names = () => editor.panel.find('sheet').children.filter(child => child.type === 'label').map(label => label.text);
+        assert.deepEqual([names().slice(0, 6), line('p-shows').text], [['id', 'x', 'y', 'width', 'height', 'shows'], '']);
+        type('p-shows', 'music');
+        assert.deepEqual([sound.shows, editor.written().control.children[1].shows], ['music', 'music']);
+        editor.undo();
+        assert.equal(editor.screen.find('sound').shows, '');
+        // A button shows no value: no line. A gauge of the program says it shows one: a line.
+        select('play');
+        assert.deepEqual([line('p-shows'), names().includes('shows')], [null, false]);
+        editor.add('gauge');
+        assert.equal(line('p-shows'), null, 'this gauge does not say in which property');
+        editor.add('label');
+        assert.equal(line('p-shows').text, '');
+    });
+    it('designed, a control keeps what was drawn; tried, it follows its value; the end of the trial shows the screen as it was drawn', () => {
+        scene();
+        Core.values.set('music', true);
+        Core.values.set('kept', 5);
+        const sound = select('sound');
+        type('p-shows', 'music');
+        const score = editor.add('label', 20, 200);
+        type('p-shows', 'score');
+        dispatcher.frame();
+        assert.deepEqual([sound.checked, score.text, Core.values.toJSON()], [false, 'Label', { music: true, kept: 5 }], 'nothing follows while it is designed');
+        const written = JSON.stringify(editor.written());
+        // The trial starts from what was drawn: the values the program had are put aside.
+        editor.trying = true;
+        dispatcher.frame();
+        assert.deepEqual(Core.values.toJSON(), { music: false });
+        sound.click();
+        Core.values.set('score', 120);
+        dispatcher.frame();
+        assert.deepEqual([Core.values.get('music'), score.text], [true, '120']);
+        // The end of the trial: the screen as it was drawn, and the values of before.
+        editor.trying = false;
+        dispatcher.frame();
+        assert.deepEqual([JSON.stringify(editor.written()), editor.screen.find('sound').checked, editor.screen.find(score.id).text], [written, false, 'Label']);
+        assert.deepEqual([Core.values.toJSON(), editor.canUndo, editor.screen.selecting], [{ music: true, kept: 5 }, true, true]);
+        editor.undo();
+        assert.equal(editor.screen.find('sound').shows, 'music', 'the trial is not a state to undo');
+    });
+    it('tried, a value set in a screen is found again in another, and when the screen is opened again', () => {
+        scene();
+        Actions.register('openScreen', (control, value) => editor.openScreen(value));
+        editor.screen.find('sound').shows = 'music';
+        editor.screen.find('play').actions = { click: { action: 'openScreen', value: 'options' } };
+        editor.addScreen('options');
+        Object.assign(editor.add('checkBox', 20, 20), { shows: 'music' });
+        Object.assign(editor.add('button', 20, 80), { actions: { click: { action: 'openScreen', value: 'main' } } });
+        editor.showScreen('main');
+        editor.trying = true;
+        const click = id => {
+            const control = editor.screen.find(id);
+            const x = control.form.inside.x + control.absolute.x + 5, y = control.form.inside.y + control.absolute.y + 5;
+            dispatcher.pointerMove(x, y);
+            dispatcher.pointerDown('left', x, y);
+            dispatcher.pointerUp('left', x, y);
+            dispatcher.frame();
+            dispatcher.frame();
+        };
+        click('sound');
+        click('play');
+        assert.deepEqual([editor.currentScreen, editor.screen.find('checkBox1').checked], ['options', true]);
+        click('checkBox1');
+        click('button1');
+        assert.deepEqual([editor.currentScreen, editor.screen.find('sound').checked], ['main', false]);
+        editor.trying = false;
+        dispatcher.frame();
+        assert.deepEqual([editor.screen.find('sound').checked, Core.values.names], [false, []]);
+    });
+});

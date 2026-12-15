@@ -11,6 +11,8 @@ import { Factory } from '../factory.js';
 class Gauge extends Control {
     value = 30;
     max = 100;
+    // The property a value of the program is shown in (control.shows, values.js): the editor then offers the line "shows".
+    valueKey = 'value';
     /** To override; called when the user changes value. */
     onChange(){}
     // What it writes is what the editor shows, and what is saved.

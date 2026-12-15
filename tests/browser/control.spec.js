@@ -506,7 +506,8 @@ test.describe('with the mouse', () => {
         expect(await state()).toMatchObject({ sound: false, selected: null });
         await page.mouse.click(...await tool('try'));
         await page.mouse.click(302, 174);
-        expect(await state()).toMatchObject({ sound: false, selected: 'sound', editing: true });
+        // The end of the trial shows the screen as it was drawn: the box is checked again.
+        expect(await state()).toMatchObject({ sound: true, selected: 'sound', editing: true });
     });
 
     test('the editor: an action is chosen for an event, saved with the screen, and called when the screen is tried', async ({ page, hasTouch }) => {
@@ -769,7 +770,7 @@ test.describe('with the mouse', () => {
             const control = Core.controls.find(c => c.id === window).find(id);
             return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
         }, [window, id, dx, dy]);
-        const MAIN = ['title', 'play', 'sound', 'levels', 'options', 'quit'], OPTIONS = ['title', 'music', 'volume', 'back'];
+        const MAIN = ['title', 'play', 'sound', 'levels', 'options', 'quit'], OPTIONS = ['title', 'music', 'volume', 'percent', 'back'];
         await expect.poll(async () => (await state())?.children).toEqual(MAIN);
         await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
         expect(await state()).toMatchObject({ screens: ['main', 'options', 'quit'], shown: 'main', title: 'Screen', windows: 1 });
@@ -935,6 +936,71 @@ test.describe('with the mouse', () => {
         await expect.poll(async () => (await state()).titles).toEqual(['Screen']);
         await page.mouse.click(...sound);
         expect(await state()).toMatchObject({ sound: false, modal: null, titles: ['sound: off'] });
+        expect(errors).toEqual([]);
+    });
+    test('the values of the program: set in a screen, found again in another, when it is opened again, and at the next visit', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const { storage } = await import('/browser.js');
+            const screen = Core.controls.filter(c => c.id === 'screen').at(-1);
+            const tools = Core.controls.find(c => c.id === 'tools') ?? Core.controls.find(c => c.id === 'source');
+            if(screen === undefined || tools === undefined) return null;
+            const shows = Core.controls.find(c => c.id === 'properties')?.find('p-shows') ?? null;
+            return { title: screen.title, music: screen.find('music')?.checked ?? null, volume: screen.find('volume')?.value ?? null, percent: screen.find('percent')?.text ?? null,
+                sound: screen.find('sound')?.checked ?? null, values: Core.values.toJSON(), shows: shows === null ? null : shows.text, editing: Core.editing,
+                selected: Core.selection === null ? null : Core.selection.id, kept: storage.get('control-demo-values') };
+        });
+        const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.filter(c => c.id === window).at(-1).find(id);
+            return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
+        }, [window, id, dx, dy]);
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+
+        // Edited: the check box names the value it shows, in the line "shows"; nothing follows yet.
+        await page.mouse.click(...await at('screen', 'sound'));
+        expect(await state()).toMatchObject({ selected: 'sound', shows: 'sound', values: {} });
+
+        // Tried: the options. The box is unchecked, the gauge is pressed near its end: the label beside it follows.
+        await page.mouse.click(...await at('tools', 'try'));
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).title).toBe('Options');
+        await expect.poll(async () => (await state()).values).toEqual({ sound: true, music: true, volume: 60 });
+        await page.mouse.click(...await at('screen', 'music'));
+        await page.mouse.click(...await at('screen', 'volume', 144, 10));
+        await expect.poll(async () => (await state()).percent).toBe('90');
+        expect(await state()).toMatchObject({ music: false, volume: 90, values: { sound: true, music: false, volume: 90 } });
+        // Back to the menu and to the options again: the screen is created again, and shows what was set.
+        await page.mouse.click(...await at('screen', 'back'));
+        await expect.poll(async () => (await state()).title).toBe('Screen');
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).title).toBe('Options');
+        await expect.poll(async () => (await state()).percent).toBe('90');
+        expect(await state()).toMatchObject({ music: false, volume: 90 });
+        // The end of the trial: the screen as it was drawn, and no value left.
+        await page.mouse.click(...await at('tools', 'try'));
+        expect(await state()).toMatchObject({ title: 'Screen', sound: true, values: {}, editing: true });
+        await page.mouse.click(...await at('tools', 'save'));
+
+        // The program: the same, and what is set is kept in the browser for the next visit.
+        await page.goto('/examples/screen.html');
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).title).toBe('Options');
+        await page.mouse.click(...await at('screen', 'music'));
+        await page.mouse.click(...await at('screen', 'volume', 32, 10));
+        await expect.poll(async () => (await state()).percent).toBe('20');
+        expect((await state()).kept).toEqual({ sound: true, music: false, volume: 20 });
+        await page.reload();
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await page.mouse.click(...await at('screen', 'options'));
+        await expect.poll(async () => (await state()).percent).toBe('20');
+        expect(await state()).toMatchObject({ music: false, volume: 20, title: 'Options' });
         expect(errors).toEqual([]);
     });
     test('the editor: undo and redo, copy, paste and duplicate, and the order of the controls', async ({ page, hasTouch }) => {

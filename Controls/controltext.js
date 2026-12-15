@@ -145,6 +145,7 @@ export class ControlText extends Control {
 
     constructor() {
         super();
+        this.valueKey = 'text';
 
         // Configuration
         this.multiline = true;

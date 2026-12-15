@@ -29,6 +29,7 @@ export class ControlDropDown extends Control {
     constructor(){
         super();
         this.tabStop = true;
+        this.valueKey = 'selectedIndex';
         this.items = [];
         this.maxRows = 8;
     }

@@ -5,7 +5,9 @@
  *   1. it registers its own controls (the gauge) and declares its actions, under the names the screens use;
  *   2. it reads the project: the one "Save" kept in the browser (editor.html), or a file given by "Export";
  *   3. it shows its first screen, the desktop in use: the buttons act, nothing is moved or selected. A button
- *      whose action is "openScreen" shows another screen of the project (screens.js).
+ *      whose action is "openScreen" shows another screen of the project (screens.js). What the user sets in a
+ *      screen (a check box that names a value) is found again when the screen is opened again, and at the
+ *      next visit (values.js).
  *
  * What a button does is decided here, not in the file: the same screen can serve another program, which gives
  * other functions to the same names.
@@ -24,6 +26,8 @@ import { FactoryGauge } from './gauge.js';
 
 // The desktop is in use: the right button moves nothing.
 Core.editing = false;
+// The values the controls of the screens show (control.shows) are kept in the browser, and read again now.
+Core.values.keep(storage, 'control-demo-values');
 
 // --- 1. What this program knows: its controls and its actions ---
 

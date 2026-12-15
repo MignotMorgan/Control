@@ -11,6 +11,7 @@ const kind = value => value === null ? 'null' : Array.isArray(value) ? 'array' :
 export class Control {
     #events = null; // created when first asked for
     #defaults = null; // its state when its factory created it
+    #shown = null; // what it and the value it shows were when last compared: { name, stored, mine }
     /** The name of its kind, given by its factory (Factory.type); null: it is not written in JSON. */
     type = null;
     /** Created by its parent, which creates it again by itself (the scroll bar of a list): not written in JSON. */
@@ -55,6 +56,14 @@ export class Control {
         // method of the control and its listeners. Written in JSON, which is what it is for: a function is not.
         // With a text the action receives: { click: { action: 'openScreen', value: 'options' } }.
         this.actions = {};
+        // The value of the program this control shows, by its name (values.js): "music". It takes it when its
+        // screen opens and when it changes, and gives it when the user changes the control. "": none. Written in
+        // JSON. Only for a control that has something to show: its class says in which property (valueKey).
+        this.shows = "";
+        // The property that holds what the control shows: 'checked' for a check box, 'text' for a text field,
+        // 'value', 'selectedIndex'… null: it shows nothing of the kind. A class of your own sets it in its
+        // constructor: this.valueKey = 'value'.
+        this.valueKey = null;
     }
     /** The action this event calls: { action, value }, or null. */
     #action(name){
@@ -107,7 +116,46 @@ export class Control {
     }
 
     initialize(){}
+    /** What this control gives to the value it shows: its property valueKey. To override; undefined: it gives nothing (a label only shows). */
+    shownValue(){ return this.valueKey === null ? undefined : this[this.valueKey]; }
+    /** Takes the value it shows. To override; by default it is written in valueKey if it is of the same kind (a text is not written in a number). */
+    showValue(value){
+        if(this.valueKey !== null && typeof value === typeof this[this.valueKey]) this[this.valueKey] = value;
+    }
+    /** Is the control being designed: in a control that selects, on a desktop that is edited? It then keeps what was drawn. */
+    #designed(){
+        if(!this.desktop.editing) return false;
+        for(let current = this; current !== null; current = current.parent)
+            if(current.selecting === true) return true;
+        return false;
+    }
+    /**
+     * At each frame: the control and the value it shows (shows) are compared with what they were. The value
+     * changed: the control takes it. The control changed: the value takes it. The first time, the value wins if
+     * there is one; otherwise the control gives what was drawn.
+     */
+    #follow(){
+        const name = this.shows;
+        if(typeof name !== 'string' || name === '' || this.valueKey === null || this.desktop === null || this.#designed()){ this.#shown = null; return; }
+        const values = this.desktop.values;
+        const first = this.#shown === null || this.#shown.name !== name;
+        const stored = values.get(name);
+        if(stored !== undefined && (first || !Object.is(stored, this.#shown.stored))){
+            this.showValue(stored);
+            this.#shown = { name, stored, mine: this.shownValue() };
+            return;
+        }
+        const mine = this.shownValue();
+        if(first) this.#shown = { name, stored, mine: undefined };
+        if(Object.is(mine, this.#shown.mine)) return;
+        this.#shown.mine = mine;
+        if(typeof mine === 'string' || typeof mine === 'boolean' || (typeof mine === 'number' && Number.isFinite(mine))){
+            values.set(name, mine);
+            this.#shown.stored = mine;
+        }
+    }
     update(){ 
+        this.#follow();
         this.tick();
         this.arrange();
         this.lineage.updateChildren();
@@ -205,6 +253,7 @@ export class Control {
             // JSON has no infinity: null stands for "no limit".
             maxWidth: this.maxWidth === Infinity ? null : this.maxWidth, maxHeight: this.maxHeight === Infinity ? null : this.maxHeight,
             canMove: this.canMove, canResize: this.canResize, canScale: this.canScale, canDrag: this.canDrag, canDrop: this.canDrop, clip: this.clip,
+            shows: this.shows,
             actions: Object.fromEntries(Object.entries(this.actions ?? {}).map(([name, action]) => [name, action !== null && typeof action === 'object' ? { ...action } : action]))
         };
     }

@@ -27,6 +27,7 @@ export class ControlTabs extends Control {
     constructor(){
         super();
         this.tabStop = true;
+        this.valueKey = 'selectedIndex';
     }
     /** To override. */
     onChange(){}

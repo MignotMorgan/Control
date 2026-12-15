@@ -33,6 +33,7 @@ export class ControlList extends Control {
     constructor(){
         super();
         this.tabStop = true;
+        this.valueKey = 'selectedIndex';
         this.items = [];
         this.rowHeight = 0;
         this.dragRows = false;

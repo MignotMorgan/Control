@@ -52,7 +52,7 @@ function starter(){
     const put = (factory, place, properties) => window.add(Object.assign(factory.create(...place), properties));
     put(new FactoryLabel(), [20, 20, 200, 24], { id: 'title', text: "Name of the player" });
     put(new FactoryButton(), [20, 60, 120, 32], { id: 'play', text: "Play", actions: { click: 'showMessage' } });
-    put(new FactoryCheckBox(), [20, 110, 160, 24], { id: 'sound', text: "Sound", checked: true, actions: { change: 'showInTitle' } });
+    put(new FactoryCheckBox(), [20, 110, 160, 24], { id: 'sound', text: "Sound", checked: true, shows: 'sound', actions: { change: 'showInTitle' } });
     put(new FactoryList(), [240, 20, 180, 160], { id: 'levels', items: ["Forest", "Desert", "Mountain", "Island"] });
     put(new FactoryButton(), [20, 190, 120, 32], { id: 'options', text: "Options", actions: { click: { action: 'openScreen', value: 'options' } } });
     put(new FactoryButton(), [160, 190, 120, 32], { id: 'quit', text: "Quit", actions: { click: { action: 'openOver', value: 'quit' } } });
@@ -76,8 +76,11 @@ function options(){
     window.title = "Options";
     const put = (factory, place, properties) => window.add(Object.assign(factory.create(...place), properties));
     put(new FactoryLabel(), [20, 20, 200, 24], { id: 'title', text: "Options" });
-    put(new FactoryCheckBox(), [20, 60, 160, 24], { id: 'music', text: "Music", checked: true });
-    put(new FactoryGauge(), [20, 100, 160, 20], { id: 'volume', value: 60 });
+    // Each names the value of the program it shows (values.js): set here, it is found again when the screen is
+    // opened again. The label shows the same value as the gauge.
+    put(new FactoryCheckBox(), [20, 60, 160, 24], { id: 'music', text: "Music", checked: true, shows: 'music' });
+    put(new FactoryGauge(), [20, 100, 160, 20], { id: 'volume', value: 60, shows: 'volume' });
+    put(new FactoryLabel(), [190, 98, 60, 24], { id: 'percent', text: "60", shows: 'volume' });
     put(new FactoryButton(), [20, 190, 120, 32], { id: 'back', text: "Back", actions: { click: { action: 'openScreen', value: 'main' } } });
     const json = Controls.toJSON(window);
     window.dispose();

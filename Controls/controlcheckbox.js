@@ -14,6 +14,7 @@ export class ControlCheckBox extends ControlButton {
     constructor(){
         super();
         this.align = "left";
+        this.valueKey = 'checked';
         this.checked = false;
     }
     writeState(){ return { ...super.writeState(), checked: this.checked }; }
