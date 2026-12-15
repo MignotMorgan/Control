@@ -968,6 +968,8 @@ test.describe('with the mouse', () => {
 
         // Tried: the options. The box is unchecked, the gauge is pressed near its end: the label beside it follows.
         await page.mouse.click(...await at('tools', 'try'));
+        // A control gives what was drawn at the first frame after the trial starts: the click waits for it, as a user would.
+        await expect.poll(async () => (await state()).values).toEqual({ sound: true });
         await page.mouse.click(...await at('screen', 'options'));
         await expect.poll(async () => (await state()).title).toBe('Options');
         await expect.poll(async () => (await state()).values).toEqual({ sound: true, music: true, volume: 60 });
@@ -990,6 +992,7 @@ test.describe('with the mouse', () => {
         // The program: the same, and what is set is kept in the browser for the next visit.
         await page.goto('/examples/screen.html');
         await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await expect.poll(async () => (await state()).values.sound).toBe(true);
         await page.mouse.click(...await at('screen', 'options'));
         await expect.poll(async () => (await state()).title).toBe('Options');
         await page.mouse.click(...await at('screen', 'music'));
