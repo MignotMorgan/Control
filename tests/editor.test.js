@@ -1187,3 +1187,31 @@ describe('ScreenEditor: the image, and what is chosen in a list', () => {
         assert.deepEqual([line('p-image'), line('p-imageMode')], [null, null]);
     });
 });
+
+describe('ScreenEditor: a control that is moved sticks to its neighbours', () => {
+    it('the editor sets a snap on its desktop; the box "Snap" of the tools switches it off and on; it leaves with the editor', () => {
+        scene();
+        const box = editor.tools.find('snap');
+        assert.deepEqual([Core.snap, editor.snap.enabled, box.checked, editor.tools.find('try').checked], [editor.snap, true, true, false]);
+        box.click();
+        assert.deepEqual([editor.snap.enabled, status()], [false, "A control that is moved\nsticks to nothing."]);
+        box.click();
+        assert.equal(editor.snap.enabled, true);
+        editor.dispose();
+        assert.equal(Core.snap, null);
+    });
+    it('a control of the screen dragged near another one takes its place along it', () => {
+        scene();
+        const sound = editor.screen.find('sound');
+        const play = editor.screen.find('play');
+        // sound is at (20, 110), under play at (20, 60): dragged 5 pixels to the right, its left edge takes the place of that of play.
+        const from = [editor.screen.inside.x + sound.absolute.x + 60, editor.screen.inside.y + sound.absolute.y + 12];
+        dispatcher.pointerMove(...from, 0);
+        dispatcher.pointerDown('right');
+        dispatcher.pointerMove(from[0] + 5, from[1] + 30, 2);
+        assert.equal(sound.inside.x, play.inside.x);
+        assert.equal(editor.snap.guides(editor.screen).length >= 1, true);
+        dispatcher.pointerUp('right');
+        assert.deepEqual([sound.inside.x, editor.snap.guides(editor.screen)], [20, []]);
+    });
+});

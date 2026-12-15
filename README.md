@@ -554,7 +554,24 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Screens | a list of the screens of the project, to choose the one being designed; "Add", "Rename", "Remove", "Move up", "Move down" | `screens.js`, `Dialog` |
 | Save, Open | the project, all its screens, in the browser; opened again when the page comes back | `Controls.toJSON`, `storage` |
 | Try the screen | the controls work instead of being selected | `Core.editing = false` |
+| Snap | a control that is moved or resized sticks to its neighbours; a line shows to what | `Editor/snap.js`, `desktop.snap` |
 
+- **Placing a control along the others.** While the mouse moves a control of the screen, its edges and its middle
+  stick to those of the other controls of the same parent, and to the edges and the middle of the inside of that
+  parent, when they come within 6 pixels. A pink line, the guide, runs along what it is stuck to, until the
+  button is released. The edge that is pulled to resize sticks in the same way.
+
+| To | Do |
+|---|---|
+| place it freely, once | hold Alt down while moving |
+| place it freely, always | uncheck "Snap" in the tools, or `editor.snap.enabled = false` |
+| stick from farther | `editor.snap.distance = 10` |
+| move it by one pixel, or by ten | the arrows, or Shift and the arrows |
+
+  Only what is being designed sticks: neither a window, nor the controls of a program in use. Without the
+  editor: `new Snap(desktop)` (`Editor/snap.js`) sets it on a desktop, `dispose()` takes it away.
+  Not there yet: equal gaps between three controls; sticking to the controls of another parent; with a finger,
+  it is not tried.
 - **Your own controls enter it by themselves**: once `Controls.register(FactoryGauge)` is called, the type is in the
   palette, the panel shows what its `writeState()` gives, and a line appears for each event its class has a
   method for (`onChange`). Nothing in the editor names a type; the gauge of the demo is tested that way.

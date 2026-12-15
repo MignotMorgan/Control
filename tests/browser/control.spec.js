@@ -1003,6 +1003,62 @@ test.describe('with the mouse', () => {
         expect(await state()).toMatchObject({ music: false, volume: 20, title: 'Options' });
         expect(errors).toEqual([]);
     });
+    test('the editor: a control that is moved sticks to its neighbours, shows a guide, and is free with Alt or without "Snap"', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined || tools === undefined) return null;
+            const sound = screen.find('sound');
+            return { title: screen.title, x: sound.inside.x, y: sound.inside.y, guides: Core.snap === null ? null : Core.snap.guides(screen).length, snap: tools.find('snap').checked, alt: Core.modifiers.alt };
+        });
+        const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.filter(c => c.id === window).at(-1).find(id);
+            return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
+        }, [window, id, dx, dy]);
+        /** Grabs "sound" with the right button and holds it this far from where it is. */
+        const hold = async (dx, dy) => {
+            const [x, y] = await at('screen', 'sound', 80, 12);
+            await page.mouse.move(x, y);
+            await page.mouse.down({ button: 'right' });
+            await page.mouse.move(x + dx, y + dy, { steps: 4 });
+        };
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        expect(await state()).toMatchObject({ x: 20, y: 110, guides: 0, snap: true });
+
+        // Held 4 pixels to the right of the left edge it shares with the title and the buttons: it stays along them.
+        await hold(4, 34);
+        expect(await state()).toMatchObject({ x: 20 });
+        expect((await state()).guides).toBeGreaterThan(0);
+        await page.mouse.up({ button: 'right' });
+        expect(await state()).toMatchObject({ x: 20, guides: 0 });
+
+        // With Alt held down, it goes where the mouse puts it.
+        await page.keyboard.down('Alt');
+        await hold(4, 0);
+        expect(await state()).toMatchObject({ x: 24, guides: 0, alt: true });
+        await page.mouse.up({ button: 'right' });
+        await page.keyboard.up('Alt');
+        expect((await state()).alt).toBe(false);
+
+        // Without "Snap", it is free; with it again, it sticks again.
+        await page.mouse.click(...await at('tools', 'snap'));
+        expect((await state()).snap).toBe(false);
+        await hold(-2, 0);
+        await page.mouse.up({ button: 'right' });
+        expect(await state()).toMatchObject({ x: 22 });
+        await page.mouse.click(...await at('tools', 'snap'));
+        await hold(1, 0);
+        await page.mouse.up({ button: 'right' });
+        expect(await state()).toMatchObject({ x: 20, snap: true });
+        expect(errors).toEqual([]);
+    });
     test('an image: loaded from its address and drawn in its rectangle, in the editor and in the program', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         const errors = [];

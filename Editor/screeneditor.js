@@ -82,6 +82,7 @@ import { FactoryDropDown } from '../Controls/controldropdown.js';
 import { matchesShortcut } from '../Controls/controlmenu.js';
 import { Dialog, FactoryDialog } from '../Controls/controldialog.js';
 import { CONTENTS } from './content.js';
+import { Snap } from './snap.js';
 
 // What a new control starts with, beside its type: a size that suits it and something to show. A type that is
 // not here (one of yours) starts at 140 × 32, unless the option starts says otherwise.
@@ -175,6 +176,7 @@ export class ScreenEditor {
     // The values every control writes (those a class adds come first in the panel), and the events a plain control
     // has a method for (onMove, onResize): the others are those its class adds.
     #common;
+    #snap;
     #plainEvents;
     // The numbers that can be left empty, for "no limit": those seen empty once.
     #emptiable = new Set();
@@ -196,6 +198,7 @@ export class ScreenEditor {
         this.#DialogFactory = dialogFactory;
         this.#screenActions = new Set(screenActions);
         desktop.editing = true;
+        this.#snap = new Snap(desktop);
 
         const plain = new Factory(desktop).create(0, 0, 10);
         this.#common = new Set(Object.keys(plain.writeState()));
@@ -242,6 +245,8 @@ export class ScreenEditor {
     get contentWindow(){ return this.#content !== null && this.#content.desktop !== null ? this.#content : null; }
     /** The types of the palette. */
     get types(){ return this.#types.slice(); }
+    /** What makes a control that is moved stick to its neighbours (snap.js): snap.enabled, snap.distance. */
+    get snap(){ return this.#snap; }
     get canUndo(){ return this.#entry.position > 0; }
     get canRedo(){ return this.#entry.position < this.#entry.history.length - 1; }
     get #entry(){ return this.#entries[this.#current]; }
@@ -805,8 +810,12 @@ export class ScreenEditor {
         pair(["Undo", 'undo', () => this.undo()], ["Redo", 'redo', () => this.redo()]);
         pair(["Copy", 'copy', () => this.copy()], ["Paste", 'paste', () => this.paste()]);
         pair(["To front", 'front', () => this.order(true)], ["To back", 'back', () => this.order(false)]);
-        const trial = this.#trial = put(tools, new FactoryCheckBox(desktop), [0, 0, 100, 30], { dock: 'top', id: 'try', text: "Try the screen" });
+        // On one row: the trial, and whether a control that is moved sticks to its neighbours (snap.js).
+        const checks = put(tools, new Factory(desktop), [0, 0, 228, 30, 0], { dock: 'top', canFocus: false, clip: true });
+        const trial = this.#trial = put(checks, new FactoryCheckBox(desktop), [0, 0, 144, 30], { id: 'try', text: "Try the screen" });
         trial.onChange = () => { this.trying = trial.checked; };
+        const snap = put(checks, new FactoryCheckBox(desktop), [144, 0, 84, 30], { id: 'snap', text: "Snap", checked: this.#snap.enabled });
+        snap.onChange = handing(() => { this.#snap.enabled = snap.checked; this.say(snap.checked ? "A control that is moved\nsticks to its neighbours." : "A control that is moved\nsticks to nothing."); });
         this.#status = put(tools, new FactoryLabel(desktop), [0, 0, 100, 40, 4], { dock: 'bottom', id: 'status' });
         Object.assign(put(tools, new FactoryButton(desktop), [0, 0, 100, 30], { dock: 'bottom', id: 'add', text: "Add to the screen" }), {
             onClick: handing(() => {
@@ -1118,6 +1127,7 @@ export class ScreenEditor {
         desktop.selection = null;
         for(const undo of this.#undoing) undo();
         desktop.shortcut = this.#shortcutBefore;
+        this.#snap.dispose();
         this.#closeContent();
         this.#closeOvers();
         const windows = [this.#screen, this.#tools, this.#panel];

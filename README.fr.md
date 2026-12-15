@@ -559,7 +559,24 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Enregistrer, Ouvrir | le projet, tous ses écrans, dans le navigateur ; rouvert au retour sur la page | `Controls.toJSON`, `storage` |
 | Écrans | une liste des écrans du projet, pour choisir celui qu'on dessine ; « Add », « Rename », « Remove », « Move up », « Move down » | `screens.js`, `Dialog` |
 | Essayer l'écran | les contrôles servent au lieu d'être sélectionnés | `Core.editing = false` |
+| Aimanter (« Snap ») | un contrôle déplacé ou redimensionné se colle à ses voisins ; une ligne montre à quoi | `Editor/snap.js`, `desktop.snap` |
 
+- **Placer un contrôle le long des autres.** Pendant que la souris déplace un contrôle de l'écran, ses bords et
+  son milieu se collent à ceux des autres contrôles du même parent, et aux bords et au milieu de l'intérieur de
+  ce parent, dès qu'ils en sont à moins de 6 pixels. Une ligne rose, le guide, longe ce à quoi il est collé,
+  jusqu'au relâchement du bouton. Le bord qu'on tire pour redimensionner se colle de la même façon.
+
+| Pour | Faire |
+|---|---|
+| le placer librement, une fois | tenir Alt enfoncé pendant le déplacement |
+| le placer librement, toujours | décocher « Snap » dans les outils, ou `editor.snap.enabled = false` |
+| coller de plus loin | `editor.snap.distance = 10` |
+| le déplacer d'un pixel, ou de dix | les flèches, ou Maj et les flèches |
+
+  Seul ce qui est en cours de conception se colle : ni une fenêtre, ni les contrôles d'un programme en
+  utilisation. Sans l'éditeur : `new Snap(desktop)` (`Editor/snap.js`) le pose sur un bureau, `dispose()` l'enlève.
+  Pas encore là : des écarts égaux entre trois contrôles ; se coller aux contrôles d'un autre parent ; au doigt,
+  ce n'est pas essayé.
 - **Vos propres contrôles y entrent d'eux-mêmes** : une fois `Controls.register(FactoryGauge)` appelé, le type est dans
   la palette, le panneau montre ce que donne son `writeState()`, et une ligne apparaît pour chaque événement pour
   lequel sa classe a une méthode (`onChange`). Rien dans l'éditeur ne nomme un type ; la jauge de la démo est

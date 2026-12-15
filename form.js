@@ -152,6 +152,7 @@ export class DrawForm extends Draw {
     execute(){
         super.execute();
         this.drawSelection();
+        this.drawGuides();
         // Behind a modal window, it waits: it is shaded.
         const control = this.control;
         if(!control.desktop.blocks(control)) return;
@@ -166,6 +167,16 @@ export class DrawForm extends Draw {
         const { x, y } = selected.absolute;
         const { width, height } = selected.size;
         this.paint.strokeRectangle(x + 0.5, y + 0.5, width - 1, height - 1, color, 1);
+    }
+    /** The lines that show what the control being moved or resized is stuck to (desktop.snap), over everything. */
+    drawGuides(){
+        const snap = this.control.desktop.snap;
+        if(snap === null) return;
+        for(const { x1, y1, x2, y2 } of snap.guides(this.control)){
+            // In the middle of a pixel, so that the line is sharp.
+            if(x1 === x2) this.paint.drawLine(Math.floor(x1) + 0.5, y1, Math.floor(x2) + 0.5, y2, snap.color, 1);
+            else this.paint.drawLine(x1, Math.floor(y1) + 0.5, x2, Math.floor(y2) + 0.5, snap.color, 1);
+        }
     }
     drawChildren(){
         super.drawChildren();

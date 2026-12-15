@@ -34,6 +34,12 @@ export class Desktop {
     container = null;
     /** The values of the program, by their names (values.js): what the controls that name one show (control.shows). */
     values = new Values();
+    /**
+     * What decides where a control goes while the mouse moves or resizes it, or null: an object with
+     * move(control, x, y), which returns { x, y }, edge(control, axis, value), which returns the place of the edge
+     * that is pulled, and guides(form), the lines to draw meanwhile. The screen editor sets one (Editor/snap.js).
+     */
+    snap = null;
     dragDropManager = new DragDropManager(this);
     /**
      * Where the windows can be shown: { x, y, width, height }, or null if the host does not tell.
@@ -159,6 +165,7 @@ export class Desktop {
         this.popup = null;
         this.editing = true;
         this.values = new Values();
+        this.snap = null;
     }
 
     get DRAG_ACTIVATION(){ return this.#DRAG_ACTIVATION; }

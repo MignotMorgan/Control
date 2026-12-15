@@ -62,8 +62,11 @@ export class Move {
         const control = this.control;
         const mouse = this.control.desktop.mouse;
         const transformation = this.control.desktop.transformation;
-        const x = mouse.x - control.form.inside.x - transformation.offsetX;
-        const y = mouse.y - control.form.inside.y - transformation.offsetY;
+        let x = mouse.x - control.form.inside.x - transformation.offsetX;
+        let y = mouse.y - control.form.inside.y - transformation.offsetY;
+        // While a screen is designed, the control sticks to its neighbours (desktop.snap).
+        const snap = control.desktop.snap;
+        if(snap !== null) ({ x, y } = snap.move(control, x, y));
 
         const parent = control.parent;
         if( parent && parent.clip){ this.to(x, y); }
@@ -158,6 +161,9 @@ export class Resize {
         let top = control.absolute.y;
         let right = control.absolute.x + control.size.width;
         let bottom = control.absolute.y + control.size.height;
+        // While a screen is designed, the edge that is pulled sticks to the neighbours (desktop.snap).
+        const snap = control.desktop.snap;
+        const stuck = (axis, value) => snap === null ? value : snap.edge(control, axis, value);
 
         // At least one pixel inside, two if it clips its children (clip), and enough to grab both edges.
         const minInside = control.clip ? 2 : 1;
@@ -168,7 +174,7 @@ export class Resize {
         const maxHeight = Math.max(control.maxHeight, minHeight);
 
         if( transformation.left ){
-            left = mouse.x - transformation.grabX - control.form.inside.x;
+            left = stuck('x', mouse.x - transformation.grabX - control.form.inside.x);
             if( parent !== null && !parent.clip && left < parent.absolute.x + parent.border.left )left = parent.absolute.x + parent.border.left;
             if( left > control.right - minWidth )left = control.right - minWidth;
             if( left < control.right - maxWidth )left = control.right - maxWidth;
@@ -179,7 +185,7 @@ export class Resize {
                         left = right - control.children[l].inside.x - control.children[l].size.width - border.left - border.right;
         }
         if( transformation.top ){
-            top = mouse.y - transformation.grabY - control.form.inside.y;
+            top = stuck('y', mouse.y - transformation.grabY - control.form.inside.y);
             if( parent !== null && !parent.clip && top < parent.absolute.y + parent.border.top ) top = parent.absolute.y + parent.border.top;
             if( top > control.bottom - minHeight )top = control.bottom - minHeight;
             if( top < control.bottom - maxHeight )top = control.bottom - maxHeight;
@@ -190,7 +196,7 @@ export class Resize {
                         top = bottom - control.children[t].inside.y - control.children[t].size.height - border.top - border.bottom;
         }
         if( transformation.right ){
-            right = mouse.x - transformation.grabX - control.form.inside.x;
+            right = stuck('x', mouse.x - transformation.grabX - control.form.inside.x);
             if( parent !== null && !parent.clip && right > parent.absolute.x + parent.size.width - parent.border.right ) right =  parent.absolute.x + parent.size.width - parent.border.right;
             if( right < control.absolute.x + minWidth )right = control.absolute.x + minWidth;
             if( right > control.absolute.x + maxWidth )right = control.absolute.x + maxWidth;
@@ -201,7 +207,7 @@ export class Resize {
                         right = left + control.children[r].inside.x + control.children[r].size.width + border.left + border.right;
         }
         if( transformation.bottom ){
-            bottom = mouse.y - transformation.grabY - control.form.inside.y;
+            bottom = stuck('y', mouse.y - transformation.grabY - control.form.inside.y);
             if( parent !== null && !parent.clip && bottom > parent.absolute.y + parent.size.height - parent.border.bottom ) bottom = parent.absolute.y + parent.size.height - parent.border.bottom;
             if( bottom < control.absolute.y + minHeight )bottom = control.absolute.y + minHeight;
             if( bottom > control.absolute.y + maxHeight )bottom = control.absolute.y + maxHeight;
