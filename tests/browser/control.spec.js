@@ -627,8 +627,10 @@ test.describe('with the mouse', () => {
         await page.keyboard.type('Sound\nKeys\nScreen');
         await page.mouse.click(...await at('content', 'content-apply'));
         expect(await state()).toMatchObject({ content: false, selected: 'tabs1', pages: [['Sound', 'page1', ['button1']], ['Keys', 'page2', []], ['Screen', 'page3', []]] });
-        // Cancel changes nothing.
+        // Cancel changes nothing. The window "Content" places its buttons at its first frame: the click waits for it.
         await page.mouse.click(...await at('properties', 'p-pages'));
+        await expect.poll(async () => (await state()).content).toBe(true);
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
         await page.keyboard.press('Control+A');
         await page.keyboard.type('Alone');
         await page.mouse.click(...await at('content', 'content-cancel'));
