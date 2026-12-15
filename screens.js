@@ -41,6 +41,7 @@
  */
 import { Core } from './core.js';
 import { Controls } from './serialize.js';
+import { ThemeImages } from './theme.js';
 
 /** The format of a project written by the editor. */
 const PROJECT = 1;
@@ -49,6 +50,7 @@ export class Screens {
     #desktop;
     #screens = new Map();   // name → { version, control }
     #shown = [];            // [{ name, window }], from the one behind to the one in front
+    #images = [];           // the names of the images the project carries
     constructor(desktop = Core){
         this.#desktop = desktop;
     }
@@ -76,11 +78,31 @@ export class Screens {
         });
     }
 
+    /**
+     * The images this JSON carries with it, checked: { name: address }, the address being the image itself
+     * ("data:image/png;base64,…"). A screen alone, or a project without images, gives none. Throws a TypeError if
+     * "images" is not names and texts.
+     */
+    static images(json){
+        if(!Screens.isProject(json) || json.images === undefined || json.images === null) return {};
+        const images = json.images;
+        if(typeof images !== 'object' || Array.isArray(images)) throw new TypeError('Screens.images(json): "images" must be an object { name: address }');
+        for(const [name, source] of Object.entries(images))
+            if(name === '' || typeof source !== 'string' || source === '') throw new TypeError('Screens.images(json): the image "' + name + '" must have a name and an address');
+        return { ...images };
+    }
+
+    /** Reads the screens, and gives their names to the images the project carries (ThemeImages): a control then shows one by its name. */
     load(json){
         const screens = Screens.read(json);
+        const images = Screens.images(json);
         this.#screens = new Map(screens.map(({ name, screen }) => [name, screen]));
+        for(const [name, source] of Object.entries(images)) ThemeImages.define(name, source);
+        this.#images = Object.keys(images);
         return this.names;
     }
+    /** The names of the images the project carries. */
+    get images(){ return this.#images.slice(); }
     get names(){ return [...this.#screens.keys()]; }
     has(name){ return this.#screens.has(name); }
     /** The screens that are shown and still open: a window closed by the user is no longer one of them. */

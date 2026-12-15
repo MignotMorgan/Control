@@ -147,3 +147,26 @@ describe('An image on a button, and as the background of a window', () => {
         assert.deepEqual([copy.image, copy.imageMode], ['wide.png', 'contain']);
     });
 });
+
+describe('ThemeImages: an image by a name the program gave', () => {
+    it('define(name, source): the name stands for the address; the control that names it draws that image', async () => {
+        const { ThemeImages } = await import('../theme.js');
+        const { control, x, y } = scene(new FactoryImage(), { image: 'hero' });
+        assert.deepEqual(images(), [], 'no image has this address');
+        ThemeImages.define('hero', 'wide.png');
+        assert.deepEqual([ThemeImages.defined('hero'), ThemeImages.names.includes('hero'), ThemeImages.get('hero'), ThemeImages.get('hero').src], ['wide.png', true, ThemeImages.get('wide.png'), 'wide.png']);
+        assert.deepEqual(images(), [['drawImage', 'wide.png', x + 20, y, 60, 30]]);
+        // Defined again: the same name shows the other image at the next frame.
+        ThemeImages.define('hero', 'tall.png');
+        assert.deepEqual(images(), [['drawImage', 'tall.png', x + 42.5, y, 15, 30]]);
+        assert.deepEqual([ThemeImages.forget('hero'), ThemeImages.forget('hero'), ThemeImages.defined('hero')], [true, false, null]);
+        assert.deepEqual(images(), []);
+        assert.equal(control.image, 'hero');
+    });
+    it('a name and a source are texts that are not empty', async () => {
+        const { ThemeImages } = await import('../theme.js');
+        assert.throws(() => ThemeImages.define('', 'wide.png'), /the name must be a text/);
+        assert.throws(() => ThemeImages.define('hero', ''), /the source must be an address/);
+        assert.throws(() => ThemeImages.define('hero', null), TypeError);
+    });
+});

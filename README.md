@@ -117,8 +117,11 @@ window.image = "images/menu.png";    // a window: the background of its content
 - While the image is not loaded, or if its address is wrong, nothing is drawn, and no error is raised. In the
   screen editor, the image control then draws a frame with its address, so that it can be seen and taken.
 - A button without a text is a button made of an image; the tint of the mouse over it is still drawn.
-- Not there yet: another image when the button is pressed or disabled; a part of a larger image (a sprite sheet);
-  an image chosen on the computer and kept inside the project.
+- An image can have a name instead of an address: `ThemeImages.define('logo.png', source)` (`theme.js`), source
+  being an address or the image itself (`data:image/png;base64,…`). A control that says `image = 'logo.png'`
+  then shows it. `defined(name)`, `names` and `forget(name)` go with it. The images a project carries are
+  named that way (see "A project: several screens").
+- Not there yet: another image when the button is pressed or disabled; a part of a larger image (a sprite sheet).
 
 These controls are drawn: a screen reader does not see them.
 
@@ -627,6 +630,23 @@ A game has a menu, its options, its credits. The editor keeps them together, eac
   `{ project: 1, screens: [{ name: 'main', screen: { version: 1, control: … } }, …] }`. A screen saved alone by an
   earlier version is still opened. Importing a file that holds one screen alone adds it to the project, under
   the name of the file.
+- **The images of the project.** In the panel, the line "image" is a list: "(none)", the images of the project,
+  "Choose a file…" and "Type an address…". "Choose a file…" asks for an image on the computer, puts it in
+  the project under the name of its file and gives it to the selected control. The project carries it:
+  `{ project: 1, screens: […], images: { 'logo.png': 'data:image/png;base64,…' } }`, so the file given by
+  "Export" is whole, and a program that reads it has nothing else to fetch.
+
+| To | Do |
+|---|---|
+| add an image without the panel | `editor.addImage(name, source, size)`, or `await editor.chooseImage(control)` |
+| take one out of the project | `editor.removeImage(name)`; the controls that name it show nothing any more |
+| list them | `editor.images` |
+| accept heavier images | `new ScreenEditor({ maxImageSize: 2000000 })`; 500 000 bytes each by default |
+
+  An image written in the project weighs a third more than its file, and a browser keeps about 5 MB for a
+  page: when "Save" is refused, the editor says so, and "Export" still gives the file. An image of the same
+  name replaces the one before. Undoing takes the image from the control, not from the project. Not there
+  yet: removing from the panel an image that no longer serves; a larger store in the browser.
 - Opening a project over another: a screen with the same name gets one more state, which Ctrl+Z takes back; the
   screens the opened project does not name are removed.
 - Limits: adding, renaming, moving and removing a screen are not undone. In the text of a menu bar, the name of
@@ -655,7 +675,8 @@ Actions.register('closeScreen', () => screens.close());                    // �
 screens.open(screens.names[0]);                          // its window is created; the one before is closed
 ```
 
-- `Screens`: `load(json)` (a project, or one screen alone, then named `main`), `names`, `has(name)`,
+- `Screens`: `load(json)` (a project, or one screen alone, then named `main`; the images the project carries get
+  their names, `ThemeImages.define`), `names`, `images`, `has(name)`,
   `open(name)` (the window, or null if no screen has this name), `openOver(name)`, `close()` (the screen in
   front), `closeAll()`, `current`, `window`, `stack` (the names of the screens shown, from behind to the front),
   and `onOpen(name, window)` to override.

@@ -72,6 +72,9 @@ export const storage = {
  *   - save(name, text) : gives the text as a file to keep; the browser downloads it. Returns false if it cannot.
  *   - open(accept)     : asks the user for a file; a promise of { name, text }, or of null if none was chosen or
  *                        if it cannot be read. accept: the kinds offered, ".json,application/json" by default.
+ *   - open('image/*', { dataURL: true }) : the same for what is not a text, an image: a promise of
+ *                        { name, url, size }, url being the file itself as an address ("data:image/png;base64,…")
+ *                        and size its weight in bytes.
  * Both must be called while the user acts (a click, a key): a browser refuses them otherwise.
  */
 export const files = {
@@ -90,7 +93,7 @@ export const files = {
             return true;
         } catch { return false; }
     },
-    open(accept = '.json,application/json'){
+    open(accept = '.json,application/json', { dataURL = false } = {}){
         return new Promise(resolve => {
             let input;
             try{
@@ -102,7 +105,13 @@ export const files = {
                     const file = input.files === null ? undefined : input.files[0];
                     input.remove();
                     if(file === undefined){ resolve(null); return; }
-                    try{ resolve({ name: file.name, text: await file.text() }); }
+                    try{
+                        if(!dataURL){ resolve({ name: file.name, text: await file.text() }); return; }
+                        const reader = new FileReader();
+                        reader.addEventListener('load', () => resolve(typeof reader.result === 'string' ? { name: file.name, url: reader.result, size: file.size } : null));
+                        reader.addEventListener('error', () => resolve(null));
+                        reader.readAsDataURL(file);
+                    }
                     catch{ resolve(null); }
                 });
                 input.addEventListener('cancel', () => { input.remove(); resolve(null); });

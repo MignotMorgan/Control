@@ -1,16 +1,32 @@
+/**
+ * The images, loaded once each. An image is asked by its address, or by a name the program gave to an address
+ * with define(): the images a project carries with it (screens.js) have names, "logo.png", and no file.
+ *   - get(url)             : the image of this name if one is defined, of this address otherwise.
+ *   - define(name, source) : this name now stands for this address (a "data:" address holds the image itself).
+ *   - defined(name)        : the address this name stands for, or null.
+ *   - names                : the names that are defined.
+ *   - forget(name)         : the name is an address again. Returns true if it was defined.
+ */
 export class ThemeImages {
     static #images = new Map();
-    static get(url){
-        if(this.#images.has(url)){return this.#images.get(url);}
-        return this.add(url);
-    }
+    static #named = new Map();
+    static get(url){ return this.add(url); }
     static add(url){
-        if(this.#images.has(url)){return this.#images.get(url);}
+        const source = this.#named.get(url) ?? url;
+        if(this.#images.has(source)){return this.#images.get(source);}
         const image = new Image();
-        image.src = url;
-        this.#images.set(url, image);
+        image.src = source;
+        this.#images.set(source, image);
         return image;
     }
+    static define(name, source){
+        if(typeof name !== 'string' || name === '') throw new TypeError('ThemeImages.define(name, source): the name must be a text that is not empty');
+        if(typeof source !== 'string' || source === '') throw new TypeError('ThemeImages.define("' + name + '", source): the source must be an address, a text that is not empty');
+        this.#named.set(name, source);
+    }
+    static defined(name){ return this.#named.get(name) ?? null; }
+    static get names(){ return [...this.#named.keys()]; }
+    static forget(name){ return this.#named.delete(name); }
 }
 
 export class Themes {

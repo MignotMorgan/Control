@@ -1146,14 +1146,24 @@ describe('ScreenEditor: the value of the program a control shows', () => {
 });
 
 describe('ScreenEditor: the image, and what is chosen in a list', () => {
-    it('the palette has the image; its panel has a field for its address and a list for the way it is placed', () => {
+    /** In the line "image" of the panel: the choice "Type an address…", then the address typed in the box. */
+    async function address(text){
+        const list = line('p-image');
+        list.selectedIndex = list.items.length - 1;
+        list.notify('change');
+        Core.modal.answer(text);
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    it('the palette has the image; its panel has a list for its image and a list for the way it is placed', async () => {
         scene();
         assert.ok(editor.types.includes('image'));
         const image = editor.add('image', 200, 150);
         assert.deepEqual([image.type, image.size.width, image.size.height, Core.selection], ['image', 120, 90, image]);
-        assert.deepEqual([line('p-image').text, line('p-imageMode').type, line('p-imageMode').items, line('p-imageMode').selectedIndex],
+        assert.deepEqual([line('p-image').items, line('p-image').selectedIndex], [['(none)', 'Choose a file…', 'Type an address…'], 0]);
+        assert.deepEqual(['', line('p-imageMode').type, line('p-imageMode').items, line('p-imageMode').selectedIndex],
             ['', 'dropDown', ['contain', 'cover', 'stretch', 'none'], 0]);
-        type('p-image', 'images/logo.png');
+        await address('images/logo.png');
+        assert.deepEqual([line('p-image').items, line('p-image').selectedIndex], [['(none)', 'images/logo.png', 'Choose a file…', 'Type an address…'], 1]);
         line('p-imageMode').selectedIndex = 1;
         line('p-imageMode').notify('change');
         assert.deepEqual([image.image, image.imageMode], ['images/logo.png', 'cover']);
@@ -1171,16 +1181,16 @@ describe('ScreenEditor: the image, and what is chosen in a list', () => {
         line('p-shape').notify('change');
         assert.deepEqual([gauge.shape, editor.written().control.children.at(-1).shape], ['square', 'square']);
     });
-    it('a button and the screen itself have the same two lines', () => {
+    it('a button and the screen itself have the same two lines', async () => {
         scene();
         const play = select('play');
-        type('p-image', 'play.png');
+        await address('play.png');
         line('p-imageMode').selectedIndex = 2;
         line('p-imageMode').notify('change');
         assert.deepEqual([play.image, play.imageMode], ['play.png', 'stretch']);
         select('screen');
-        assert.deepEqual([line('p-image').text, line('p-imageMode').selectedIndex], ['', 2]);
-        type('p-image', 'menu.png');
+        assert.deepEqual([line('p-image').selectedIndex, line('p-imageMode').selectedIndex], [0, 2]);
+        await address('menu.png');
         assert.equal(editor.written().control.image, 'menu.png');
         // A check box has no image.
         select('sound');
@@ -1233,5 +1243,122 @@ describe('ScreenEditor: tried, a screen gives its values as soon as it is shown'
         assert.deepEqual(Core.values.toJSON(), { sound: false, music: false });
         editor.trying = false;
         assert.deepEqual([Core.values.toJSON(), editor.currentScreen], [{}, 'main']);
+    });
+});
+
+describe('ScreenEditor: the images of the project', () => {
+    const PNG = 'data:image/png;base64,AAAA', OTHER = 'data:image/png;base64,BBBB';
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    /** Files that give this one when an image is asked; asked notes what was asked. */
+    function picking(file){
+        const asked = [];
+        return { asked, files: { save: () => true, open: (accept, options) => { asked.push([accept, options]); return Promise.resolve(file); } } };
+    }
+    it('addImage puts an image in the project under its name; it is written with the project, and comes back with it', async () => {
+        const { ThemeImages } = await import('../theme.js');
+        scene();
+        assert.deepEqual([editor.images, 'images' in editor.writtenProject()], [[], false]);
+        assert.deepEqual([editor.addImage('logo.png', PNG), status()], ['logo.png', 'Added the image\n"logo.png".']);
+        assert.deepEqual([editor.images, editor.writtenProject().images, ThemeImages.defined('logo.png')], [['logo.png'], { 'logo.png': PNG }, PNG]);
+        // The same name again: replaced.
+        assert.deepEqual([editor.addImage(' logo.png ', OTHER), status(), editor.writtenProject().images], ['logo.png', 'Replaced the image\n"logo.png".', { 'logo.png': OTHER }]);
+        editor.save();
+        assert.deepEqual(store.get('test').images, { 'logo.png': OTHER });
+        // Another editor on what was saved: the image is there.
+        const kept = store;
+        editor.dispose();
+        assert.equal(ThemeImages.defined('logo.png'), null, 'an editor that leaves takes the names it gave');
+        scene({ storage: kept });
+        editor.open();
+        assert.deepEqual([editor.images, ThemeImages.defined('logo.png')], [['logo.png'], OTHER]);
+    });
+    it('what is not an image, has no name or is too heavy is refused, and says why', () => {
+        scene({ maxImageSize: 2000 });
+        assert.deepEqual([editor.addImage('', PNG), status()], [null, 'An image needs a name.']);
+        assert.deepEqual([editor.addImage('notes.txt', 'data:text/plain;base64,AAAA'), status()], [null, '"notes.txt"\nis not an image.']);
+        assert.deepEqual([editor.addImage('logo.png', null), editor.addImage('logo.png', 'images/logo.png')], [null, null]);
+        assert.deepEqual([editor.addImage('big.png', PNG, 2500), status()], [null, 'The image is too large:\n3 KB, 2 KB at most.']);
+        assert.deepEqual([editor.addImage('fits.png', PNG, 2000), editor.images], ['fits.png', ['fits.png']]);
+    });
+    it('the line "image" lists the images of the project; choosing one gives it to the control', () => {
+        scene();
+        editor.addImage('logo.png', PNG);
+        editor.addImage('play.png', OTHER);
+        const play = select('play');
+        assert.deepEqual([line('p-image').items, line('p-image').selectedIndex], [['(none)', 'logo.png', 'play.png', 'Choose a file…', 'Type an address…'], 0]);
+        line('p-image').selectedIndex = 2;
+        line('p-image').notify('change');
+        assert.deepEqual([play.image, editor.written().control.children[0].image, line('p-image').selectedIndex], ['play.png', 'play.png', 2]);
+        // An image added meanwhile enters the list; (none) takes the image away; undone, it is back.
+        editor.addImage('menu.png', PNG);
+        assert.deepEqual([line('p-image').items.slice(0, 4), line('p-image').selectedIndex], [['(none)', 'logo.png', 'play.png', 'menu.png'], 2]);
+        line('p-image').selectedIndex = 0;
+        line('p-image').notify('change');
+        assert.equal(play.image, '');
+        editor.undo();
+        assert.deepEqual([Core.selection.image, line('p-image').selectedIndex], ['play.png', 2]);
+    });
+    it('"Choose a file…" asks for an image on the computer, puts it in the project and gives it to the control', async () => {
+        const { asked, files } = picking({ name: 'hero.png', url: PNG, size: 1200 });
+        scene({ files });
+        const play = select('play');
+        line('p-image').selectedIndex = line('p-image').items.indexOf('Choose a file…');
+        line('p-image').notify('change');
+        await settle();
+        assert.deepEqual(asked, [['image/*', { dataURL: true }]]);
+        assert.deepEqual([play.image, editor.images, editor.writtenProject().images], ['hero.png', ['hero.png'], { 'hero.png': PNG }]);
+        assert.deepEqual([line('p-image').items, line('p-image').selectedIndex], [['(none)', 'hero.png', 'Choose a file…', 'Type an address…'], 1]);
+        // It is one step to undo for the control; the image stays in the project.
+        editor.undo();
+        assert.deepEqual([Core.selection.image, editor.images], ['', ['hero.png']]);
+    });
+    it('no file chosen, or a file refused: the control keeps what it had', async () => {
+        let picked = picking(null);
+        scene({ files: picked.files });
+        const play = select('play');
+        assert.deepEqual([await editor.chooseImage(), status(), play.image], [null, 'No file was chosen.', '']);
+        picked = picking({ name: 'huge.png', url: PNG, size: 900000 });
+        scene({ files: picked.files });
+        select('play');
+        assert.deepEqual([await editor.chooseImage(), status(), Core.selection.image, editor.images], [null, 'The image is too large:\n900 KB, 500 KB at most.', '', []]);
+        // Nothing selected: the image enters the project all the same.
+        picked = picking({ name: 'logo.png', url: PNG, size: 100 });
+        scene({ files: picked.files });
+        assert.deepEqual([await editor.chooseImage(), editor.images], ['logo.png', ['logo.png']]);
+    });
+    it('removeImage takes it out of the project; the control still names it, and the list shows that name', () => {
+        scene();
+        editor.addImage('logo.png', PNG);
+        const play = select('play');
+        line('p-image').selectedIndex = 1;
+        line('p-image').notify('change');
+        assert.deepEqual([editor.removeImage('logo.png'), status(), editor.images, 'images' in editor.writtenProject()], [true, 'Removed the image\n"logo.png".', [], false]);
+        assert.deepEqual([play.image, line('p-image').items, line('p-image').selectedIndex], ['logo.png', ['(none)', 'logo.png', 'Choose a file…', 'Type an address…'], 1]);
+        assert.deepEqual([editor.removeImage('logo.png'), status()], [false, 'No image is named\n"logo.png".']);
+    });
+    it('a project that is opened brings its images in place of those there were; one that cannot be read changes nothing', () => {
+        scene();
+        editor.addImage('old.png', PNG);
+        const project = editor.writtenProject();
+        assert.equal(editor.load({ ...project, images: { 'new.png': OTHER } }), true);
+        assert.deepEqual([editor.images, editor.writtenProject().images], [['new.png'], { 'new.png': OTHER }]);
+        assert.equal(editor.load({ ...project, images: ['x'] }), false);
+        assert.match(status(), /Cannot open: .*"images" must be an object/);
+        assert.deepEqual(editor.images, ['new.png']);
+        // A project without images has none.
+        const { images, ...bare } = project;
+        editor.load(bare);
+        assert.deepEqual(editor.images, []);
+    });
+    it('the file given by Export carries the images; a place that refuses the project says to export it', () => {
+        let written = null;
+        scene({ files: { save: (name, text) => { written = JSON.parse(text); return true; }, open: () => Promise.resolve(null) } });
+        editor.addImage('logo.png', PNG);
+        editor.exportFile();
+        assert.deepEqual(written.images, { 'logo.png': PNG });
+        scene({ storage: { get: () => null, set: () => false } });
+        assert.deepEqual([editor.save(), status()], [false, 'The project could not be saved.']);
+        editor.addImage('logo.png', PNG);
+        assert.deepEqual([editor.save(), status()], [false, 'Not saved: no room left?\nExport keeps it in a file.']);
     });
 });

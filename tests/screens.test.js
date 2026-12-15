@@ -238,3 +238,29 @@ describe('Screens: the values of the program, as soon as a screen opens', () => 
         assert.deepEqual(told, []);
     });
 });
+
+describe('Screens: the images a project carries with it', () => {
+    const PNG = 'data:image/png;base64,AAAA';
+    it('images(json) gives them, checked; a screen alone or a project without images has none', async () => {
+        scene();
+        assert.deepEqual(Screens.images({ ...project, images: { 'logo.png': PNG } }), { 'logo.png': PNG });
+        assert.deepEqual([Screens.images(project), Screens.images(project.screens[0].screen), Screens.images({ ...project, images: null })], [{}, {}, {}]);
+        assert.throws(() => Screens.images({ ...project, images: [PNG] }), /"images" must be an object/);
+        assert.throws(() => Screens.images({ ...project, images: { 'logo.png': 5 } }), /the image "logo.png" must have a name and an address/);
+        assert.throws(() => Screens.images({ ...project, images: { 'logo.png': '' } }), TypeError);
+    });
+    it('load(json) gives their names to the images: a control shows one by its name', async () => {
+        const { ThemeImages } = await import('../theme.js');
+        scene();
+        assert.deepEqual(screens.load({ ...project, images: { 'logo.png': PNG, 'play.png': PNG + 'BB' } }), ['menu', 'options']);
+        assert.deepEqual([screens.images, ThemeImages.defined('logo.png'), ThemeImages.defined('play.png'), ThemeImages.defined('other.png')], [['logo.png', 'play.png'], PNG, PNG + 'BB', null]);
+        ThemeImages.forget('logo.png');
+        ThemeImages.forget('play.png');
+    });
+    it('a project whose images cannot be read is refused whole: the screens there were are kept', () => {
+        scene();
+        screens.load(project);
+        assert.throws(() => screens.load({ project: Screens.version, screens: [project.screens[0]], images: 'logo.png' }), TypeError);
+        assert.deepEqual([screens.names, screens.images], [['menu', 'options'], []]);
+    });
+});

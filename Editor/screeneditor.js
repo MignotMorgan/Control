@@ -45,9 +45,13 @@
  * order(front), add(type, x, y, parent), show(window), written(), writtenProject(), record(), say(text), dispose(),
  * contentText(control), setContentText(text, control), editContent(control),
  * addScreen(name, json), showScreen(name), openScreen(name), openOver(name), closeScreen(), renameScreen(to, name),
- * removeScreen(name), moveScreen(by, name);
+ * removeScreen(name), moveScreen(by, name), addImage(name, source, size), chooseImage(control), removeImage(name);
  * and read: screen, selection, tools, panel, contentWindow, types, trying (get/set), canUndo, canRedo, screens,
- * currentScreen.
+ * currentScreen, images, snap.
+ *
+ * THE IMAGES OF THE PROJECT: an image chosen on the computer is kept in the project, under the name of its file,
+ * as the image itself ("data:image/…"): writtenProject() gives { project, screens, images: { name: source } }.
+ * The line "image" of the panel lists them. An image heavier than maxImageSize (an option, 500 000 bytes) is refused.
  *
  * THE PROJECT. "Save", "Open", "Export" and "Import" keep and read all the screens together:
  * { project: 1, screens: [{ name, screen }] }, which Screens (screens.js) shows in a program. A screen saved
@@ -68,6 +72,7 @@ import { storage as browserStorage, files as browserFiles } from '../browser.js'
 import { Controls } from '../serialize.js';
 import { Actions } from '../actions.js';
 import { Screens } from '../screens.js';
+import { ThemeImages } from '../theme.js';
 import { Events } from '../events.js';
 import { Factory } from '../factory.js';
 import { byUser, nudge } from '../transformation.js';
@@ -184,12 +189,15 @@ export class ScreenEditor {
     #undoing = [];       // what dispose() takes back
     #shortcutBefore = null;
     #disposed = false;
+    #images = new Map(); // the images the project carries: name → the image itself, as an address "data:…"
+    #maxImageSize;
 
-    constructor({ desktop = Core, storageKey = 'control-screen', storage = browserStorage, files = browserFiles, types = null, starts = {}, screen = null, windowFactory = FactoryWindow, dialogFactory = FactoryDialog, screenActions = ['openScreen', 'openOver'] } = {}){
+    constructor({ maxImageSize = 500000, desktop = Core, storageKey = 'control-screen', storage = browserStorage, files = browserFiles, types = null, starts = {}, screen = null, windowFactory = FactoryWindow, dialogFactory = FactoryDialog, screenActions = ['openScreen', 'openOver'] } = {}){
         this.#desktop = desktop;
         this.#storage = storage;
         this.#storageKey = storageKey;
         this.#files = files;
+        this.#maxImageSize = maxImageSize;
         // Windows are not placed inside a window.
         this.#types = (types ?? Controls.types.filter(type => type !== 'form' && type !== 'window')).slice();
         this.#starts = { ...STARTS, ...starts };
@@ -349,13 +357,16 @@ export class ScreenEditor {
     }
     /** The JSON of the project: { project, screens: [{ name, screen }] }, each screen as written() gives it. What Screens (screens.js) reads. */
     writtenProject(){
-        return { project: Screens.version, screens: this.#entries.map(entry =>
+        const project = { project: Screens.version, screens: this.#entries.map(entry =>
             ({ name: entry.name, screen: entry === this.#entry && this.#screen !== null ? this.written() : JSON.parse(entry.history[entry.position]) })) };
+        // The images it carries, if any: { name: the image itself }.
+        if(this.#images.size > 0) project.images = Object.fromEntries(this.#images);
+        return project;
     }
     /** Keeps the project, all its screens, under storageKey. Returns false if it could not be kept. */
     save(){
         const kept = this.#storage.set(this.#storageKey, this.writtenProject()) !== false;
-        this.say(kept ? "Saved." : "The project could not be saved.");
+        this.say(kept ? "Saved." : this.#images.size > 0 ? "Not saved: no room left?\nExport keeps it in a file." : "The project could not be saved.");
         return kept;
     }
     /** Opens what was saved. Returns false, and keeps the screen, if there is nothing or if it cannot be read. */
@@ -406,12 +417,13 @@ export class ScreenEditor {
         this.show(Controls.fromJSON(JSON.parse(this.#entry.history[this.#entry.position]), this.#desktop));
     }
     #loadProject(json, done){
-        let read;
+        let read, images;
         try{
             read = Screens.read(json).map(({ name, screen }) => {
                 try{ return { name, state: this.#state(screen) }; }
                 catch(error){ throw new TypeError('the screen "' + name + '": ' + error.message); }
             });
+            images = Screens.images(json);
         } catch(error){
             this.say("Cannot open: " + error.message);
             return false;
@@ -426,6 +438,9 @@ export class ScreenEditor {
         });
         this.#current = Math.max(0, this.#entries.findIndex(entry => entry.name === shown));
         this.#returnTo = null;
+        // The images of the project take the place of those there were.
+        this.#forgetImages();
+        for(const [name, source] of Object.entries(images)){ this.#images.set(name, source); ThemeImages.define(name, source); }
         this.#showEntry();
         this.#listScreens();
         this.say(done);
@@ -451,6 +466,74 @@ export class ScreenEditor {
         if(Screens.isProject(json)) return this.load(json, "Imported " + file.name + ".");
         const name = String(file.name ?? "").replace(/\.json$/i, "").trim();
         return this.addScreen(this.#freeName(name === "" ? 'screen' : name, name !== ""), json, "Imported " + file.name + ".");
+    }
+
+    // --- The images of the project ---
+
+    /** The names of the images the project carries. */
+    get images(){ return [...this.#images.keys()]; }
+    #forgetImages(){
+        for(const name of this.#images.keys()) ThemeImages.forget(name);
+        this.#images.clear();
+    }
+    /**
+     * Puts an image in the project under this name: source is the image itself, as an address "data:image/…".
+     * size: its weight in bytes. A name already there is replaced. Returns the name, or null if it is refused: not
+     * an image, or heavier than maxImageSize (500 000 bytes by default).
+     */
+    addImage(name, source, size = typeof source === 'string' ? source.length : 0){
+        name = String(name ?? "").trim();
+        if(name === ""){ this.say("An image needs a name."); return null; }
+        if(typeof source !== 'string' || !source.startsWith('data:image/')){ this.say('"' + name + '"\nis not an image.'); return null; }
+        if(size > this.#maxImageSize){
+            const kb = bytes => Math.ceil(bytes / 1000) + " KB";
+            this.say("The image is too large:\n" + kb(size) + ", " + kb(this.#maxImageSize) + " at most.");
+            return null;
+        }
+        const replaced = this.#images.has(name);
+        this.#images.set(name, source);
+        ThemeImages.define(name, source);
+        this.#refresh(true);
+        this.say((replaced ? 'Replaced the image\n"' : 'Added the image\n"') + name + '".');
+        return name;
+    }
+    /** Takes an image out of the project. The controls that name it show nothing any more. Returns false if there is none. */
+    removeImage(name){
+        if(!this.#images.delete(name)){ this.say('No image is named\n"' + name + '".'); return false; }
+        ThemeImages.forget(name);
+        this.#refresh(true);
+        this.say('Removed the image\n"' + name + '".');
+        return true;
+    }
+    /**
+     * Asks the user for an image on the computer, puts it in the project and gives it to this control (the selected
+     * one by default), if it has an image. A promise of the name of the image, or of null.
+     */
+    async chooseImage(control = this.selection){
+        const file = await this.#files.open('image/*', { dataURL: true });
+        if(this.#disposed) return null;
+        if(file === null || file === undefined){ this.say("No file was chosen."); return null; }
+        const name = this.addImage(file.name, file.url, file.size);
+        if(name === null) return null;
+        if(control !== null && control !== undefined && control.desktop !== null && typeof control.writeState().image === 'string'){
+            this.#apply(control, 'image', name);
+            this.#refresh(true);
+        }
+        return name;
+    }
+    /** The line "image", choice "Type an address…": asks the address in a box. */
+    async #askAddress(control){
+        const answer = await Dialog.prompt("The address of the image:", { title: "Image", value: control.image ?? "", factory: new this.#DialogFactory(this.#desktop) });
+        if(this.#disposed || answer === null || answer === undefined || control.desktop === null) return false;
+        this.#apply(control, 'image', String(answer).trim());
+        this.#refresh(true);
+        return true;
+    }
+    /** The choices of a line "image": none, the images of the project, the address the control has if it is not one of them, then where to get another. */
+    #imageChoices(control){
+        const current = control.writeState().image ?? "";
+        const names = this.images;
+        return ["(none)", ...names, ...(current !== "" && !names.includes(current) ? [current] : []), "Choose a file…", "Type an address…"];
     }
 
     // --- The screens of the project ---
@@ -959,6 +1042,11 @@ export class ScreenEditor {
             }
             const value = read(row.control, row.key);
             if(row.kind === 'choice'){ row.editor.selectedIndex = row.choices.indexOf(value); continue; }
+            if(row.kind === 'image'){
+                row.editor.items = this.#imageChoices(row.control);
+                row.editor.selectedIndex = value === "" ? 0 : row.editor.items.indexOf(value, 1);
+                continue;
+            }
             if(row.kind === 'boolean') row.editor.checked = value === true;
             else if((all || this.#desktop.focus !== row.editor) && row.editor.text !== shown(row.kind, value)) row.editor.setText(shown(row.kind, value));
         }
@@ -981,7 +1069,7 @@ export class ScreenEditor {
             // After the id and the place: the value of the program it shows, for a control that can show one (valueKey).
             const shows = control.valueKey !== null && control.valueKey !== undefined && 'shows' in state ? ['shows'] : [];
             for(const key of ['id', ...PLACE, ...shows, ...names.filter(key => !this.#common.has(key)), ...names.filter(key => this.#common.has(key))]){
-                const kind = PLACE.includes(key) ? 'number' : Array.isArray(choices[key]) && typeof state[key] === 'string' ? 'choice' : this.#kindOf(key, state[key]);
+                const kind = PLACE.includes(key) ? 'number' : key === 'image' && typeof state[key] === 'string' ? 'image' : Array.isArray(choices[key]) && typeof state[key] === 'string' ? 'choice' : this.#kindOf(key, state[key]);
                 if(kind !== null) keys.push({ key, kind, choices: kind === 'choice' ? choices[key].slice() : undefined });
             }
             // Then what its events do. Under each one, the text the screen gives to its action.
@@ -1030,6 +1118,16 @@ export class ScreenEditor {
                 };
                 editor.events.on('keyDown', (field, pressed) => { if(pressed.key === 'Enter') commit(); });
                 editor.events.on('blur', () => { if(control.desktop !== null && !this.#disposed) commit(); });
+            } else if(kind === 'image'){
+                editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, items: this.#imageChoices(control) });
+                editor.onChange = () => {
+                    const items = editor.items, index = editor.selectedIndex;
+                    // The two last ones get an image from elsewhere; the list shows again what the control has meanwhile.
+                    if(index === items.length - 2) this.chooseImage(control);
+                    else if(index === items.length - 1) this.#askAddress(control);
+                    else if(index >= 0) this.#apply(control, key, index === 0 ? "" : items[index]);
+                    this.#refresh(true);
+                };
             } else if(kind === 'choice'){
                 editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, items: choices });
                 editor.onChange = () => { if(choices[editor.selectedIndex] !== undefined) this.#apply(control, key, choices[editor.selectedIndex]); this.#refresh(true); };
@@ -1136,6 +1234,7 @@ export class ScreenEditor {
         for(const undo of this.#undoing) undo();
         desktop.shortcut = this.#shortcutBefore;
         this.#snap.dispose();
+        this.#forgetImages();
         this.#closeContent();
         this.#closeOvers();
         const windows = [this.#screen, this.#tools, this.#panel];

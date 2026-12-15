@@ -3,6 +3,7 @@
  * the scrolling. The logic of Control itself is checked without a browser in tests/*.test.js.
  */
 import { test, expect } from '@playwright/test';
+import zlib from 'node:zlib';
 
 const inBox = [80, 80];
 const inText = [180, 280];
@@ -1062,6 +1063,82 @@ test.describe('with the mouse', () => {
         await hold(1, 0);
         await page.mouse.up({ button: 'right' });
         expect(await state()).toMatchObject({ x: 20, snap: true });
+        expect(errors).toEqual([]);
+    });
+    test('an image chosen on the computer: kept in the project, drawn in the editor and in the program; too heavy, refused', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        /** A PNG file of one colour, written here: the file the user would choose. */
+        const png = (side, [red, green, blue]) => {
+            const crc = bytes => { let c = ~0; for(const byte of bytes){ c ^= byte; for(let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return ~c >>> 0; };
+            const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]), head = Buffer.alloc(4), tail = Buffer.alloc(4); head.writeUInt32BE(data.length); tail.writeUInt32BE(crc(body)); return Buffer.concat([head, body, tail]); };
+            const header = Buffer.alloc(13);
+            header.writeUInt32BE(side, 0); header.writeUInt32BE(side, 4); header.set([8, 2, 0, 0, 0], 8);
+            const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array.from({ length: side }, () => Buffer.from([red, green, blue])))]);
+            return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array.from({ length: side }, () => row)))), chunk('IEND', Buffer.alloc(0))]);
+        };
+        await page.goto('/examples/editor.html');
+        // The colour of the canvas near the top of the button "play": its image, whole and centred, is there.
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const { storage } = await import('/browser.js');
+            const screen = Core.controls.filter(c => c.id === 'screen').at(-1);
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined) return null;
+            const play = screen.find('play');
+            const ratio = screen.paint.context.canvas.width / screen.size.width;
+            const colour = [...screen.paint.context.getImageData(Math.round((play.absolute.x + 48) * ratio), Math.round((play.absolute.y + 4) * ratio), 1, 1).data].slice(0, 3);
+            const list = Core.controls.find(c => c.id === 'properties')?.find('p-image') ?? null;
+            return { title: screen.title, image: play.image, colour, status: tools === undefined ? null : tools.find('status').text, selected: Core.selection === null ? null : Core.selection.id,
+                list: list === null ? null : [list.items, list.selectedIndex], kept: Object.keys(storage.get('control-demo-screen')?.images ?? {}) };
+        });
+        const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.filter(c => c.id === window).at(-1).find(id);
+            return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
+        }, [window, id, dx, dy]);
+        /** Opens the list of the line "image" and clicks its row "Choose a file…", the second when the project has no image yet. */
+        const choose = async row => {
+            const [x, y] = await at('properties', 'p-image');
+            await page.mouse.click(x, y);
+            const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.mouse.click(x, y + 24 * (row + 1))]);
+            return chooser;
+        };
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        await page.mouse.click(...await at('screen', 'play'));
+        await expect.poll(async () => (await state()).list).toEqual([['(none)', 'Choose a file…', 'Type an address…'], 0]);
+
+        // Too heavy: refused, and said.
+        const heavy = await choose(1);
+        await heavy.setFiles({ name: 'heavy.png', mimeType: 'image/png', buffer: Buffer.concat([png(8, [0, 0, 255]), Buffer.alloc(600000)]) });
+        await expect.poll(async () => (await state()).status).toMatch(/^The image is too large:\n\d+ KB, 500 KB at most\.$/);
+        expect(await state()).toMatchObject({ image: '', list: [['(none)', 'Choose a file…', 'Type an address…'], 0] });
+
+        // A small red image: in the project, on the button, in the list.
+        const chooser = await choose(1);
+        await chooser.setFiles({ name: 'red.png', mimeType: 'image/png', buffer: png(8, [255, 0, 0]) });
+        await expect.poll(async () => (await state()).image).toBe('red.png');
+        expect(await state()).toMatchObject({ selected: 'play', status: 'Added the image\n"red.png".', list: [['(none)', 'red.png', 'Choose a file…', 'Type an address…'], 1] });
+        await expect.poll(async () => (await state()).colour).toEqual([255, 0, 0]);
+        await page.mouse.click(...await at('tools', 'save'));
+        expect(await state()).toMatchObject({ status: 'Saved.', kept: ['red.png'] });
+
+        // The program, at another visit: the image came with the project.
+        await page.goto('/examples/screen.html');
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        expect((await state()).image).toBe('red.png');
+        await expect.poll(async () => (await state()).colour).toEqual([255, 0, 0]);
+        // And the editor, at another visit: it is still in the list.
+        await page.goto('/examples/editor.html');
+        await expect.poll(async () => (await state())?.title).toBe('Screen');
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        await page.mouse.click(...await at('screen', 'play'));
+        await expect.poll(async () => (await state()).list).toEqual([['(none)', 'red.png', 'Choose a file…', 'Type an address…'], 1]);
+        // The mouse leaves the button: over it, a tint is drawn on the image.
+        await page.mouse.move(5, 5);
+        await expect.poll(async () => (await state()).colour).toEqual([255, 0, 0]);
         expect(errors).toEqual([]);
     });
     test('an image: loaded from its address and drawn in its rectangle, in the editor and in the program', async ({ page, hasTouch }) => {
