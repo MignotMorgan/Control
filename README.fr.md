@@ -723,6 +723,9 @@ Core.values.keep(storage, 'my-game-values');             // gardées dans le nav
 - Le contrôle et la valeur sont comparés une fois par image, dans `update()` : l'un suit l'autre à l'image
   suivante. Une valeur prise ainsi ne lève pas d'événement `change` : les actions répondent à l'utilisateur, pas
   au programme.
+- Un écran ouvert par `Screens` n'attend pas sa première image : ses contrôles prennent et donnent leurs valeurs
+  tout de suite ; `onOpen` les trouve donc déjà, et un écran quitté aussitôt a donné les siennes. Pour une
+  fenêtre créée autrement : `window.followValues()`.
 - Un contrôle à vous y prend part en disant laquelle de ses propriétés est sa valeur : `valueKey = 'value'`
   dans sa classe (la jauge de la démo). `shownValue()` et `showValue(value)` sont à redéfinir pour plus qu'une
   propriété.

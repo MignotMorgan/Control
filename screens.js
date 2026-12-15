@@ -29,8 +29,9 @@
  *   - closeAll()        : closes every screen.
  *   - current, window   : the name of the screen in front and its window; null when there is none.
  *   - stack (read-only) : the names of the screens that are shown, from the one behind to the one in front.
- *   - onOpen(name, window) : to override; called when a screen has just been opened: fill it with the values of
- *                         the game here.
+ *   - onOpen(name, window) : to override; called when a screen has just been opened, once its controls have
+ *                         taken and given the values of the program they show (values.js). Fill it with
+ *                         the rest of the game here.
  *
  *     Actions.register('openOver', (control, value) => screens.openOver(value));   // "Pause", "Quit?"
  *     Actions.register('closeScreen', () => screens.close());                      // "Resume", "No"
@@ -104,6 +105,8 @@ export class Screens {
             window.dispose();
             throw new TypeError('Screens.' + method + '("' + name + '"): this screen is not a window');
         }
+        // Its controls take the values of the program they show, or give what was drawn, before onOpen and the first frame.
+        window.followValues();
         return window;
     }
     open(name){

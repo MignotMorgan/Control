@@ -198,3 +198,43 @@ describe('Screens: a screen over another', () => {
         assert.deepEqual(screens.stack, ['menu']);
     });
 });
+
+describe('Screens: the values of the program, as soon as a screen opens', () => {
+    /** A project whose two screens each hold a box that shows a value. */
+    function valued(){
+        scene();
+        for(const [entry, name, checked] of [[project.screens[0], 'sound', true], [project.screens[1], 'music', false]])
+            Object.assign(entry.screen.control.children[1], { shows: name, checked });
+        screens.load(project);
+    }
+    it('a screen gives what was drawn when it opens, without waiting for a frame: left at once, it has given it', () => {
+        valued();
+        const seen = [];
+        screens.onOpen = (name, window) => seen.push([name, Core.values.toJSON()]);
+        screens.open('menu');
+        assert.deepEqual(Core.values.toJSON(), { sound: true });
+        // No frame between the two: the first screen is left before it was ever updated.
+        screens.open('options');
+        assert.deepEqual(Core.values.toJSON(), { sound: true, music: false });
+        assert.deepEqual(seen, [['menu', { sound: true }], ['options', { sound: true, music: false }]], 'onOpen already finds them');
+    });
+    it('a screen takes the values there are when it opens, before its first frame; so does a screen over another', () => {
+        valued();
+        Core.values.set('sound', false);
+        Core.values.set('music', true);
+        assert.equal(screens.open('menu').find('box').checked, false);
+        assert.equal(screens.openOver('options').find('box').checked, true);
+        assert.deepEqual(Core.values.toJSON(), { sound: false, music: true });
+    });
+    it('followValues() does it for any control and what it contains; a frame later changes nothing more', () => {
+        valued();
+        const window = Controls.fromJSON(project.screens[0].screen);
+        assert.deepEqual(Core.values.toJSON(), {}, 'created outside Screens: at its first frame');
+        window.followValues();
+        assert.deepEqual(Core.values.toJSON(), { sound: true });
+        const told = [];
+        Core.values.on(name => told.push(name));
+        dispatcher.frame();
+        assert.deepEqual(told, []);
+    });
+});

@@ -710,6 +710,9 @@ Core.values.keep(storage, 'my-game-values');             // kept in the browser,
   the value the game starts with. A value of another kind than the control's (a text for a check box) is not taken.
 - The control and the value are compared once per frame, in `update()`: one follows the other at the next frame.
   A value taken that way raises no `change` event: actions answer the user, not the program.
+- A screen opened by `Screens` does not wait for its first frame: its controls take and give their values at
+  once, so `onOpen` already finds them, and a screen left at once has given its own. For a window created
+  otherwise: `window.followValues()`.
 - A control of yours takes part by saying which of its properties is its value:
   `valueKey = 'value'` in its class (the gauge of the demo). `shownValue()` and `showValue(value)` are to
   override for more than a property.

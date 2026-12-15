@@ -270,6 +270,8 @@ export class ScreenEditor {
         // the trial ends on is left as it was drawn.
         const back = this.#returnTo;
         this.#returnTo = null;
+        // The values of the trial are forgotten first: the screen that comes back must not take them.
+        if(value !== true && was) values.clear();
         if(value !== true && back !== null && back !== this.#entry.name && this.screens.includes(back)) this.showScreen(back);
         else if(value !== true && was) this.#showEntry();
         if(value !== true && was){
@@ -279,7 +281,10 @@ export class ScreenEditor {
         }
         this.#desktop.editing = value !== true;
         this.#trial.checked = value === true;
-        if(value === true) this.#desktop.selection = null;
+        if(value === true){
+            this.#desktop.selection = null;
+            this.#screen.followValues();
+        }
         this.say(value === true ? "In use: the controls work." : "Edited: a click selects.");
     }
     /** Writes a word in the status line of the tools. */
@@ -322,6 +327,8 @@ export class ScreenEditor {
         window.selecting = true;
         this.#prepare(window);
         this.#desktop.selection = null;
+        // Tried, a screen that opens takes and gives its values at once, as in the program (screens.js).
+        if(this.trying) window.followValues();
     }
     #blank(){
         const window = new this.#WindowFactory(this.#desktop).create(270, 20, 460, 340);
@@ -534,6 +541,7 @@ export class ScreenEditor {
         const under = this.#overs.at(-1)?.window ?? this.#screen;
         const window = Controls.fromJSON(JSON.parse(entry.history[entry.position]), desktop);
         window.id = 'over';
+        if(this.trying) window.followValues();
         // The screen behind waits: a shade over it takes the mouse, and a click no longer brings it in front. The
         // tools stay within reach, to end the trial: the window in front is not modal here.
         const pane = put(under, new Factory(desktop), [0, 0, under.size.width - under.border.left - under.border.right, under.size.height - under.border.top - under.border.bottom, 0], { owned: true, canFocus: false, canMove: true });

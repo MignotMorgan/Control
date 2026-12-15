@@ -154,6 +154,15 @@ export class Control {
             this.#shown.stored = mine;
         }
     }
+    /**
+     * Now, without waiting for the next frame: this control and all it contains take the values they show, or give
+     * what was drawn. A screen calls it when it opens (screens.js), so that a screen left before its first frame
+     * has given its values all the same.
+     */
+    followValues(){
+        this.#follow();
+        for(const child of this.children.slice()) child.followValues();
+    }
     update(){ 
         this.#follow();
         this.tick();

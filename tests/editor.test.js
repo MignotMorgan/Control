@@ -1215,3 +1215,23 @@ describe('ScreenEditor: a control that is moved sticks to its neighbours', () =>
         assert.deepEqual([sound.inside.x, editor.snap.guides(editor.screen)], [20, []]);
     });
 });
+
+describe('ScreenEditor: tried, a screen gives its values as soon as it is shown', () => {
+    it('at the start of the trial and when the trial goes to another screen, without a frame; nothing while it is designed', () => {
+        scene();
+        select('sound');
+        type('p-shows', 'sound');
+        assert.deepEqual(Core.values.toJSON(), {});
+        editor.addScreen('second');
+        editor.add('checkBox');
+        type('p-shows', 'music');
+        editor.showScreen('main');
+        assert.deepEqual(Core.values.toJSON(), {}, 'designed: nothing follows');
+        editor.trying = true;
+        assert.deepEqual(Core.values.toJSON(), { sound: false });
+        editor.openScreen('second');
+        assert.deepEqual(Core.values.toJSON(), { sound: false, music: false });
+        editor.trying = false;
+        assert.deepEqual([Core.values.toJSON(), editor.currentScreen], [{}, 'main']);
+    });
+});
