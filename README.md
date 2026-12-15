@@ -634,12 +634,16 @@ A game has a menu, its options, its credits. The editor keeps them together, eac
   "Choose a file…" and "Type an address…". "Choose a file…" asks for an image on the computer, puts it in
   the project under the name of its file and gives it to the selected control. The project carries it:
   `{ project: 1, screens: […], images: { 'logo.png': 'data:image/png;base64,…' } }`, so the file given by
-  "Export" is whole, and a program that reads it has nothing else to fetch.
+  "Export" is whole, and a program that reads it has nothing else to fetch. When the selected control shows an
+  image of the project, the list ends with "Remove the image…": the editor asks first, saying how many
+  controls show it, then takes it out. These controls, in every screen, show none any more; "Undo" gives each
+  screen its image name back, but not the image.
 
 | To | Do |
 |---|---|
 | add an image without the panel | `editor.addImage(name, source, size)`, or `await editor.chooseImage(control)` |
-| take one out of the project | `editor.removeImage(name)`; the controls that name it show nothing any more |
+| take one out of the project | `editor.removeImage(name)`; the controls that showed it, in every screen, show none any more |
+| know which controls show it | `editor.imageUses(name)`: `{ controls, screens }`, two numbers |
 | list them | `editor.images` |
 | accept heavier images | `new ScreenEditor({ maxImageSize: 2000000 })`; 500 000 bytes each by default |
 

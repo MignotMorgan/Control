@@ -1065,7 +1065,7 @@ test.describe('with the mouse', () => {
         expect(await state()).toMatchObject({ x: 20, snap: true });
         expect(errors).toEqual([]);
     });
-    test('an image chosen on the computer: kept in the project, drawn in the editor and in the program; too heavy, refused', async ({ page, hasTouch }) => {
+    test('an image chosen on the computer: kept in the project, drawn in the editor and in the program; too heavy, refused; removed after asking', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         const errors = [];
         page.on('pageerror', error => errors.push(String(error)));
@@ -1091,7 +1091,7 @@ test.describe('with the mouse', () => {
             const colour = [...screen.paint.context.getImageData(Math.round((play.absolute.x + 48) * ratio), Math.round((play.absolute.y + 4) * ratio), 1, 1).data].slice(0, 3);
             const list = Core.controls.find(c => c.id === 'properties')?.find('p-image') ?? null;
             return { title: screen.title, image: play.image, colour, status: tools === undefined ? null : tools.find('status').text, selected: Core.selection === null ? null : Core.selection.id,
-                list: list === null ? null : [list.items, list.selectedIndex], kept: Object.keys(storage.get('control-demo-screen')?.images ?? {}) };
+                list: list === null ? null : [list.items, list.selectedIndex], kept: Object.keys(storage.get('control-demo-screen')?.images ?? {}), modal: Core.modal === null ? null : Core.modal.text };
         });
         const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
             const { Core } = await import('/core.js');
@@ -1120,7 +1120,7 @@ test.describe('with the mouse', () => {
         const chooser = await choose(1);
         await chooser.setFiles({ name: 'red.png', mimeType: 'image/png', buffer: png(8, [255, 0, 0]) });
         await expect.poll(async () => (await state()).image).toBe('red.png');
-        expect(await state()).toMatchObject({ selected: 'play', status: 'Added the image\n"red.png".', list: [['(none)', 'red.png', 'Choose a file…', 'Type an address…'], 1] });
+        expect(await state()).toMatchObject({ selected: 'play', status: 'Added the image\n"red.png".', list: [['(none)', 'red.png', 'Choose a file…', 'Type an address…', 'Remove the image…'], 1] });
         await expect.poll(async () => (await state()).colour).toEqual([255, 0, 0]);
         await page.mouse.click(...await at('tools', 'save'));
         expect(await state()).toMatchObject({ status: 'Saved.', kept: ['red.png'] });
@@ -1135,10 +1135,31 @@ test.describe('with the mouse', () => {
         await expect.poll(async () => (await state())?.title).toBe('Screen');
         await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
         await page.mouse.click(...await at('screen', 'play'));
-        await expect.poll(async () => (await state()).list).toEqual([['(none)', 'red.png', 'Choose a file…', 'Type an address…'], 1]);
+        await expect.poll(async () => (await state()).list).toEqual([['(none)', 'red.png', 'Choose a file…', 'Type an address…', 'Remove the image…'], 1]);
         // The mouse leaves the button: over it, a tint is drawn on the image.
         await page.mouse.move(5, 5);
         await expect.poll(async () => (await state()).colour).toEqual([255, 0, 0]);
+
+        // Taken out of the project: asked first; Escape keeps it, Enter removes it.
+        const remove = async () => {
+            const [x, y] = await at('properties', 'p-image');
+            await page.mouse.click(x, y);
+            await page.mouse.click(x, y + 24 * 5);
+            await expect.poll(async () => (await state()).modal).toBe('Remove the image "red.png"?\n1 control in 1 screen will show none.\nThis cannot be undone.');
+        };
+        await remove();
+        await page.keyboard.press('Escape');
+        await expect.poll(async () => (await state()).modal).toBe(null);
+        expect(await state()).toMatchObject({ image: 'red.png', list: [['(none)', 'red.png', 'Choose a file…', 'Type an address…', 'Remove the image…'], 1] });
+        await remove();
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => (await state()).status).toBe('Removed the image\n"red.png".');
+        // The button shows none any more; what is saved has no image.
+        expect(await state()).toMatchObject({ modal: null, image: '', selected: 'play', list: [['(none)', 'Choose a file…', 'Type an address…'], 0] });
+        await page.mouse.move(5, 5);
+        await expect.poll(async () => (await state()).colour).not.toEqual([255, 0, 0]);
+        await page.mouse.click(...await at('tools', 'save'));
+        expect(await state()).toMatchObject({ status: 'Saved.', kept: [] });
         expect(errors).toEqual([]);
     });
     test('an image: loaded from its address and drawn in its rectangle, in the editor and in the program', async ({ page, hasTouch }) => {

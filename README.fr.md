@@ -643,12 +643,16 @@ Un jeu a un menu, ses options, ses crédits. L'éditeur les garde ensemble, chac
   « Choose a file… » et « Type an address… ». « Choose a file… » demande une image sur l'ordinateur, la range
   dans le projet sous le nom de son fichier et la donne au contrôle sélectionné. Le projet l'emporte :
   `{ project: 1, screens: […], images: { 'logo.png': 'data:image/png;base64,…' } }` ; le fichier donné par
-  « Export » est donc complet, et un programme qui le lit n'a rien d'autre à aller chercher.
+  « Export » est donc complet, et un programme qui le lit n'a rien d'autre à aller chercher. Quand le contrôle
+  sélectionné montre une image du projet, la liste finit par « Remove the image… » : l'éditeur demande
+  d'abord, en disant combien de contrôles la montrent, puis la retire. Ces contrôles, dans tous les écrans, n'en
+  montrent plus ; « Undo » rend à chaque écran le nom de l'image, mais pas l'image.
 
 | Pour | Faire |
 |---|---|
 | ajouter une image sans le panneau | `editor.addImage(name, source, size)`, ou `await editor.chooseImage(control)` |
-| en retirer une du projet | `editor.removeImage(name)` ; les contrôles qui la nomment ne montrent plus rien |
+| en retirer une du projet | `editor.removeImage(name)` ; les contrôles qui la montraient, dans tous les écrans, n'en montrent plus |
+| savoir quels contrôles la montrent | `editor.imageUses(name)` : `{ controls, screens }`, deux nombres |
 | les lister | `editor.images` |
 | accepter des images plus lourdes | `new ScreenEditor({ maxImageSize: 2000000 })` ; 500 000 octets chacune par défaut |
 

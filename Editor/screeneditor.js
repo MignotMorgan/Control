@@ -45,13 +45,17 @@
  * order(front), add(type, x, y, parent), show(window), written(), writtenProject(), record(), say(text), dispose(),
  * contentText(control), setContentText(text, control), editContent(control),
  * addScreen(name, json), showScreen(name), openScreen(name), openOver(name), closeScreen(), renameScreen(to, name),
- * removeScreen(name), moveScreen(by, name), addImage(name, source, size), chooseImage(control), removeImage(name);
+ * removeScreen(name), moveScreen(by, name), addImage(name, source, size), chooseImage(control), removeImage(name), imageUses(name);
  * and read: screen, selection, tools, panel, contentWindow, types, trying (get/set), canUndo, canRedo, screens,
  * currentScreen, images, snap.
  *
  * THE IMAGES OF THE PROJECT: an image chosen on the computer is kept in the project, under the name of its file,
  * as the image itself ("data:image/…"): writtenProject() gives { project, screens, images: { name: source } }.
  * The line "image" of the panel lists them. An image heavier than maxImageSize (an option, 500 000 bytes) is refused.
+ * The same line takes the image of the selected control out of the project ("Remove the image…"), after
+ * asking, since it is not undone. The controls that showed it, in every screen, show none any more (a name the
+ * project no longer has would be taken for the address of a file): each of these screens gets one more state, which
+ * can be undone. imageUses(name) counts them.
  *
  * THE PROJECT. "Save", "Open", "Export" and "Import" keep and read all the screens together:
  * { project: 1, screens: [{ name, screen }] }, which Screens (screens.js) shows in a program. A screen saved
@@ -112,6 +116,22 @@ const STARTS = {
 // What the editor sets on the controls to design them, and takes out of what it saves.
 const EDITOR_ONLY = ['canMove', 'canResize', 'canDrop'];
 const HISTORY = 50;                       // the states kept to undo
+/**
+ * The controls of this JSON (a screen, or a part of it) that show the image of this name: how many. With clear,
+ * they show none any more.
+ */
+function imageUsers(json, name, clear = false){
+    if(Array.isArray(json)) return json.reduce((sum, one) => sum + imageUsers(one, name, clear), 0);
+    if(json === null || typeof json !== 'object') return 0;
+    let own = 0;
+    if(typeof json.type === 'string' && json.image === name){
+        own = 1;
+        if(clear) json.image = "";
+    }
+    return own + Object.values(json).reduce((sum, one) => sum + imageUsers(one, name, clear), 0);
+}
+// The last choices of the line "image" of the panel.
+const CHOOSE_FILE = "Choose a file…", TYPE_ADDRESS = "Type an address…", REMOVE_IMAGE = "Remove the image…";
 const ROW = 28, NAME = 136, FIELD = 160;  // a line of the panel: its height, the width of the name and of the field
 const PLACE = ['x', 'y', 'width', 'height'];
 const SHORTCUTS = [["Ctrl+Z", 'undo'], ["Ctrl+Y", 'redo'], ["Ctrl+Shift+Z", 'redo'], ["Ctrl+C", 'copy'], ["Ctrl+V", 'paste'], ["Ctrl+D", 'duplicate']];
@@ -497,10 +517,21 @@ export class ScreenEditor {
         this.say((replaced ? 'Replaced the image\n"' : 'Added the image\n"') + name + '".');
         return name;
     }
-    /** Takes an image out of the project. The controls that name it show nothing any more. Returns false if there is none. */
+    /**
+     * Takes an image out of the project. The controls that showed it, in every screen, show none any more: one more
+     * state for each of these screens, which can be undone there. Returns false if there is none.
+     */
     removeImage(name){
         if(!this.#images.delete(name)){ this.say('No image is named\n"' + name + '".'); return false; }
         ThemeImages.forget(name);
+        if(this.#changed) this.record();
+        for(const entry of this.#entries){
+            const shown = entry === this.#entry && this.#screen !== null;
+            const json = shown ? this.written() : JSON.parse(entry.history[entry.position]);
+            if(imageUsers(json, name, true) === 0) continue;
+            this.#note(entry, JSON.stringify(json));
+            if(shown) this.#restore();
+        }
         this.#refresh(true);
         this.say('Removed the image\n"' + name + '".');
         return true;
@@ -521,6 +552,28 @@ export class ScreenEditor {
         }
         return name;
     }
+    /**
+     * The controls that show this image of the project, in all its screens: { controls, screens }, two numbers.
+     * Only what the screens name is seen: not an image a program gives a control itself.
+     */
+    imageUses(name){
+        let controls = 0, screens = 0;
+        for(const screen of this.writtenProject().screens){
+            const found = imageUsers(screen.screen, name);
+            controls += found;
+            if(found > 0) screens++;
+        }
+        return { controls, screens };
+    }
+    /** The line "image", choice "Remove the image…": asks first, since it is not undone. */
+    async #askRemoveImage(name){
+        const { controls, screens } = this.imageUses(name);
+        const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+        const uses = controls === 0 ? "No control shows it." : plural(controls, "control") + " in " + plural(screens, "screen") + " will show none.";
+        const sure = await Dialog.confirm('Remove the image "' + name + '"?\n' + uses + "\nThis cannot be undone.", { title: "Remove", factory: new this.#DialogFactory(this.#desktop) });
+        if(this.#disposed || sure !== true) return false;
+        return this.removeImage(name);
+    }
     /** The line "image", choice "Type an address…": asks the address in a box. */
     async #askAddress(control){
         const answer = await Dialog.prompt("The address of the image:", { title: "Image", value: control.image ?? "", factory: new this.#DialogFactory(this.#desktop) });
@@ -529,11 +582,14 @@ export class ScreenEditor {
         this.#refresh(true);
         return true;
     }
-    /** The choices of a line "image": none, the images of the project, the address the control has if it is not one of them, then where to get another. */
+    /**
+     * The choices of a line "image": none, the images of the project, the address the control has if it is not one
+     * of them, then where to get another, and, if the control shows an image of the project, taking it out.
+     */
     #imageChoices(control){
         const current = control.writeState().image ?? "";
         const names = this.images;
-        return ["(none)", ...names, ...(current !== "" && !names.includes(current) ? [current] : []), "Choose a file…", "Type an address…"];
+        return ["(none)", ...names, ...(current !== "" && !names.includes(current) ? [current] : []), CHOOSE_FILE, TYPE_ADDRESS, ...(names.includes(current) ? [REMOVE_IMAGE] : [])];
     }
 
     // --- The screens of the project ---
@@ -1122,9 +1178,10 @@ export class ScreenEditor {
                 editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, items: this.#imageChoices(control) });
                 editor.onChange = () => {
                     const items = editor.items, index = editor.selectedIndex;
-                    // The two last ones get an image from elsewhere; the list shows again what the control has meanwhile.
-                    if(index === items.length - 2) this.chooseImage(control);
-                    else if(index === items.length - 1) this.#askAddress(control);
+                    // The last ones get an image from elsewhere, or take it out; the list shows again what the control has meanwhile.
+                    if(items[index] === CHOOSE_FILE) this.chooseImage(control);
+                    else if(items[index] === TYPE_ADDRESS) this.#askAddress(control);
+                    else if(items[index] === REMOVE_IMAGE) this.#askRemoveImage(control.writeState().image);
                     else if(index >= 0) this.#apply(control, key, index === 0 ? "" : items[index]);
                     this.#refresh(true);
                 };

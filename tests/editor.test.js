@@ -1307,7 +1307,7 @@ describe('ScreenEditor: the images of the project', () => {
         await settle();
         assert.deepEqual(asked, [['image/*', { dataURL: true }]]);
         assert.deepEqual([play.image, editor.images, editor.writtenProject().images], ['hero.png', ['hero.png'], { 'hero.png': PNG }]);
-        assert.deepEqual([line('p-image').items, line('p-image').selectedIndex], [['(none)', 'hero.png', 'Choose a file…', 'Type an address…'], 1]);
+        assert.deepEqual([line('p-image').items, line('p-image').selectedIndex], [['(none)', 'hero.png', 'Choose a file…', 'Type an address…', 'Remove the image…'], 1]);
         // It is one step to undo for the control; the image stays in the project.
         editor.undo();
         assert.deepEqual([Core.selection.image, editor.images], ['', ['hero.png']]);
@@ -1326,15 +1326,64 @@ describe('ScreenEditor: the images of the project', () => {
         scene({ files: picked.files });
         assert.deepEqual([await editor.chooseImage(), editor.images], ['logo.png', ['logo.png']]);
     });
-    it('removeImage takes it out of the project; the control still names it, and the list shows that name', () => {
+    it('removeImage takes it out of the project; the control that showed it shows none, which can be undone', () => {
         scene();
         editor.addImage('logo.png', PNG);
         const play = select('play');
         line('p-image').selectedIndex = 1;
         line('p-image').notify('change');
         assert.deepEqual([editor.removeImage('logo.png'), status(), editor.images, 'images' in editor.writtenProject()], [true, 'Removed the image\n"logo.png".', [], false]);
-        assert.deepEqual([play.image, line('p-image').items, line('p-image').selectedIndex], ['logo.png', ['(none)', 'logo.png', 'Choose a file…', 'Type an address…'], 1]);
+        // The screen is shown again from its new state: the button is a new one, still selected.
+        assert.deepEqual([Core.selection.id, Core.selection === play, Core.selection.image, line('p-image').items, line('p-image').selectedIndex], ['play', false, '', ['(none)', 'Choose a file…', 'Type an address…'], 0]);
+        assert.equal(editor.written().control.children[0].image, undefined);
+        // Undone: the control names it again, as an address, since the project has it no more.
+        editor.undo();
+        assert.deepEqual([Core.selection.id, Core.selection.image, line('p-image').items], ['play', 'logo.png', ['(none)', 'logo.png', 'Choose a file…', 'Type an address…']]);
         assert.deepEqual([editor.removeImage('logo.png'), status()], [false, 'No image is named\n"logo.png".']);
+    });
+    it('imageUses counts the controls that show an image of the project, in every screen', () => {
+        scene();
+        editor.addImage('logo.png', PNG);
+        assert.deepEqual(editor.imageUses('logo.png'), { controls: 0, screens: 0 });
+        select('play');
+        line('p-image').selectedIndex = 1;
+        line('p-image').notify('change');
+        editor.add('image', 200, 150).image = 'logo.png';
+        editor.record();
+        // Another screen: its window shows it as background.
+        editor.addScreen('options');
+        editor.screen.image = 'logo.png';
+        editor.record();
+        assert.deepEqual([editor.imageUses('logo.png'), editor.imageUses('other.png')], [{ controls: 3, screens: 2 }, { controls: 0, screens: 0 }]);
+        // Removed: none shows it, in both screens; each can undo it.
+        editor.removeImage('logo.png');
+        assert.deepEqual([editor.imageUses('logo.png'), editor.screen.image, editor.currentScreen], [{ controls: 0, screens: 0 }, '', 'options']);
+        editor.showScreen('main');
+        assert.deepEqual([editor.screen.find('play').image, editor.screen.children.at(-1).image], ['', '']);
+        editor.undo();
+        assert.deepEqual(editor.imageUses('logo.png'), { controls: 2, screens: 1 });
+    });
+    it('"Remove the image…" is offered for an image of the project; it asks first, then takes it out', async () => {
+        scene();
+        editor.addImage('logo.png', PNG);
+        const play = select('play');
+        assert.ok(!line('p-image').items.includes('Remove the image…'), 'not offered while the control shows no image of the project');
+        line('p-image').selectedIndex = 1;
+        line('p-image').notify('change');
+        assert.deepEqual(line('p-image').items, ['(none)', 'logo.png', 'Choose a file…', 'Type an address…', 'Remove the image…']);
+        const remove = () => { line('p-image').selectedIndex = 4; line('p-image').notify('change'); };
+        // Cancelled: nothing changes, and the list shows the image again.
+        remove();
+        assert.equal(Core.modal.text, 'Remove the image "logo.png"?\n1 control in 1 screen will show none.\nThis cannot be undone.');
+        Core.modal.answer(false);
+        await settle();
+        assert.deepEqual([editor.images, play.image, line('p-image').selectedIndex], [['logo.png'], 'logo.png', 1]);
+        // Accepted: out of the project, and the control shows none; it stays selected.
+        remove();
+        Core.modal.answer(true);
+        await settle();
+        assert.deepEqual([editor.images, status(), Core.selection.id, Core.selection.image, line('p-image').items, line('p-image').selectedIndex],
+            [[], 'Removed the image\n"logo.png".', 'play', '', ['(none)', 'Choose a file…', 'Type an address…'], 0]);
     });
     it('a project that is opened brings its images in place of those there were; one that cannot be read changes nothing', () => {
         scene();
