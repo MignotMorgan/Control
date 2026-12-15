@@ -2,6 +2,9 @@
   "name": "control",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test",
     "coverage": "node --test --experimental-test-coverage",

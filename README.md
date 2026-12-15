@@ -764,10 +764,11 @@ Core.values.keep(storage, 'my-game-values');             // kept in the browser,
 
 ## Test
 
-`npm test` checks the logic in a few seconds, without a browser and without installing anything.
+`npm test` checks the logic in a few seconds, without a browser and without installing anything. It needs
+Node 22 or later (`engines` in `package.json`): the versions of Node still maintained.
 
 `npm run test:browser` opens Control in Chromium, Firefox and WebKit (the engine of Safari), with
-[Playwright](https://playwright.dev). It needs Node 20 or later, and the tool and its browsers have to be
+[Playwright](https://playwright.dev). The tool and its browsers have to be
 installed once (more than a gigabyte):
 
 ```
@@ -775,7 +776,8 @@ npm install
 npx playwright install
 ```
 
-GitHub runs both on every push.
+GitHub runs both on every push: `npm test` on Windows, Linux and macOS with Node 22 and 24, the browsers on
+Linux. A newer push stops the checks of the one before, which then show as cancelled.
 
 ## Status
 

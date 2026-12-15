@@ -778,10 +778,11 @@ Core.values.keep(storage, 'my-game-values');             // gardées dans le nav
 
 ## Tester
 
-`npm test` vérifie la logique en quelques secondes, sans navigateur et sans rien installer.
+`npm test` vérifie la logique en quelques secondes, sans navigateur et sans rien installer. Il faut Node 22 ou
+plus (`engines` dans `package.json`) : les versions de Node encore maintenues.
 
 `npm run test:browser` ouvre Control dans Chromium, Firefox et WebKit (le moteur de Safari), avec
-[Playwright](https://playwright.dev). Il faut Node 20 ou plus, et installer une fois l'outil et ses navigateurs
+[Playwright](https://playwright.dev). Il faut installer une fois l'outil et ses navigateurs
 (plus d'un gigaoctet) :
 
 ```
@@ -789,7 +790,8 @@ npm install
 npx playwright install
 ```
 
-GitHub lance les deux à chaque envoi.
+GitHub lance les deux à chaque envoi : `npm test` sur Windows, Linux et macOS avec Node 22 et 24, les navigateurs
+sur Linux. Un nouvel envoi arrête les vérifications du précédent, qui s'affichent alors comme annulées.
 
 ## État du projet
 
