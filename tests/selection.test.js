@@ -6,6 +6,7 @@ import { Dispatcher } from '../dispatcher.js';
 import { Events } from '../events.js';
 import { Controls } from '../serialize.js';
 import { FactoryWindow } from '../Controls/controlwindow.js';
+import { nudge } from '../transformation.js';
 import { PaintRecorder, createForm, createControl, inside } from './helpers.js';
 
 class FactoryWindowRecorder extends FactoryWindow {
@@ -300,5 +301,139 @@ describe('The selection on screen and in a window', () => {
         click(win.inside.x + win.border.left + 30, win.inside.y + win.border.top + 30);
         assert.deepEqual([Core.selection, pressed], [button, 0]);
         assert.equal(Core.controls.at(-1), win, 'the window comes to the front');
+    });
+});
+
+describe('Several controls selected together', () => {
+    // second is beside child in panel, at (150, 30), 100 × 50: its corner is at (290, 120).
+    let second;
+    const SECOND = [330, 140];
+    function group(){
+        scene();
+        second = createControl(panel, 'second', 150, 30, 100, 50, { canMove: true });
+        second.events.on('select', () => calls.push('second select'));
+        second.events.on('deselect', () => calls.push('second deselect'));
+    }
+    /** A click with Ctrl held down (or Cmd: meta). */
+    function ctrlClick(x, y, key = 'ctrl'){
+        dispatcher.keyDown(keys(key === 'ctrl' ? 'Control' : 'Meta', { [key]: true }));
+        click(x, y);
+        dispatcher.keyUp(keys(key === 'ctrl' ? 'Control' : 'Meta'));
+    }
+    it('Ctrl+click adds a control to the selection, or takes it out; the last one added is the main one', () => {
+        group();
+        const told = [];
+        Core.events.on('select', (desktop, control, before) => told.push([control && control.id, before && before.id]));
+        click(...CHILD);
+        ctrlClick(...SECOND);
+        assert.deepEqual([Core.selected, Core.selection], [[child, second], second]);
+        assert.deepEqual(calls, ['child select', 'second select'], 'neither is used');
+        ctrlClick(...CHILD, 'meta');
+        assert.deepEqual([Core.selected, Core.selection], [[second], second]);
+        ctrlClick(...CHILD);
+        assert.deepEqual(Core.selected, [second, child]);
+        assert.deepEqual(told, [['child', null], ['second', 'child'], ['second', 'second'], ['child', 'second']]);
+        // A plain click selects one control alone again.
+        click(...SECOND);
+        assert.deepEqual([Core.selected, calls.at(-1)], [[second], 'child deselect']);
+        // Ctrl+click on the control that selects does nothing; with nothing selected, it starts a selection.
+        ctrlClick(...PANEL);
+        assert.deepEqual(Core.selected, [second, panel]);
+        Core.selection = null;
+        ctrlClick(...CHILD);
+        assert.deepEqual(Core.selected, [child]);
+    });
+    it('the window being designed is not added by Ctrl+click', () => {
+        group();
+        form.selecting = true;
+        click(...CHILD);
+        ctrlClick(form.absolute.x + 590, form.absolute.y + 390);
+        assert.deepEqual(Core.selected, [child]);
+    });
+    it('the code selects several at once; select() with the same list tells nothing; selection = one selects it alone', () => {
+        group();
+        Core.select([child, null, second, child]);
+        assert.deepEqual(Core.selected, [child, second]);
+        calls.length = 0;
+        Core.select([child, second]);
+        assert.deepEqual(calls, []);
+        Core.selection = child;
+        assert.deepEqual([Core.selected, calls], [[child], ['second deselect']]);
+        const copy = Core.selected;
+        copy.push(second);
+        assert.deepEqual(Core.selected, [child], 'selected is a copy');
+    });
+    it('the arrows move them all; each one is told move', () => {
+        group();
+        Core.select([child, second]);
+        const moves = [];
+        child.events.on('move', () => moves.push('child'));
+        second.events.on('move', () => moves.push('second'));
+        dispatcher.keyDown(keys('ArrowRight', { shift: true }));
+        dispatcher.keyDown(keys('ArrowDown'));
+        assert.deepEqual([inside(child), inside(second)], [[40, 31], [160, 31]]);
+        // The others follow the main one as soon as it is told move.
+        assert.deepEqual(moves, ['child', 'second', 'child', 'second']);
+        // Kept inside their parent, each one: the main one is stopped first.
+        for(let i = 0; i < 20; i++) dispatcher.keyDown(keys('ArrowRight', { shift: true }));
+        assert.deepEqual([inside(second).at(0), inside(child).at(0)], [180, 60]);
+    });
+    it('moved by the mouse, the others follow the main one; Escape puts them all back', () => {
+        group();
+        Core.select([child, second]);
+        // The right button on child: it becomes the main one, and the group stays.
+        dispatcher.pointerDown('right', ...CHILD);
+        assert.deepEqual(Core.selected, [second, child]);
+        dispatcher.pointerMove(210, 145, 2);
+        assert.deepEqual([inside(child), inside(second)], [[40, 35], [160, 35]]);
+        dispatcher.keyDown(keys('Escape'));
+        dispatcher.pointerUp('right', 210, 145);
+        assert.deepEqual([inside(child), inside(second)], [[30, 30], [150, 30]]);
+        // On a control that is not selected, the right button selects it alone.
+        dispatcher.pointerDown('right', ...PANEL);
+        dispatcher.pointerUp('right', ...PANEL);
+        assert.deepEqual(Core.selected, [panel]);
+    });
+    it('a control inside another one selected with it moves with it, not twice; in use, the others do not follow', () => {
+        group();
+        child.canMove = false;
+        panel.canMove = true;
+        panel.selecting = false;
+        form.selecting = true;
+        Core.select([child, panel]);
+        // child is the one that cannot move; the main one is panel.
+        dispatcher.keyDown(keys('ArrowRight'));
+        assert.deepEqual([inside(panel), inside(child)], [[21, 20], [30, 30]]);
+        Core.select([panel, second]);
+        Core.editing = false;
+        nudge(second, 5, 0);
+        assert.deepEqual([inside(panel), inside(second)], [[21, 20], [155, 30]]);
+    });
+    it('Delete removes them all, each one asked first; one kept by its listener stays selected', () => {
+        group();
+        Core.select([child, second]);
+        const told = [];
+        Core.events.on('remove', (desktop, control, event) => { told.push(control.id); if(control === second) event.cancel = true; });
+        dispatcher.keyDown(keys('Delete'));
+        assert.deepEqual([told, panel.children.includes(child), panel.children.includes(second), Core.selected], [['child', 'second'], false, true, [second]]);
+        // A control inside another one is removed with it, and asked nothing.
+        told.length = 0;
+        Core.select([child, panel]);
+        Core.select([second, panel]);
+        dispatcher.keyDown(keys('Delete'));
+        assert.deepEqual([told, form.children.includes(panel), Core.selected], [['panel'], false, []]);
+    });
+    it('each one is outlined; removing one keeps the others; reset forgets them all', () => {
+        group();
+        Core.select([child, second]);
+        form.paint.calls.length = 0;
+        form.drawing.execute();
+        const outline = form.paint.named('strokeRectangle').filter(call => call[4] === form.theme.control.accent);
+        assert.deepEqual(outline, [[70.5, 70.5, 99, 49, form.theme.control.accent, 1], [190.5, 70.5, 99, 49, form.theme.control.accent, 1]]);
+        second.dispose();
+        assert.deepEqual(Core.selected, [child]);
+        Core.select([child, panel]);
+        Core.reset();
+        assert.deepEqual([Core.selected, Core.selection], [[], null]);
     });
 });

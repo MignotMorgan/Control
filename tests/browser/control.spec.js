@@ -398,6 +398,50 @@ test.describe('with the mouse', () => {
         expect(await state()).toEqual({ selected: null, focus: true, play: null, shown: null });
     });
 
+    test('the editor: Ctrl+click selects several controls; the arrows move them, Ctrl+C and Ctrl+V copy them, Delete removes them', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const panel = Core.controls.find(c => c.id === 'properties');
+            if(screen === undefined || panel === undefined) return null;
+            const nothing = panel.find('nothing');
+            return { selected: Core.selected.map(c => c.id), ids: screen.children.map(c => c.id),
+                places: Object.fromEntries(screen.children.map(c => [c.id, [c.inside.x, c.inside.y]])), panel: nothing === null ? null : nothing.text };
+        });
+        // The middle of a control of the screen, in the page.
+        const at = id => page.evaluate(async id => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === 'screen').find(id);
+            return [control.absolute.x + control.form.inside.x + 10, control.absolute.y + control.form.inside.y + control.size.height / 2];
+        }, id);
+        await expect.poll(async () => (await state())?.ids.length).toBeGreaterThan(1);
+        const [first, second] = (await state()).ids;
+        const before = (await state()).places;
+        await page.mouse.click(...await at(first));
+        await page.keyboard.down('Control');
+        await page.mouse.click(...await at(second));
+        await page.keyboard.up('Control');
+        await expect.poll(async () => (await state()).selected).toEqual([first, second]);
+        expect((await state()).panel).toMatch(/^2 controls are selected\./);
+        await page.keyboard.press('Shift+ArrowRight');
+        const moved = (await state()).places;
+        expect([moved[first], moved[second]]).toEqual([[before[first][0] + 10, before[first][1]], [before[second][0] + 10, before[second][1]]]);
+        await page.keyboard.press('Control+C');
+        await page.keyboard.press('Control+V');
+        await expect.poll(async () => (await state()).selected.length).toBe(2);
+        const pasted = await state();
+        expect(pasted.ids.length).toBe(Object.keys(before).length + 2);
+        expect(pasted.selected.every(id => id !== first && id !== second)).toBe(true);
+        await page.keyboard.press('Delete');
+        await expect.poll(async () => (await state()).ids).toEqual(Object.keys(before));
+        await page.keyboard.press('Control+Z');
+        await expect.poll(async () => (await state()).ids.length).toBe(Object.keys(before).length + 2);
+        expect(errors).toEqual([]);
+    });
     test('the editor: the palette adds every type, a type is dragged onto the screen, a property is typed', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         const errors = [];

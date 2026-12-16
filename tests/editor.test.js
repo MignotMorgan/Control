@@ -343,6 +343,88 @@ describe('ScreenEditor: undo and redo', () => {
     });
 });
 
+describe('ScreenEditor: several controls selected together', () => {
+    const both = () => { Core.select([editor.screen.find('play'), editor.screen.find('sound')]); };
+    const chosen = () => editor.selected.map(control => control.id);
+    const place = id => [editor.screen.find(id).inside.x, editor.screen.find(id).inside.y];
+    it('the panel says how many; with one again, it shows its lines', () => {
+        scene();
+        both();
+        assert.deepEqual([chosen(), editor.selection.id, line('nothing').text], [['play', 'sound'], 'sound', '2 controls are selected.\nThe arrows, Delete, Copy and the\norder act on all of them.']);
+        assert.equal(line('p-id'), null);
+        select('play');
+        assert.deepEqual([line('nothing'), line('p-id').text], [null, 'play']);
+    });
+    it('copy and paste take them all, at the same distances, and select the copies: one state to undo', () => {
+        scene();
+        both();
+        assert.deepEqual([editor.copy(), status()], [true, 'Copied 2 controls.']);
+        const first = editor.paste();
+        assert.deepEqual([first.id, ids(), chosen(), status()], ['button1', ['play', 'sound', 'button1', 'checkBox1'], ['button1', 'checkBox1'], 'Pasted 2 controls.']);
+        assert.deepEqual([place('button1'), place('checkBox1')], [[36, 76], [36, 126]]);
+        editor.paste();
+        assert.deepEqual([chosen(), place('button2'), place('checkBox2')], [['button2', 'checkBox2'], [52, 92], [52, 142]]);
+        editor.undo();
+        assert.deepEqual(ids(), ['play', 'sound', 'button1', 'checkBox1']);
+        // In another screen too.
+        editor.addScreen('options');
+        editor.paste();
+        assert.deepEqual(ids(), ['button1', 'checkBox1']);
+    });
+    it('duplicate: a copy of each one beside it, in its own parent', () => {
+        scene();
+        const panel = editor.add('control', 200, 150);
+        panel.resize.to(240, 120);
+        const label = editor.add('label', 10, 10, panel);
+        Core.select([editor.screen.find('play'), label]);
+        editor.duplicate();
+        assert.deepEqual([chosen(), status(), editor.screen.find('button1').parent === editor.screen, editor.screen.find('label2').parent === panel], [['button1', 'label2'], 'Duplicated 2 controls.', true, true]);
+        assert.deepEqual(place('label2'), [26, 26]);
+    });
+    it('a control inside another one selected with it is copied with it, not twice', () => {
+        scene();
+        const panel = editor.add('control', 200, 150);
+        const label = editor.add('label', 10, 10, panel);
+        Core.select([label, panel]);
+        editor.copy();
+        assert.equal(status(), 'Copied control1.');
+        editor.paste();
+        assert.deepEqual([chosen(), editor.screen.find('control2').children.map(child => child.id)], [['control2'], ['label2']]);
+    });
+    it('the order: in front or behind, in the order they had', () => {
+        scene();
+        editor.add('label');
+        both();
+        assert.deepEqual([editor.order(true), ids(), status()], [true, ['label1', 'play', 'sound'], '2 controls are in front.']);
+        editor.order(false);
+        assert.deepEqual([ids(), status()], [['play', 'sound', 'label1'], '2 controls are behind.']);
+    });
+    it('moved by the arrows, removed by Delete: one state each; undo and redo keep them selected', () => {
+        scene();
+        both();
+        dispatcher.keyDown(keys('ArrowRight', { shift: true }));
+        assert.deepEqual([place('play'), place('sound')], [[30, 60], [30, 110]]);
+        editor.panel.update();
+        editor.undo();
+        assert.deepEqual([place('play'), place('sound'), chosen()], [[20, 60], [20, 110], ['play', 'sound']]);
+        editor.redo();
+        assert.deepEqual([place('play'), chosen()], [[30, 60], ['play', 'sound']]);
+        dispatcher.keyDown(keys('Delete'));
+        assert.deepEqual([ids(), chosen()], [[], []]);
+        editor.panel.update();
+        editor.undo();
+        assert.deepEqual(ids(), ['play', 'sound']);
+    });
+    it('the screen itself is never removed with them; nothing chosen, nothing is done', () => {
+        scene();
+        Core.select([editor.screen, editor.screen.find('play')]);
+        dispatcher.keyDown(keys('Delete'));
+        assert.deepEqual(ids(), ['play', 'sound']);
+        select('screen');
+        assert.deepEqual([editor.copy(), editor.duplicate(), editor.order(true), status()], [false, null, false, 'Select a control of the screen first.']);
+    });
+});
+
 describe('ScreenEditor: copy, paste, duplicate, order', () => {
     it('duplicate: a copy beside the control, with a new id and the same settings', () => {
         scene();

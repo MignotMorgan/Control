@@ -1,4 +1,4 @@
-import { Core } from './core.js';
+import { Core, Desktop } from './core.js';
 import { byUser, putBack, nudge } from './transformation.js';
 
 /**
@@ -235,7 +235,8 @@ export class Dispatcher {
 
     /**
      * What this key does to the selected control, or null: the arrows move it by one pixel (ten with Shift) if it
-     * can be moved, Delete removes it unless a listener of remove refuses, Escape selects nothing. Only while the
+     * can be moved (the others selected with it follow), Delete removes them unless a listener of remove refuses,
+     * Escape selects nothing. Only while the
      * desktop is edited, no control has the focus, and no gesture is in progress.
      */
     #selectionKey(keys){
@@ -250,12 +251,16 @@ export class Dispatcher {
             case 'ArrowUp': return selected.canMove ? () => nudge(selected, 0, -step) : null;
             case 'ArrowDown': return selected.canMove ? () => nudge(selected, 0, step) : null;
             case 'Escape': return keys.shift ? null : () => { desktop.selection = null; };
+            // With several controls selected, each one is asked, and those that contain another one are removed with it.
             case 'Delete': return keys.shift ? null : () => {
-                const event = { cancel: false };
-                if(selected.hears('remove')) selected.notify('remove', event);
-                desktop.events.emit('remove', selected, event);
-                // A listener may already have removed it, or selected another one.
-                if(event.cancel !== true && desktop.selection === selected) selected.dispose();
+                for(const control of Desktop.outermost(desktop.selected)){
+                    if(!desktop.selected.includes(control)) continue;
+                    const event = { cancel: false };
+                    if(control.hears('remove')) control.notify('remove', event);
+                    desktop.events.emit('remove', control, event);
+                    // A listener may already have removed it, or selected another one.
+                    if(event.cancel !== true && desktop.selected.includes(control)) control.dispose();
+                }
             };
             default: return null;
         }
@@ -703,6 +708,15 @@ export class Dispatcher {
             // once selected: its button would act in the middle of the design. The desktop in use tries it.
             this.#desktop.focus = null;
             if(selectable.form.raise) selectable.form.toFront();
+            // Ctrl+click (Cmd+click on a Mac) adds it to the selection, or takes it out. Not the window being designed:
+            // there, it does nothing.
+            const modifiers = this.#desktop.modifiers;
+            if(modifiers.ctrl || modifiers.meta){
+                if(selectable.form !== selectable) this.#desktop.toggleSelected(selectable);
+                mouse.leftControl = null;
+                mouse.swallowed = true;
+                return;
+            }
             this.#desktop.selection = selectable;
             // What the design needs to see of it: tabs show the page whose title is pressed.
             if(selectable.desktop === this.#desktop && this.#desktop.selection === selectable) selectable.mouse.designDown();
@@ -811,7 +825,10 @@ export class Dispatcher {
             if(selectable !== null){
                 this.#desktop.focus = null;
                 if(selectable.form.raise) selectable.form.toFront();
-                this.#desktop.selection = selectable;
+                // One of several selected controls stays with the others, and becomes the main one: they follow it.
+                const selected = this.#desktop.selected;
+                if(selected.length > 1 && selected.includes(selectable)) this.#desktop.select([...selected.filter(control => control !== selectable), selectable]);
+                else this.#desktop.selection = selectable;
             }
             else mousehover.control.focus();
             // The right button moves and resizes while the desktop is edited. Otherwise only a long press does, and only

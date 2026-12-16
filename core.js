@@ -1,6 +1,7 @@
 import { DragDropManager } from './dragdropmanager.js';
 import { Events } from './events.js';
 import { Values } from './values.js';
+import { nudge } from './transformation.js';
 
 // The initial state of a desktop: when it is created, and after reset().
 // middleControl: the control that received the press of the middle button; the drag and the release go to it.
@@ -88,23 +89,63 @@ export class Desktop {
      * selected control changes, and on('remove', (desktop, control, event) => …) before the Delete key removes it.
      */
     events = new Events(this);
-    #selection = null;
+    // The controls selected together, the main one last.
+    #selected = [];
     /**
-     * The control selected to be designed, or null. A left click selects a control inside a control whose
-     * selecting is true, while the desktop is edited; the code can select any control. The one that loses the
-     * selection tells deselect, the one that takes it tells select, then the desktop tells select.
-     * The selected control is outlined. While no control has the focus, the arrows move it, the Delete key removes
-     * it, and Escape selects nothing.
+     * The control selected to be designed, or null: the main one, when several are (selected). A left click selects
+     * a control inside a control whose selecting is true, while the desktop is edited; the code can select any
+     * control. Setting it selects this control alone. The one that loses the selection tells deselect, the one that
+     * takes it tells select, then the desktop tells select.
+     * The selected controls are outlined. While no control has the focus, the arrows move them, the Delete key
+     * removes them, and Escape selects nothing.
      */
-    get selection(){ return this.#selection; }
-    set selection(value){
-        const before = this.#selection;
-        if(value === undefined) value = null;
-        if(before === value) return;
-        this.#selection = value;
-        if(before !== null) before.notify('deselect');
-        if(this.#selection === value && value !== null) value.notify('select');
-        if(this.#selection === value) this.events.emit('select', value, before);
+    get selection(){ return this.#selected.at(-1) ?? null; }
+    set selection(value){ this.select(value === null || value === undefined ? [] : [value]); }
+    /**
+     * The controls selected together, the main one (selection) last: a copy. Ctrl+click (Cmd+click on a Mac) adds
+     * one, or takes it out, while the desktop is edited.
+     */
+    get selected(){ return this.#selected.slice(); }
+    /**
+     * Selects these controls together; the last one is the main one. While the desktop is edited, the others follow
+     * the main one when the user moves it. Those that leave the selection tell deselect, those that enter it tell
+     * select, then the desktop tells select, with the main control and the one before.
+     */
+    select(controls){
+        const list = [...new Set(controls.filter(control => control !== null && control !== undefined))];
+        const before = this.#selected, main = this.selection;
+        if(list.length === before.length && list.every((control, index) => control === before[index])) return;
+        this.#selected = list;
+        this.#follow(list.at(-1) ?? null, main);
+        for(const control of before) if(!this.#selected.includes(control)) control.notify('deselect');
+        for(const control of list) if(this.#selected.includes(control) && !before.includes(control)) control.notify('select');
+        if(this.#selected === list) this.events.emit('select', this.selection, main);
+    }
+    /** Ctrl+click: adds this control to the selection, as the main one, or takes it out if it is in. */
+    toggleSelected(control){
+        const list = this.#selected;
+        this.select(list.includes(control) ? list.filter(one => one !== control) : [...list, control]);
+    }
+    /** The others follow the main control when the user moves it, by the same distance. */
+    #following = null;
+    #followed = null;
+    #follow(main, before){
+        if(main === this.#followed) return;
+        if(this.#followed !== null) this.#followed.events.off('move', this.#following);
+        this.#followed = main;
+        if(main === null) return;
+        this.#following ??= (sender, from) => {
+            if(!this.editing || this.#selected.length < 2 || sender !== this.selection) return;
+            const dx = sender.inside.x - from.x, dy = sender.inside.y - from.y;
+            if(dx === 0 && dy === 0) return;
+            for(const control of Desktop.outermost(this.#selected))
+                if(control !== sender && control.canMove && !sender.lineage.isWithin(control) && !control.lineage.isWithin(sender)) nudge(control, dx, dy);
+        };
+        main.events.on('move', this.#following);
+    }
+    /** Of these controls, those that are inside none of the others: what moves, or is removed, for them all. */
+    static outermost(controls){
+        return controls.filter(control => !controls.some(other => other !== control && control.lineage.isWithin(other)));
     }
     #version = "1.0.0";
     #controls = [];
@@ -159,7 +200,8 @@ export class Desktop {
         this.dragDropManager.label = null;
         Object.assign(this.#transformation, initialTransformation());
         this.#focus = null;
-        this.#selection = null;
+        this.#selected = [];
+        this.#follow(null, null);
         this.shortcut = null;
         this.events.clear();
         this.popup = null;

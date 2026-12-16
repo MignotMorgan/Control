@@ -503,15 +503,18 @@ screen.selecting = true;                       // the controls of this window ar
 Core.events.on('select', (desktop, control, before) => panel.show(control));   // control is null when nothing is selected
 Core.events.on('remove', (desktop, control, event) => { if(control === screen) event.cancel = true; });
 Core.selection = screen.find('play');          // the code selects too, any control
+Core.select([screen.find('play'), screen.find('sound')]);   // several together; Core.selected lists them
 ```
 
 | What the user does | What happens |
 |---|---|
 | A left click on a control of the screen | it is selected and outlined; it is not pressed, and no control has the focus |
 | A second click on the selected control | nothing more: a control being designed is never used by a click |
+| Ctrl+click (Cmd+click on a Mac) | adds the control to the selection, or takes it out; the last one added is the main one (`selection`). On the window being designed, nothing |
 | The right button | selects too, then moves and resizes as it does in edit mode |
-| The arrows | move the selected control by one pixel, ten with Shift, if `canMove` is true |
-| Delete | tells `remove` with `{ cancel: false }`, then removes the control unless a listener refused |
+| The arrows | move the selected control by one pixel, ten with Shift, if `canMove` is true; the others selected with it follow |
+| The right button on one of several selected controls | it becomes the main one, and the others follow it while it moves |
+| Delete | tells `remove` with `{ cancel: false }`, then removes the control unless a listener refused; each selected control is asked |
 | Escape | selects nothing |
 
 - `selecting` is false by default: nothing changes for a program that does not set it. Only the controls inside the
@@ -520,6 +523,11 @@ Core.selection = screen.find('play');          // the code selects too, any cont
 - The keys act on the selection only while no control has the focus; a click elsewhere gives the keys back.
 - The control tells `select` and `deselect`; the desktop tells `select` and `remove` through `Core.events`.
 - `selecting` and the selection are not written in JSON.
+- Several selected controls: each one is outlined. A plain click, or `selection = control`, selects one alone
+  again. `select(list)` selects them together, the last one being the main one; `toggleSelected(control)` is
+  Ctrl+click. The others follow the main one only while the desktop is edited; a control inside another one
+  selected with it moves and goes with that one, not twice (`Desktop.outermost(list)`). A removed control leaves
+  the selection, the others stay.
 - In use (`editing` false), the mouse selects nothing: that is how a screen is tried.
 - A click does not bring a control in front of the others: their order is part of the design.
 - `Core.shortcut = keys => …` gives the program its own shortcuts (undo, copy): a function that returns what to do
@@ -546,7 +554,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   `setContentText(text, control)`, `editContent(control)`, `dispose()`; for the project: `addScreen(name, json)`,
   `showScreen(name)`, `openScreen(name)`, `openOver(name)`, `closeScreen()`, `renameScreen(to, name)`, `removeScreen(name)`,
   `moveScreen(by, name)`, `writtenProject()`; and
-  read: `screen`, `selection`, `trying`, `canUndo`, `canRedo`, `contentWindow`, `screens`, `currentScreen`.
+  read: `screen`, `selection`, `selected`, `trying`, `canUndo`, `canRedo`, `contentWindow`, `screens`, `currentScreen`.
 - `examples/editor.js` is what a program writes: a gauge of its own, six actions, the editor, and three screens
   for the first visit.
 
@@ -589,6 +597,12 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 - Undo and redo (Ctrl+Z, Ctrl+Y) keep up to 50 states of the screen, as JSON; copy, paste and duplicate (Ctrl+C,
   Ctrl+V, Ctrl+D) go through the JSON of the control; "To front" and "To back" change the order. On a Mac, Cmd
   does what Ctrl does.
+- **Several controls at once**: Ctrl+click adds a control to the selection (Cmd+click on a Mac). The panel then
+  says how many are selected, and changes nothing. The arrows, the right button, Delete, copy, paste, duplicate
+  and the order act on all of them, each gesture being one state to undo; undo and redo keep them selected. Pasted,
+  they keep their distances, in the parent of the main one; duplicated, each copy stays in the parent of its
+  control. Not there yet: a rectangle drawn with the mouse to select, aligning them, changing a value of them all
+  in the panel; with a finger, there is no Ctrl: one control at a time.
 - **The content is typed as a text**, one line for each element; "Apply" sets it, and it is one state to undo:
 
 | Control | The text | Example |
@@ -603,7 +617,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   one case where a click does more than select: a part `Mouse` says what with `designDown()`, empty by default.
 - In a table, a column keeps its width and its key when its title changes; a cell that is a number is kept as a
   number. To write `|` in a cell, or `=` and `|` in the text of a menu item: `\|` and `\=`.
-- What is not there: several controls selected at once; choosing a page by a click while editing; icons, check
+- What is not there: choosing a page by a click while editing; icons, check
   marks and faded items in the menus; the width of a column, typed.
 
 ### A project: several screens

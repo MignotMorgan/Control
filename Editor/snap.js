@@ -53,9 +53,11 @@ export class Snap {
         const [place, size, other, otherSize] = axis === 'x' ? ['x', 'width', 'y', 'height'] : ['y', 'height', 'x', 'width'];
         const [before, after, otherBefore, otherAfter] = axis === 'x' ? ['left', 'right', 'top', 'bottom'] : ['top', 'bottom', 'left', 'right'];
         const targets = [];
+        // The controls selected with it move with it: it does not stick to them.
+        const group = this.#desktop.selected;
         const add = (start, length, from, to) => { for(const at of [start, start + length / 2, start + length]) targets.push({ at, from, to }); };
         for(const child of parent.children){
-            if(child === control || child.owned || !child.visible) continue;
+            if(child === control || child.owned || !child.visible || group.includes(child)) continue;
             add(child.absolute[place], child.size[size], child.absolute[other], child.absolute[other] + child.size[otherSize]);
         }
         const inner = parent.absolute[place] + parent.border[before];

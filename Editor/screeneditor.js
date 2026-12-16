@@ -11,7 +11,9 @@
  *     dragged onto the screen, or chosen and added by "Add to the screen".
  *   - the screen being designed (selecting = true): a click selects a control; the arrows move it, the right
  *     button moves and resizes it, the Delete key removes it, Escape selects nothing. A click on the title of a
- *     tab also shows its page, to fill it.
+ *     tab also shows its page, to fill it. Ctrl+click (Cmd+click) adds a control to the selection: the arrows,
+ *     the right button, Delete, copy, paste, duplicate and the order then act on all of them (selected), and the
+ *     panel says how many there are.
  *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
  *     box, a list of texts. Enter, or leaving the field, applies it (readState). The lines "on click",
  *     "on change"… name the action an event calls (control.actions, actions.js); under each, "its value" is the
@@ -74,7 +76,7 @@
  * duplicate go through the JSON of the control too. Functions are not saved: an action is, by its name.
  * The shortcuts, while the screen is edited: Ctrl or Cmd with Z, Y, Shift+Z, C, V, D.
  */
-import { Core } from '../core.js';
+import { Core, Desktop } from '../core.js';
 import { storage as browserStorage, files as browserFiles } from '../browser.js';
 import { Controls } from '../serialize.js';
 import { Actions } from '../actions.js';
@@ -262,7 +264,7 @@ export class ScreenEditor {
             if(before !== null){ before.events.off('move', this.#follow); before.events.off('resize', this.#follow); }
             if(control !== null){ control.events.on('move', this.#follow); control.events.on('resize', this.#follow); }
             if(control !== this.#contentOf) this.#closeContent();
-            this.#build(control);
+            this.#build(this.selected.length > 1 ? null : control);
         }));
         // The screen itself is not removed by the Delete key: "New" empties it.
         this.#undoing.push(desktop.events.on('remove', (sender, control, event) => {
@@ -289,6 +291,8 @@ export class ScreenEditor {
         const selected = this.#desktop.selection;
         return selected !== null && this.#inScreen(selected) ? selected : null;
     }
+    /** The controls of the screen selected together (Ctrl+click), the main one (selection) last. */
+    get selected(){ return this.#desktop.selected.filter(control => this.#inScreen(control)); }
     get tools(){ return this.#tools; }
     get panel(){ return this.#panel; }
     /** The window "Content", while it is open; or null. */
@@ -926,24 +930,37 @@ export class ScreenEditor {
     }
     /** Creates in parent the control this JSON describes, and selects it. The JSON is the way that works for every type. */
     #insert(parent, json, done){
-        let control;
-        try{
-            control = Controls.fromJSON(json, this.#desktop);
-        } catch(error){
-            this.say("Cannot create " + json.type + ": " + error.message);
-            return null;
+        return this.#insertAll([{ parent, json }], done)[0] ?? null;
+    }
+    /**
+     * Creates the controls these JSON describe, each in its parent ([{ parent, json }]), and selects them together:
+     * one state to undo. Returns those created; one that cannot be is said, and the others are still created.
+     */
+    #insertAll(items, done){
+        const created = [];
+        let refused = null;
+        for(const { parent, json } of items){
+            let control;
+            try{
+                control = Controls.fromJSON(json, this.#desktop);
+            } catch(error){
+                refused = "Cannot create " + json.type + ": " + error.message;
+                continue;
+            }
+            // Movable before it is added: a fixed control would go behind the movable ones.
+            control.canMove = true;
+            // Beside the pages of tabs, it becomes a page.
+            if(typeof parent.addPage === 'function') parent.addPage("Page " + (parent.pages.length + 1), control);
+            else if(!parent.add(control)){ control.dispose(); refused = "It does not fit there."; continue; }
+            this.#prepare(control);
+            created.push(control);
         }
-        // Movable before it is added: a fixed control would go behind the movable ones.
-        control.canMove = true;
-        // Beside the pages of tabs, it becomes a page.
-        if(typeof parent.addPage === 'function') parent.addPage("Page " + (parent.pages.length + 1), control);
-        else if(!parent.add(control)){ control.dispose(); this.say("It does not fit there."); return null; }
-        this.#prepare(control);
+        if(created.length === 0){ this.say(refused); return created; }
         this.#desktop.focus = null;
-        this.#desktop.selection = control;
-        this.say(done + " " + control.id + ".");
+        this.#desktop.select(created);
+        this.say(refused ?? (created.length === 1 ? done + " " + created[0].id + "." : done + " " + created.length + " controls."));
         this.record();
-        return control;
+        return created;
     }
     /** Creates a control of this type at (x, y) in parent (the screen by default), and selects it. Returns it, or null. */
     add(type, x = 20, y = 20, parent = this.#screen){
@@ -965,10 +982,9 @@ export class ScreenEditor {
     #restore(){
         const desktop = this.#desktop;
         const before = this.#screen;
-        const selected = desktop.selection === null ? null : desktop.selection === before ? before : desktop.selection.id;
+        const selected = desktop.selected.map(control => control === before ? before : control.id);
         this.#showEntry();
-        if(selected === before) desktop.selection = this.#screen;
-        else if(typeof selected === 'string' && selected !== "") desktop.selection = this.#screen.find(selected);
+        desktop.select(selected.map(id => id === before ? this.#screen : typeof id === 'string' && id !== "" ? this.#screen.find(id) : null));
     }
     /** Undoes the last change: of the screen being designed, or of the list of screens if it is more recent. */
     undo(){
@@ -1007,48 +1023,63 @@ export class ScreenEditor {
 
     // --- Copy, paste, duplicate, order ---
 
-    /** The selected control, if it is one of the screen and not the screen itself; null, with a word, otherwise. */
+    /**
+     * The selected controls of the screen, not the screen itself, and not those inside another one of them (they
+     * go with it); an empty list, with a word, if there is none.
+     */
     #chosen(){
-        const control = this.selection;
-        if(control !== null && control !== this.#screen) return control;
-        this.say("Select a control of the screen first.");
-        return null;
+        const controls = Desktop.outermost(this.selected).filter(control => control !== this.#screen);
+        if(controls.length === 0) this.say("Select a control of the screen first.");
+        return controls;
     }
+    /** "button1", or "3 controls": what is done is said of them. */
+    static #named(controls){ return controls.length === 1 ? controls[0].id : controls.length + " controls"; }
+    /** Copies the selected controls, all those selected together. */
     copy(){
-        const control = this.#chosen();
-        if(control === null) return false;
-        this.#clipboard = clean(control.write());
-        this.say("Copied " + control.id + ".");
+        const controls = this.#chosen();
+        if(controls.length === 0) return false;
+        this.#clipboard = controls.map(control => clean(control.write()));
+        this.say("Copied " + ScreenEditor.#named(controls) + ".");
         return true;
     }
-    /** Creates the copied control again, a little lower and to the right, beside the selected control or in the screen. Returns it, or null. */
+    /**
+     * Creates the copied controls again, a little lower and to the right, beside the selected control or in the
+     * screen, at the same distances from each other, and selects them. Returns the first one, or null.
+     */
     paste(){
         if(this.#clipboard === null){ this.say("Nothing is copied."); return null; }
         const selected = this.selection;
         const parent = selected !== null && selected !== this.#screen && selected.parent !== null ? selected.parent : this.#screen;
+        const taken = new Set();
         // Each paste a step further than the one before.
-        this.#clipboard.x += 16;
-        this.#clipboard.y += 16;
-        return this.#insert(parent, this.#rename(JSON.parse(JSON.stringify(this.#clipboard))), "Pasted");
+        for(const json of this.#clipboard){ json.x += 16; json.y += 16; }
+        return this.#insertAll(this.#clipboard.map(json => ({ parent, json: this.#rename(JSON.parse(JSON.stringify(json)), taken) })), "Pasted")[0] ?? null;
     }
-    /** A copy of the selected control beside it, without touching what was copied. Returns it, or null. */
+    /** A copy of each selected control beside it, in the same parent, without touching what was copied. Returns the first one, or null. */
     duplicate(){
-        const control = this.#chosen();
-        if(control === null) return null;
-        const json = clean(control.write());
-        json.x += 16;
-        json.y += 16;
-        return this.#insert(control.parent, this.#rename(json), "Duplicated as");
+        const controls = this.#chosen();
+        if(controls.length === 0) return null;
+        const taken = new Set();
+        return this.#insertAll(controls.map(control => {
+            const json = clean(control.write());
+            json.x += 16;
+            json.y += 16;
+            return { parent: control.parent, json: this.#rename(json, taken) };
+        }), controls.length === 1 ? "Duplicated as" : "Duplicated")[0] ?? null;
     }
-    /** Puts the selected control in front of those of its parent (true), or behind them (false). */
+    /** Puts the selected controls in front of those of their parent (true), or behind them (false), in the order they had. */
     order(front){
-        const control = this.#chosen();
-        if(control === null) return false;
-        const children = control.parent.children;
-        children.splice(children.indexOf(control), 1);
-        if(front) children.push(control);
-        else children.unshift(control);
-        this.say(control.id + (front ? " is in front." : " is behind."));
+        const controls = this.#chosen();
+        if(controls.length === 0) return false;
+        const place = control => control.parent.children.indexOf(control);
+        controls.sort((a, b) => front ? place(a) - place(b) : place(b) - place(a));
+        for(const control of controls){
+            const children = control.parent.children;
+            children.splice(children.indexOf(control), 1);
+            if(front) children.push(control);
+            else children.unshift(control);
+        }
+        this.say(ScreenEditor.#named(controls) + (controls.length === 1 ? (front ? " is in front." : " is behind.") : (front ? " are in front." : " are behind.")));
         this.record();
         return true;
     }
@@ -1275,7 +1306,10 @@ export class ScreenEditor {
         const sheet = this.#sheet = put(this.#holder, new Factory(desktop), [0, 0, NAME + FIELD + 12, Math.max(ROW, keys.length * ROW + 6), 0], { id: 'sheet', canFocus: false });
         sheet.customTheme().background.rectangle.lineWidth = 0;
         if(control === null){
-            put(sheet, new FactoryLabel(desktop), [8, 8, NAME + FIELD, 60], { id: 'nothing', text: "Nothing is selected.\nClick a control of the screen." });
+            const count = this.selected.length;
+            put(sheet, new FactoryLabel(desktop), [8, 8, NAME + FIELD, 60], { id: 'nothing', text: count > 1
+                ? count + " controls are selected.\nThe arrows, Delete, Copy and the\norder act on all of them."
+                : "Nothing is selected.\nClick a control of the screen." });
             sheet.resize.to(sheet.size.width, 80);
             return;
         }

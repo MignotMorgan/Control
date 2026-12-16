@@ -508,15 +508,18 @@ screen.selecting = true;                       // les contrôles de cette fenêt
 Core.events.on('select', (desktop, control, before) => panel.show(control));   // control vaut null quand rien n'est sélectionné
 Core.events.on('remove', (desktop, control, event) => { if(control === screen) event.cancel = true; });
 Core.selection = screen.find('play');          // le code sélectionne aussi, n'importe quel contrôle
+Core.select([screen.find('play'), screen.find('sound')]);   // plusieurs ensemble ; Core.selected les liste
 ```
 
 | Ce que fait l'utilisateur | Ce qui se passe |
 |---|---|
 | Un clic gauche sur un contrôle de l'écran | il est sélectionné et entouré ; il n'est pas pressé, et aucun contrôle n'a le focus |
 | Un second clic sur le contrôle sélectionné | rien de plus : un contrôle en conception ne sert jamais par un clic |
+| Ctrl+clic (Cmd+clic sur un Mac) | ajoute le contrôle à la sélection, ou l'en retire ; le dernier ajouté est le principal (`selection`). Sur la fenêtre en conception, rien |
 | Le bouton droit | sélectionne aussi, puis déplace et redimensionne comme en mode édition |
-| Les flèches | déplacent le contrôle sélectionné d'un pixel, de dix avec Maj, si `canMove` vaut true |
-| Suppr | annonce `remove` avec `{ cancel: false }`, puis supprime le contrôle sauf si un abonné a refusé |
+| Les flèches | déplacent le contrôle sélectionné d'un pixel, de dix avec Maj, si `canMove` vaut true ; les autres sélectionnés avec lui suivent |
+| Le bouton droit sur l'un de plusieurs contrôles sélectionnés | il devient le principal, et les autres le suivent pendant qu'il se déplace |
+| Suppr | annonce `remove` avec `{ cancel: false }`, puis supprime le contrôle sauf si un abonné a refusé ; chaque contrôle sélectionné est consulté |
 | Échap | ne sélectionne plus rien |
 
 - `selecting` vaut false par défaut : rien ne change pour un programme qui ne le règle pas. Seuls les contrôles placés
@@ -525,6 +528,11 @@ Core.selection = screen.find('play');          // le code sélectionne aussi, n'
 - Les touches agissent sur la sélection seulement quand aucun contrôle n'a le focus ; un clic ailleurs rend les touches.
 - Le contrôle annonce `select` et `deselect` ; le bureau annonce `select` et `remove` par `Core.events`.
 - `selecting` et la sélection ne sont pas écrits en JSON.
+- Plusieurs contrôles sélectionnés : chacun est entouré. Un clic simple, ou `selection = control`, en sélectionne
+  de nouveau un seul. `select(list)` les sélectionne ensemble, le dernier étant le principal ;
+  `toggleSelected(control)` est le Ctrl+clic. Les autres ne suivent le principal que pendant l'édition du bureau ;
+  un contrôle placé dans un autre sélectionné avec lui bouge et part avec celui-ci, pas deux fois
+  (`Desktop.outermost(list)`). Un contrôle supprimé quitte la sélection, les autres restent.
 - En utilisation (`editing` à false), la souris ne sélectionne rien : c'est ainsi qu'on essaie un écran.
 - Un clic n'amène pas un contrôle devant les autres : leur ordre fait partie de la conception.
 - `Core.shortcut = keys => …` donne au programme ses propres raccourcis (annuler, copier) : une fonction qui renvoie
@@ -552,7 +560,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   `setContentText(text, control)`, `editContent(control)`, `dispose()` ; pour le projet : `addScreen(name, json)`,
   `showScreen(name)`, `openScreen(name)`, `openOver(name)`, `closeScreen()`, `renameScreen(to, name)`, `removeScreen(name)`,
   `moveScreen(by, name)`, `writtenProject()` ; et
-  lire : `screen`, `selection`, `trying`, `canUndo`, `canRedo`, `contentWindow`, `screens`, `currentScreen`.
+  lire : `screen`, `selection`, `selected`, `trying`, `canUndo`, `canRedo`, `contentWindow`, `screens`, `currentScreen`.
 - `examples/editor.js` est ce qu'un programme écrit : une jauge à lui, six actions, l'éditeur, et trois écrans
   pour la première visite.
 
@@ -596,6 +604,12 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 - Annuler et refaire (Ctrl+Z, Ctrl+Y) gardent jusqu'à 50 états de l'écran, en JSON ; copier, coller et dupliquer
   (Ctrl+C, Ctrl+V, Ctrl+D) passent par le JSON du contrôle ; « To front » et « To back » changent l'ordre. Sur un Mac,
   Cmd fait ce que fait Ctrl.
+- **Plusieurs contrôles à la fois** : Ctrl+clic ajoute un contrôle à la sélection (Cmd+clic sur un Mac). Le panneau
+  dit alors combien sont sélectionnés, et ne modifie rien. Les flèches, le bouton droit, Suppr, copier, coller,
+  dupliquer et l'ordre agissent sur tous, chaque geste étant un seul état à annuler ; annuler et refaire les gardent
+  sélectionnés. Collés, ils gardent leurs écarts, dans le parent du principal ; dupliquée, chaque copie reste dans le
+  parent de son contrôle. Pas encore là : un rectangle tracé à la souris pour sélectionner, les aligner, changer une
+  valeur de tous dans le panneau ; au doigt, il n'y a pas de Ctrl : un contrôle à la fois.
 - **Le contenu s'écrit comme un texte**, une ligne par élément ; « Apply » l'applique, et c'est un état à annuler :
 
 | Contrôle | Le texte | Exemple |
@@ -611,7 +625,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   `designDown()`, vide par défaut.
 - Dans un tableau, une colonne garde sa largeur et sa clé quand son titre change ; une case qui est un nombre reste
   un nombre. Pour écrire `|` dans une case, ou `=` et `|` dans le texte d'un élément de menu : `\|` et `\=`.
-- Ce qui n'y est pas : plusieurs contrôles sélectionnés à la fois ; choisir une page par un clic en édition ; les
+- Ce qui n'y est pas : choisir une page par un clic en édition ; les
   icônes, les coches et les éléments grisés dans les menus ; la largeur d'une colonne, écrite.
 
 ### Un projet : plusieurs écrans
