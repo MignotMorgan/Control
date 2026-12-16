@@ -788,8 +788,9 @@ npm install
 npx playwright install
 ```
 
-GitHub runs both on every push: `npm test` on Windows, Linux and macOS with Node 22 and 24, the browsers on
-Linux. A newer push stops the checks of the one before, which then show as cancelled.
+GitHub runs both on every push: `npm test` on Windows and Linux with Node 22 and 24, on macOS with Node 24 (its
+machines are few, and GitHub cancels a check that waited 15 minutes for one), the browsers on Linux, kept from one
+push to the next. A newer push stops the checks of the one before, which then show as cancelled.
 
 ## Status
 

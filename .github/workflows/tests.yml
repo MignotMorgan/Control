@@ -1,5 +1,5 @@
 # Runs the tests of Control on every push and every pull request,
-# on Windows, Linux and macOS, with the versions of Node still maintained.
+# on Windows, Linux and macOS, with the versions of Node still maintained (on macOS, the last one only).
 name: Tests
 
 on:
@@ -24,6 +24,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node: [22, 24]
+        # The machines of macOS are few: GitHub cancels a check that waited 15 minutes for one. A single check
+        # there halves the waits; Node 22 is checked on the two other systems.
+        exclude:
+          - os: macos-latest
+            node: 22
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -55,7 +60,17 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
+      # The browsers are kept from one push to the next, for the same package-lock.json (the same version of
+      # Playwright): they are not downloaded again. The libraries of the system they need are installed each time.
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium firefox webkit
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium firefox webkit
       - run: npm run test:browser
       # The recording of the failed tests, to open with "npx playwright show-trace".
       - uses: actions/upload-artifact@v7

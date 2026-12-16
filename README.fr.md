@@ -803,8 +803,9 @@ npm install
 npx playwright install
 ```
 
-GitHub lance les deux à chaque envoi : `npm test` sur Windows, Linux et macOS avec Node 22 et 24, les navigateurs
-sur Linux. Un nouvel envoi arrête les vérifications du précédent, qui s'affichent alors comme annulées.
+GitHub lance les deux à chaque envoi : `npm test` sur Windows et Linux avec Node 22 et 24, sur macOS avec Node 24 (ses
+machines sont rares, et GitHub annule une vérification qui en a attendu une 15 minutes), les navigateurs sur Linux,
+gardés d'un envoi à l'autre. Un nouvel envoi arrête les vérifications du précédent, qui s'affichent alors comme annulées.
 
 ## État du projet
 
