@@ -963,7 +963,8 @@ export class ScreenEditor {
         trial.onChange = () => { this.trying = trial.checked; };
         const snap = put(checks, new FactoryCheckBox(desktop), [144, 0, 84, 30], { id: 'snap', text: "Snap", checked: this.#snap.enabled });
         snap.onChange = handing(() => { this.#snap.enabled = snap.checked; this.say(snap.checked ? "A control that is moved\nsticks to its neighbours." : "A control that is moved\nsticks to nothing."); });
-        this.#status = put(tools, new FactoryLabel(desktop), [0, 0, 100, 40, 4], { dock: 'bottom', id: 'status' });
+        // The messages: three lines, cut between the words to fit.
+        this.#status = put(tools, new FactoryLabel(desktop), [0, 0, 100, 66, 4], { dock: 'bottom', id: 'status', wrap: true });
         Object.assign(put(tools, new FactoryButton(desktop), [0, 0, 100, 30], { dock: 'bottom', id: 'add', text: "Add to the screen" }), {
             onClick: handing(() => {
                 const palette = this.#palette;

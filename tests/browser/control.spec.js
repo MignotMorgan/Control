@@ -1162,6 +1162,37 @@ test.describe('with the mouse', () => {
         expect(await state()).toMatchObject({ status: 'Saved.', kept: [] });
         expect(errors).toEqual([]);
     });
+    test('the editor: a long message goes to the next line between its words, and is whole on the status line', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        await page.goto('/examples/editor.html');
+        // The lines of the status line, cut with the fonts of this browser, and whether they fit its rectangle.
+        const status = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const { wrapLines } = await import('/draw.js');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(tools === undefined) return null;
+            const label = tools.find('status');
+            const rect = label.rectangle.rectangleBackground();
+            const font = label.drawing.theme.text.font;
+            const lines = wrapLines(label.text, rect.width, line => label.paint.measureText(line, font).width);
+            return { text: label.text, wrap: label.wrap, lines, wide: lines.every(line => label.paint.measureText(line, font).width <= rect.width),
+                high: lines.length * Math.round(font.size * 1.2) <= rect.height };
+        });
+        const at = id => page.evaluate(async id => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === 'tools').find(id);
+            return [control.absolute.x + control.form.inside.x + 12, control.absolute.y + control.form.inside.y + 12];
+        }, id);
+        await expect.poll(async () => (await status())?.wrap).toBe(true);
+        await expect.poll(async () => (await at('try'))[1]).toBeGreaterThan(100);
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.mouse.click(...await at('import'))]);
+        await chooser.setFiles({ name: 'my saved game project.json', mimeType: 'application/json', buffer: Buffer.from('not json') });
+        await expect.poll(async () => (await status()).text).toBe('Cannot open my saved game project.json: it is not JSON.');
+        const shown = await status();
+        expect(shown.lines.length).toBeGreaterThan(1);
+        expect(shown.lines.join(' ')).toBe(shown.text);
+        expect(shown).toMatchObject({ wide: true, high: true });
+    });
     test('an image: loaded from its address and drawn in its rectangle, in the editor and in the program', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         const errors = [];

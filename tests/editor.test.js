@@ -1145,6 +1145,20 @@ describe('ScreenEditor: the value of the program a control shows', () => {
     });
 });
 
+describe('ScreenEditor: the status line, and a label that wraps', () => {
+    it('the status line has three lines and wraps its messages; a label offers wrap in the panel', () => {
+        scene();
+        const status = editor.tools.find('status');
+        assert.deepEqual([status.wrap, status.size.height], [true, 66]);
+        const label = editor.add('label', 200, 150);
+        assert.deepEqual([line('p-wrap').type, line('p-wrap').checked], ['checkBox', false]);
+        line('p-wrap').onClick();
+        assert.deepEqual([label.wrap, line('p-wrap').checked, editor.written().control.children.at(-1).wrap], [true, true, true]);
+        editor.undo();
+        assert.equal(Core.selection.wrap, false);
+    });
+});
+
 describe('ScreenEditor: the image, and what is chosen in a list', () => {
     /** In the line "image" of the panel: the choice "Type an address…", then the address typed in the box. */
     async function address(text){

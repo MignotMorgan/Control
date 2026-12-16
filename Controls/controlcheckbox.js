@@ -49,7 +49,7 @@ export class DrawCheckBox extends DrawButton {
             paint.drawLine(x + 6.5, y + 11.5, x + 12.5, y + 4.5, theme.accentText, 2);
         }
         if(control.usable && control.hovered) this.drawTint(x, y, BOX, BOX, control.pressed);
-        this.drawLabel(control.text, x + BOX + GAP, rect.y, rect.width - BOX - GAP, rect.height, control.align);
+        this.drawLabel(control.text, x + BOX + GAP, rect.y, rect.width - BOX - GAP, rect.height, control.align, undefined, control.wrap);
     }
 }
 

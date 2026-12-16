@@ -66,9 +66,9 @@ Each control is in its own file, in `Controls/`, with its factory:
 
 | Control | Factory | File | Properties | Event |
 |---|---|---|---|---|
-| Label | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
-| Button | `FactoryButton` | `controlbutton.js` | `text`, `align`, `image`, `imageMode` | `onClick()` |
-| Check box | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
+| Label | `FactoryLabel` | `controllabel.js` | `text`, `align`, `wrap` | |
+| Button | `FactoryButton` | `controlbutton.js` | `text`, `align`, `wrap`, `image`, `imageMode` | `onClick()` |
+| Check box | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked`, `wrap` | `onChange()` |
 | Scroll bar | `FactoryScrollBar` | `controlscrollbar.js` | `value`, `max`, `page`, `step`, `horizontal` | `onChange()` |
 | List | `FactoryList` | `controllist.js` | `items`, `selectedIndex`, `selectedItem` | `onChange()` |
 | Image | `FactoryImage` | `controlimage.js` | `image`, `imageMode` | |
@@ -86,6 +86,10 @@ form.add(button);
   controls fade.
 - Their colours are in `Theme.control`: `button.customTheme().control.color = "#ffd54f"`.
 - Writing a property (`checked = true`) does not call the event, which only reports what the user does.
+- A text keeps its line breaks (`"Score\nLevel"`). With `wrap = true`, it also goes to the next line between
+  two words to fit the width, which suits a paragraph; if it is higher than the control, its first lines are
+  shown. A word wider than the control stays whole and is cut at its edge. `wrapLines(text, width, measure)`
+  (`draw.js`) gives these lines. The status line of the editor uses it.
 - Tab and Shift+Tab go from one control of the window to the next, from top to bottom then from left to right.
   `tabStop = false` leaves one out. In a text field, Tab writes a tab; `acceptsTab = false` lets it out.
 - A list only draws its visible rows. Its items can be objects: `list.itemText = user => user.name`.

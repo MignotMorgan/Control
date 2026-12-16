@@ -2,6 +2,7 @@ import { ControlWindow, FactoryWindow } from './controlwindow.js';
 import { FactoryLabel } from './controllabel.js';
 import { ControlButton, FactoryButton } from './controlbutton.js';
 import { FactoryText } from './controltext.js';
+import { wrapLines } from '../draw.js';
 
 const PADDING = 16;      // around the content
 const GAP = 8;           // between two buttons, and above the input field
@@ -89,16 +90,7 @@ export class ControlDialog extends ControlWindow {
     #wrap(max){
         const font = this.theme.text.font;
         const wide = text => this.paint.measureText(text, font).width;
-        const lines = [];
-        for(const paragraph of String(this.text).split('\n')){
-            let line = "";
-            for(const word of paragraph.split(' ')){
-                const longer = line === "" ? word : line + ' ' + word;
-                if(line !== "" && wide(longer) > max){ lines.push(line); line = word; }
-                else line = longer;
-            }
-            lines.push(line);
-        }
+        const lines = wrapLines(this.text, max, wide);
         return { lines, width: Math.ceil(Math.max(0, ...lines.map(wide))) };
     }
     /** Builds the message, the input field and the buttons, and gives the window the size they need. */

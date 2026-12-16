@@ -68,9 +68,9 @@ Chaque contrôle est dans son fichier, dans `Controls/`, avec sa fabrique :
 
 | Contrôle | Fabrique | Fichier | Propriétés | Événement |
 |---|---|---|---|---|
-| Étiquette | `FactoryLabel` | `controllabel.js` | `text`, `align` | |
-| Bouton | `FactoryButton` | `controlbutton.js` | `text`, `align`, `image`, `imageMode` | `onClick()` |
-| Case à cocher | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked` | `onChange()` |
+| Étiquette | `FactoryLabel` | `controllabel.js` | `text`, `align`, `wrap` | |
+| Bouton | `FactoryButton` | `controlbutton.js` | `text`, `align`, `wrap`, `image`, `imageMode` | `onClick()` |
+| Case à cocher | `FactoryCheckBox` | `controlcheckbox.js` | `text`, `checked`, `wrap` | `onChange()` |
 | Barre de défilement | `FactoryScrollBar` | `controlscrollbar.js` | `value`, `max`, `page`, `step`, `horizontal` | `onChange()` |
 | Liste | `FactoryList` | `controllist.js` | `items`, `selectedIndex`, `selectedItem` | `onChange()` |
 | Image | `FactoryImage` | `controlimage.js` | `image`, `imageMode` | |
@@ -88,6 +88,10 @@ form.add(button);
   base pâlissent.
 - Leurs couleurs sont dans `Theme.control` : `button.customTheme().control.color = "#ffd54f"`.
 - Écrire une propriété (`checked = true`) n'appelle pas l'événement : il annonce ce que fait l'utilisateur.
+- Un texte garde ses retours à la ligne (`"Score\nNiveau"`). Avec `wrap = true`, il passe aussi à la ligne entre
+  deux mots pour tenir dans la largeur, ce qui convient à un paragraphe ; s'il est plus haut que le contrôle, ses
+  premières lignes sont montrées. Un mot plus large que le contrôle reste entier et il est coupé au bord.
+  `wrapLines(text, width, measure)` (`draw.js`) donne ces lignes. La ligne d'état de l'éditeur s'en sert.
 - Tab et Maj+Tab passent d'un contrôle à l'autre de la fenêtre, de haut en bas puis de gauche à droite.
   `tabStop = false` en retire un. Dans un champ de texte, Tab écrit une tabulation ; `acceptsTab = false` le fait sortir.
 - Une liste ne dessine que ses lignes visibles. Ses éléments peuvent être des objets :

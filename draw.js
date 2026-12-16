@@ -8,6 +8,25 @@ export function imageMode(value){
     return value;
 }
 
+/**
+ * The lines of a text that fit this width, cut between two words: its own line breaks are kept, and the spaces
+ * where it is cut are dropped. A word wider than the width is alone on its line, and is not cut. measure(line)
+ * gives the width of a line.
+ */
+export function wrapLines(text, width, measure){
+    const lines = [];
+    for(const paragraph of String(text).split('\n')){
+        let line = null;
+        for(const word of paragraph.split(' ')){
+            if(line === null) line = word;
+            else if(measure(line + ' ' + word) <= width) line += ' ' + word;
+            else { lines.push(line); line = word; }
+        }
+        lines.push(line);
+    }
+    return lines;
+}
+
 export class Draw {
     #paint;
     #clip;
@@ -202,16 +221,19 @@ export class Draw {
     }
     /**
      * Writes text in the rectangle, which clips it, in the font of the theme. align: 'left', 'center' or 'right';
-     * it is centred vertically. A text on several lines keeps its line breaks; it is never wrapped.
+     * it is centred vertically. A text on several lines keeps its line breaks. With wrap, it also goes to the next
+     * line between two words to fit the width (wrapLines); if the lines are higher than the rectangle, the first
+     * ones are shown. Without wrap, it never goes to the next line by itself.
      */
-    drawLabel(text, x, y, width, height, align = 'left', color = this.theme.text.font.color){
-        const lines = String(text).split('\n');
-        if(width <= 0 || height <= 0 || (lines.length === 1 && lines[0] === '')) return;
+    drawLabel(text, x, y, width, height, align = 'left', color = this.theme.text.font.color, wrap = false){
+        if(width <= 0 || height <= 0 || String(text) === '') return;
         const paint = this.paint;
         const { family, size, style } = this.theme.text.font;
         const font = { family, size, style, color };
+        const lines = wrap ? wrapLines(text, width, line => paint.measureText(line, font).width) : String(text).split('\n');
         const lineHeight = Math.round(size * 1.2);
-        const top = y + (height - lines.length * lineHeight) / 2;
+        const centred = y + (height - lines.length * lineHeight) / 2;
+        const top = wrap ? Math.max(y, centred) : centred;
         paint.clipRectangle(x, y, width, height, () => {
             for(let i = 0; i < lines.length; i++){
                 const free = align === 'left' ? 0 : width - paint.measureText(lines[i], font).width;

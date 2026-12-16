@@ -7,6 +7,7 @@ import { FactoryLabel } from '../Controls/controllabel.js';
 import { FactoryButton } from '../Controls/controlbutton.js';
 import { FactoryCheckBox } from '../Controls/controlcheckbox.js';
 import { createForm, createControl } from './helpers.js';
+import { wrapLines } from '../draw.js';
 
 // The window is at (100, 50), edges of 10: a control placed at (x, y) is at (110 + x, 60 + y) in the page.
 let form, dispatcher;
@@ -142,6 +143,40 @@ describe('ControlLabel', () => {
         put(new FactoryLabel(), { text: 'a\nb' });
         const [a, b] = drawn().named('drawText');
         assert.deepEqual([a[2], b[2], b[1] - a[1]], ['a', 'b', 19]);
+    });
+    it('wrapLines cuts a text between its words to fit a width; its line breaks stay; a wider word is alone, whole', () => {
+        const measure = text => text.length * 8;
+        assert.deepEqual(wrapLines('one two three', 72, measure), ['one two', 'three']);
+        assert.deepEqual(wrapLines('one two three', 104, measure), ['one two three']);
+        assert.deepEqual(wrapLines('a b\nc\n', 1000, measure), ['a b', 'c', '']);
+        assert.deepEqual(wrapLines('tiny enormousword x', 40, measure), ['tiny', 'enormousword', 'x']);
+        assert.deepEqual(wrapLines('', 40, measure), ['']);
+    });
+    it('with wrap, goes to the next line between the words; too high, its first lines are shown', () => {
+        scene();
+        const label = put(new FactoryLabel(), { text: 'one two three four' });
+        const texts = () => drawn().named('drawText').map(([x, y, text]) => [x, y, text]);
+        // Without wrap: one line, cut by the rectangle.
+        assert.deepEqual(texts(), [[30, 51, 'one two three four']]);
+        label.wrap = true;
+        // 'one two three' measures 104, more than 100: two lines, higher than 30, from the top.
+        assert.deepEqual(texts(), [[30, 45, 'one two'], [30, 64, 'three four']]);
+        // Room enough: centred, as without wrap.
+        label.resize.to(100, 60);
+        assert.deepEqual(texts(), [[30, 56, 'one two'], [30, 75, 'three four']]);
+        // Written and read back with its state; a button and a check box have it too.
+        assert.equal(label.writeState().wrap, true);
+        const other = put(new FactoryLabel(), {}, 20, 100);
+        other.readState({ wrap: true });
+        assert.equal(other.wrap, true);
+        assert.deepEqual([new FactoryButton().create(0, 0, 10).writeState().wrap, new FactoryCheckBox().create(0, 0, 10).writeState().wrap], [false, false]);
+    });
+    it('a check box wraps its text beside its box', () => {
+        scene();
+        const box = put(new FactoryCheckBox(), { text: 'one two three', wrap: true });
+        assert.deepEqual(drawn().named('drawText').map(call => call[2]), ['one two', 'three']);
+        box.wrap = false;
+        assert.deepEqual(drawn().named('drawText').map(call => call[2]), ['one two three']);
     });
     it('does not take the focus: its parent has it', () => {
         scene();
