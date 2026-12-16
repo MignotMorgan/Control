@@ -562,7 +562,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Écran | la fenêtre en cours de conception | `selecting`, `Core.selection` |
 | Propriétés | une ligne par valeur du contrôle sélectionné : texte, nombre, case à cocher, liste de textes ; une liste déroulante pour ce qui se choisit parmi quelques textes (`imageMode`) | `writeState()` pour montrer, `readState()` pour appliquer, `stateChoices()` pour les listes |
 | Actions | une ligne « on click », « on change »… par événement du contrôle : une liste des actions déclarées ; dessous, une ligne « its value » : le texte donné à l'action | `control.actions`, `Actions.names` |
-| Montre | une ligne « shows », pour un contrôle qui peut montrer une valeur du programme : le nom de cette valeur (`music`, `volume`) | `control.shows`, `desktop.values` |
+| Montre | une ligne « shows », pour un contrôle qui peut montrer une valeur du programme : une liste des noms connus (ceux que montrent les contrôles de tous les écrans, et ceux que le programme a donnés), puis « Type a name… » pour un nouveau | `control.shows`, `desktop.values`, `editor.valueNames` |
 | Contenu | un bouton « Edit… » pour ce qui contient plus qu'une valeur : il s'ouvre comme un texte dans une fenêtre « Content » | `Editor/content.js`, `readState()` |
 | Enregistrer, Ouvrir | le projet, tous ses écrans, dans le navigateur ; rouvert au retour sur la page | `Controls.toJSON`, `storage` |
 | Écrans | une liste des écrans du projet, pour choisir celui qu'on dessine ; « Add », « Rename », « Remove », « Move up », « Move down » | `screens.js`, `Dialog` |
@@ -719,7 +719,7 @@ valeurs du programme gardent ce que l'utilisateur a réglé, par des noms, et un
 
 | Qui | Fait quoi | Avec |
 |---|---|---|
-| Celui qui dessine | tape `music` dans la ligne « shows » de la case à cocher, `volume` dans celle de la jauge | l'éditeur ; `control.shows` dans le fichier |
+| Celui qui dessine | choisit `music` dans la ligne « shows » de la case à cocher, `volume` dans celle de la jauge (« Type a name… » la première fois) | l'éditeur ; `control.shows` dans le fichier |
 | Le contrôle | prend la valeur quand son écran s'ouvre, la donne quand l'utilisateur la change | rien à écrire |
 | Le programme | lit les valeurs, les écoute, les garde d'une visite à l'autre | `Core.values` (`values.js`) |
 
@@ -763,7 +763,7 @@ Core.values.keep(storage, 'my-game-values');             // gardées dans le nav
   part d'aucune valeur, comme une première visite, et les valeurs que le programme avait reviennent à la fin.
 - `keep` reçoit le stockage où il écrit (`storage` de `browser.js`, ou tout objet avec `get(key)` et
   `set(key, value)`) : le moteur lui-même ne demande rien au navigateur.
-- Pas encore là : une liste des noms déjà utilisés, dans la ligne « shows » ; une valeur montrée par un arbre, un
+- Pas encore là : renommer une valeur partout d'un coup ; une valeur montrée par un arbre, un
   tableau ou un texte riche ; un texte fait de plusieurs valeurs (« Volume : 60 % »).
 
 ## Organisation

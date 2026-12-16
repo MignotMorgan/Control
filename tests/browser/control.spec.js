@@ -954,7 +954,7 @@ test.describe('with the mouse', () => {
             if(screen === undefined || tools === undefined) return null;
             const shows = Core.controls.find(c => c.id === 'properties')?.find('p-shows') ?? null;
             return { title: screen.title, music: screen.find('music')?.checked ?? null, volume: screen.find('volume')?.value ?? null, percent: screen.find('percent')?.text ?? null,
-                sound: screen.find('sound')?.checked ?? null, values: Core.values.toJSON(), shows: shows === null ? null : shows.text, editing: Core.editing,
+                sound: screen.find('sound')?.checked ?? null, values: Core.values.toJSON(), shows: shows === null ? null : shows.items[shows.selectedIndex], editing: Core.editing,
                 selected: Core.selection === null ? null : Core.selection.id, kept: storage.get('control-demo-values') };
         });
         const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
@@ -1161,6 +1161,41 @@ test.describe('with the mouse', () => {
         await page.mouse.click(...await at('tools', 'save'));
         expect(await state()).toMatchObject({ status: 'Saved.', kept: [] });
         expect(errors).toEqual([]);
+    });
+    test('the editor: the line "shows" lists the names known; one click links a label to the value of a check box', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.filter(c => c.id === 'screen').at(-1);
+            const list = Core.controls.find(c => c.id === 'properties')?.find('p-shows') ?? null;
+            if(screen === undefined) return null;
+            return { selected: Core.selection === null ? null : Core.selection.id, list: list === null ? null : [list.items, list.selectedIndex],
+                title: screen.find('title').text, shows: screen.find('title').shows, sound: screen.find('sound').checked };
+        });
+        const at = (window, id, dx = 12, dy = 12) => page.evaluate(async ([window, id, dx, dy]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.filter(c => c.id === window).at(-1).find(id);
+            return [control.absolute.x + control.form.inside.x + dx, control.absolute.y + control.form.inside.y + dy];
+        }, [window, id, dx, dy]);
+        await expect.poll(async () => (await state())?.title).toBe('Name of the player');
+        await expect.poll(async () => (await at('tools', 'try'))[1]).toBeGreaterThan(100);
+        await page.mouse.click(...await at('screen', 'title'));
+        await expect.poll(async () => (await state()).selected).toBe('title');
+        const [items, index] = (await state()).list;
+        expect([items[0], items.at(-1), index, items.includes('sound')]).toEqual(['(none)', 'Type a name…', 0, true]);
+        // The list opens; the row "sound" is clicked.
+        const [x, y] = await at('properties', 'p-shows');
+        await page.mouse.click(x, y);
+        await page.mouse.click(x, y + 24 * (items.indexOf('sound') + 1));
+        await expect.poll(async () => (await state()).shows).toBe('sound');
+        expect((await state()).list[1]).toBe(items.indexOf('sound'));
+        // Tried: the label writes the value of the check box, and follows it.
+        await page.mouse.click(...await at('tools', 'try'));
+        await expect.poll(async () => (await state()).title).toBe(String((await state()).sound));
+        const before = (await state()).sound;
+        await page.mouse.click(...await at('screen', 'sound'));
+        await expect.poll(async () => (await state()).title).toBe(String(!before));
     });
     test('the editor: a long message goes to the next line between its words, and is whole on the status line', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');

@@ -1069,13 +1069,27 @@ describe('ScreenEditor: the screens of a project', () => {
     });
 });
 
+/**
+ * In the line "shows" of the panel: chooses this name in its list if it is there, otherwise "Type a name…" and the
+ * name typed in the box.
+ */
+async function showName(name){
+    const list = line('p-shows');
+    const index = list.items.indexOf(name, 1);
+    if(index > 0 && index < list.items.length - 1){ list.selectedIndex = index; list.notify('change'); return; }
+    list.selectedIndex = list.items.length - 1;
+    list.notify('change');
+    Core.modal.answer(name);
+    await new Promise(resolve => setTimeout(resolve, 0));
+}
+
 describe('ScreenEditor: the value of the program a control shows', () => {
-    it('a line "shows" for the controls that can show a value, after the place; typed, saved, undone', () => {
+    it('a line "shows" for the controls that can show a value, after the place; typed, saved, undone', async () => {
         scene();
         const sound = select('sound');
         const names = () => editor.panel.find('sheet').children.filter(child => child.type === 'label').map(label => label.text);
-        assert.deepEqual([names().slice(0, 6), line('p-shows').text], [['id', 'x', 'y', 'width', 'height', 'shows'], '']);
-        type('p-shows', 'music');
+        assert.deepEqual([names().slice(0, 6), line('p-shows').items, line('p-shows').selectedIndex], [['id', 'x', 'y', 'width', 'height', 'shows'], ['(none)', 'Type a name…'], 0]);
+        await showName('music');
         assert.deepEqual([sound.shows, editor.written().control.children[1].shows], ['music', 'music']);
         editor.undo();
         assert.equal(editor.screen.find('sound').shows, '');
@@ -1085,16 +1099,47 @@ describe('ScreenEditor: the value of the program a control shows', () => {
         editor.add('gauge');
         assert.equal(line('p-shows'), null, 'this gauge does not say in which property');
         editor.add('label');
-        assert.equal(line('p-shows').text, '');
+        assert.equal(line('p-shows').selectedIndex, 0);
     });
-    it('designed, a control keeps what was drawn; tried, it follows its value; the end of the trial shows the screen as it was drawn', () => {
+    it('the line "shows" lists the names known: shown by the controls of every screen, or given by the program', async () => {
+        scene();
+        Core.values.set('volume', 60);
+        const sound = select('sound');
+        assert.deepEqual([editor.valueNames, line('p-shows').items], [['volume'], ['(none)', 'volume', 'Type a name…']]);
+        // A new name, typed: spaces around it are taken away; the box can be cancelled.
+        line('p-shows').selectedIndex = 2;
+        line('p-shows').notify('change');
+        assert.deepEqual([Core.modal.prompt, Core.modal.title], [true, 'Shows']);
+        Core.modal.answer(null);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(sound.shows, '');
+        await showName('  music ');
+        assert.deepEqual([sound.shows, line('p-shows').items, line('p-shows').selectedIndex], ['music', ['(none)', 'music', 'volume', 'Type a name…'], 1]);
+        // In another screen, a label: the names of the first screen are offered; one click links it.
+        editor.addScreen('scores');
+        editor.add('label');
+        assert.deepEqual(line('p-shows').items, ['(none)', 'music', 'volume', 'Type a name…']);
+        await showName('volume');
+        assert.deepEqual([editor.screen.children.at(-1).shows, editor.valueNames], ['volume', ['music', 'volume']]);
+        // Undone: the label shows none, and the list follows.
+        editor.undo();
+        assert.deepEqual([Core.selection.shows, line('p-shows').selectedIndex], ['', 0]);
+        // A name the control has, unknown elsewhere (written by the program): it is in the list, and chosen.
+        Core.values.clear();
+        Core.selection.shows = 'lives';
+        editor.record();
+        Core.selection = null;
+        Core.selection = editor.screen.children.at(-1);
+        assert.deepEqual([line('p-shows').items.includes('lives'), line('p-shows').items[line('p-shows').selectedIndex]], [true, 'lives']);
+    });
+    it('designed, a control keeps what was drawn; tried, it follows its value; the end of the trial shows the screen as it was drawn', async () => {
         scene();
         Core.values.set('music', true);
         Core.values.set('kept', 5);
         const sound = select('sound');
-        type('p-shows', 'music');
+        await showName('music');
         const score = editor.add('label', 20, 200);
-        type('p-shows', 'score');
+        await showName('score');
         dispatcher.frame();
         assert.deepEqual([sound.checked, score.text, Core.values.toJSON()], [false, 'Label', { music: true, kept: 5 }], 'nothing follows while it is designed');
         const written = JSON.stringify(editor.written());
@@ -1241,14 +1286,14 @@ describe('ScreenEditor: a control that is moved sticks to its neighbours', () =>
 });
 
 describe('ScreenEditor: tried, a screen gives its values as soon as it is shown', () => {
-    it('at the start of the trial and when the trial goes to another screen, without a frame; nothing while it is designed', () => {
+    it('at the start of the trial and when the trial goes to another screen, without a frame; nothing while it is designed', async () => {
         scene();
         select('sound');
-        type('p-shows', 'sound');
+        await showName('sound');
         assert.deepEqual(Core.values.toJSON(), {});
         editor.addScreen('second');
         editor.add('checkBox');
-        type('p-shows', 'music');
+        await showName('music');
         editor.showScreen('main');
         assert.deepEqual(Core.values.toJSON(), {}, 'designed: nothing follows');
         editor.trying = true;

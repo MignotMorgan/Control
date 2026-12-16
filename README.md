@@ -556,7 +556,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 | Screen | the window being designed | `selecting`, `Core.selection` |
 | Properties | one line for each value of the selected control: text, number, check box, list of texts; a drop-down list for what is chosen among a few texts (`imageMode`) | `writeState()` to show, `readState()` to apply, `stateChoices()` for the lists |
 | Actions | a line "on click", "on change"… for each event of the control: a list of the declared actions; under it, a line "its value": the text given to the action | `control.actions`, `Actions.names` |
-| Shows | a line "shows", for a control that can show a value of the program: the name of that value (`music`, `volume`) | `control.shows`, `desktop.values` |
+| Shows | a line "shows", for a control that can show a value of the program: a list of the names known (those the controls of every screen show, and those the program has given), then "Type a name…" for a new one | `control.shows`, `desktop.values`, `editor.valueNames` |
 | Content | a button "Edit…" for what holds more than a value: it opens as a text in a window "Content" | `Editor/content.js`, `readState()` |
 | Screens | a list of the screens of the project, to choose the one being designed; "Add", "Rename", "Remove", "Move up", "Move down" | `screens.js`, `Dialog` |
 | Save, Open | the project, all its screens, in the browser; opened again when the page comes back | `Controls.toJSON`, `storage` |
@@ -707,7 +707,7 @@ of the program keep what the user set, by names, and a control says which one it
 
 | Who | Does what | With |
 |---|---|---|
-| The one who draws | types `music` in the line "shows" of the check box, `volume` in that of the gauge | the editor; `control.shows` in the file |
+| The one who draws | chooses `music` in the line "shows" of the check box, `volume` in that of the gauge ("Type a name…" the first time) | the editor; `control.shows` in the file |
 | The control | takes the value when its screen opens, gives it when the user changes it | nothing to write |
 | The program | reads the values, listens to them, keeps them from one visit to the next | `Core.values` (`values.js`) |
 
@@ -749,8 +749,7 @@ Core.values.keep(storage, 'my-game-values');             // kept in the browser,
   no value, as a first visit would, and the values the program had come back when it ends.
 - `keep` takes the storage it writes in (`storage` of `browser.js`, or any object with `get(key)` and
   `set(key, value)`), so the engine itself asks nothing of the browser.
-- Not there yet: a list of the names already used, in the line "shows"; a value shown by a tree, a table or a
-  rich text; a text made of several values ("Volume: 60 %").
+- Not there yet: renaming a value everywhere at once; a value shown by a tree, a table or a rich text; a text made of several values ("Volume: 60 %").
 
 ## How it is organised
 

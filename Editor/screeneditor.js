@@ -15,7 +15,9 @@
  *     box, a list of texts. Enter, or leaving the field, applies it (readState). The lines "on click",
  *     "on change"… name the action an event calls (control.actions, actions.js); under each, "its value" is the
  *     text the screen gives to that action. The line "shows" names the value of the program a control shows
- *     (control.shows, values.js): "music" for a check box, "score" for a label. Nothing here knows the types: a
+ *     (control.shows, values.js): "music" for a check box, "score" for a label. It is a list of the names known
+ *     (valueNames), with "Type a name…" for a new one, so that two controls name the same value without a typing
+ *     mistake. Nothing here knows the types: a
  *     control of your own shows what its writeState gives. What holds more than a value (the nodes of a tree, the
  *     menus of a menu bar, the pages of tabs, the columns and the rows of a table) has a button "Edit…", which
  *     opens it as a text in a fourth window, "Content": see content.js for the rules of these texts.
@@ -47,7 +49,7 @@
  * addScreen(name, json), showScreen(name), openScreen(name), openOver(name), closeScreen(), renameScreen(to, name),
  * removeScreen(name), moveScreen(by, name), addImage(name, source, size), chooseImage(control), removeImage(name), imageUses(name);
  * and read: screen, selection, tools, panel, contentWindow, types, trying (get/set), canUndo, canRedo, screens,
- * currentScreen, images, snap.
+ * currentScreen, images, snap, valueNames.
  *
  * THE IMAGES OF THE PROJECT: an image chosen on the computer is kept in the project, under the name of its file,
  * as the image itself ("data:image/…"): writtenProject() gives { project, screens, images: { name: source } }.
@@ -132,6 +134,16 @@ function imageUsers(json, name, clear = false){
 }
 // The last choices of the line "image" of the panel.
 const CHOOSE_FILE = "Choose a file…", TYPE_ADDRESS = "Type an address…", REMOVE_IMAGE = "Remove the image…";
+// The last choice of the line "shows" of the panel.
+const TYPE_NAME = "Type a name…";
+/** Adds to names the values that the controls of this JSON (a screen, or a part of it) show. */
+function shownNames(json, names){
+    if(Array.isArray(json)){ for(const one of json) shownNames(one, names); return names; }
+    if(json === null || typeof json !== 'object') return names;
+    if(typeof json.type === 'string' && typeof json.shows === 'string' && json.shows !== '') names.add(json.shows);
+    for(const one of Object.values(json)) shownNames(one, names);
+    return names;
+}
 const ROW = 28, NAME = 136, FIELD = 160;  // a line of the panel: its height, the width of the name and of the field
 const PLACE = ['x', 'y', 'width', 'height'];
 const SHORTCUTS = [["Ctrl+Z", 'undo'], ["Ctrl+Y", 'redo'], ["Ctrl+Shift+Z", 'redo'], ["Ctrl+C", 'copy'], ["Ctrl+V", 'paste'], ["Ctrl+D", 'duplicate']];
@@ -573,6 +585,31 @@ export class ScreenEditor {
         const sure = await Dialog.confirm('Remove the image "' + name + '"?\n' + uses + "\nThis cannot be undone.", { title: "Remove", factory: new this.#DialogFactory(this.#desktop) });
         if(this.#disposed || sure !== true) return false;
         return this.removeImage(name);
+    }
+    // --- The values the controls show ---
+
+    /**
+     * The names of the values known, in the order of the alphabet: those the controls of the project show, in all
+     * its screens, and those the program has given (desktop.values).
+     */
+    get valueNames(){
+        const names = new Set(this.#desktop.values.names);
+        for(const screen of this.writtenProject().screens) shownNames(screen.screen, names);
+        return [...names].sort((a, b) => a.localeCompare(b));
+    }
+    /** The choices of the line "shows": none, the names known, the name the control has if it is not one of them, then a new one. */
+    #showsChoices(control){
+        const current = control.writeState().shows ?? "";
+        const names = this.valueNames;
+        return ["(none)", ...names, ...(current !== "" && !names.includes(current) ? [current] : []), TYPE_NAME];
+    }
+    /** The line "shows", choice "Type a name…": asks the name in a box. */
+    async #askValueName(control){
+        const answer = await Dialog.prompt("The name of the value:", { title: "Shows", value: control.writeState().shows ?? "", factory: new this.#DialogFactory(this.#desktop) });
+        if(this.#disposed || answer === null || answer === undefined || control.desktop === null) return false;
+        this.#apply(control, 'shows', String(answer).trim());
+        this.#refresh(true);
+        return true;
     }
     /** The line "image", choice "Type an address…": asks the address in a box. */
     async #askAddress(control){
@@ -1099,6 +1136,14 @@ export class ScreenEditor {
             }
             const value = read(row.control, row.key);
             if(row.kind === 'choice'){ row.editor.selectedIndex = row.choices.indexOf(value); continue; }
+            if(row.kind === 'shows'){
+                // The names are looked for in all the screens: only when the whole panel is shown again, not at each move.
+                if(all) row.editor.items = this.#showsChoices(row.control);
+                const index = row.editor.items.indexOf(value, 1);
+                if(value !== "" && (index === -1 || index === row.editor.items.length - 1)) row.editor.items = this.#showsChoices(row.control);
+                row.editor.selectedIndex = value === "" ? 0 : row.editor.items.indexOf(value, 1);
+                continue;
+            }
             if(row.kind === 'image'){
                 row.editor.items = this.#imageChoices(row.control);
                 row.editor.selectedIndex = value === "" ? 0 : row.editor.items.indexOf(value, 1);
@@ -1126,7 +1171,7 @@ export class ScreenEditor {
             // After the id and the place: the value of the program it shows, for a control that can show one (valueKey).
             const shows = control.valueKey !== null && control.valueKey !== undefined && 'shows' in state ? ['shows'] : [];
             for(const key of ['id', ...PLACE, ...shows, ...names.filter(key => !this.#common.has(key)), ...names.filter(key => this.#common.has(key))]){
-                const kind = PLACE.includes(key) ? 'number' : key === 'image' && typeof state[key] === 'string' ? 'image' : Array.isArray(choices[key]) && typeof state[key] === 'string' ? 'choice' : this.#kindOf(key, state[key]);
+                const kind = PLACE.includes(key) ? 'number' : (key === 'image' || key === 'shows') && typeof state[key] === 'string' ? key : Array.isArray(choices[key]) && typeof state[key] === 'string' ? 'choice' : this.#kindOf(key, state[key]);
                 if(kind !== null) keys.push({ key, kind, choices: kind === 'choice' ? choices[key].slice() : undefined });
             }
             // Then what its events do. Under each one, the text the screen gives to its action.
@@ -1175,6 +1220,15 @@ export class ScreenEditor {
                 };
                 editor.events.on('keyDown', (field, pressed) => { if(pressed.key === 'Enter') commit(); });
                 editor.events.on('blur', () => { if(control.desktop !== null && !this.#disposed) commit(); });
+            } else if(kind === 'shows'){
+                editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, items: this.#showsChoices(control) });
+                editor.onChange = () => {
+                    const items = editor.items, index = editor.selectedIndex;
+                    // The last one asks a new name; the list shows again what the control has meanwhile.
+                    if(index === items.length - 1) this.#askValueName(control);
+                    else if(index >= 0) this.#apply(control, key, index === 0 ? "" : items[index]);
+                    this.#refresh(true);
+                };
             } else if(kind === 'image'){
                 editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, items: this.#imageChoices(control) });
                 editor.onChange = () => {
