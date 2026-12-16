@@ -437,3 +437,103 @@ describe('Several controls selected together', () => {
         assert.deepEqual([Core.selected, Core.selection], [[], null]);
     });
 });
+
+describe('A rectangle drawn on the window being designed selects what it touches', () => {
+    // On the page: panel from (130, 80) to (430, 280), other from (510, 80) to (610, 180); the window from (100, 50).
+    function drag(from, to, more = () => {}){
+        dispatcher.pointerDown('left', ...from);
+        dispatcher.pointerMove(...to.map((value, index) => (value + from[index]) / 2), 1);
+        dispatcher.pointerMove(...to, 1);
+        more();
+        dispatcher.pointerUp('left', ...to);
+    }
+    function designed(){
+        scene();
+        panel.selecting = false;
+        form.selecting = true;
+    }
+    it('pressed on the window and drawn: the controls it touches, even in part; the one in front is the main one', () => {
+        designed();
+        let during = null;
+        drag([115, 300], [450, 250], () => { during = { ...Core.marquee }; });
+        assert.deepEqual(during, { form, x: 15, y: 200, width: 335, height: 50 });
+        assert.deepEqual([Core.selected, Core.marquee], [[panel], null]);
+        drag([115, 300], [560, 60]);
+        assert.deepEqual([Core.selected, Core.selection], [[panel, other], other]);
+        assert.deepEqual(calls.filter(call => call.endsWith('down') || call.endsWith('up')), [], 'nothing is pressed');
+    });
+    it('a click without moving selects the window, as before; a rectangle that touches nothing too', () => {
+        designed();
+        Core.selection = other;
+        drag([115, 300], [118, 302]);
+        assert.deepEqual([Core.selected, Core.marquee], [[form], null]);
+        drag([115, 300], [125, 440]);
+        assert.deepEqual(Core.selected, [form]);
+    });
+    it('with Ctrl, what it touches is added to the selection; the window itself leaves it', () => {
+        designed();
+        Core.selection = child;
+        dispatcher.keyDown(keys('Control', { ctrl: true }));
+        drag([680, 300], [560, 150]);
+        dispatcher.keyUp(keys('Control'));
+        assert.deepEqual(Core.selected, [child, other]);
+        Core.selection = form;
+        dispatcher.keyDown(keys('Meta', { meta: true }));
+        drag([680, 300], [560, 150]);
+        assert.deepEqual(Core.selected, [other]);
+        // A Ctrl+click without moving changes nothing.
+        drag([680, 300], [680, 300]);
+        dispatcher.keyUp(keys('Meta'));
+        assert.deepEqual(Core.selected, [other]);
+    });
+    it('Escape gives back the selection of before, and the release does nothing more; so does a cancelled gesture', () => {
+        designed();
+        Core.selection = other;
+        drag([115, 300], [450, 250], () => {
+            assert.deepEqual(Core.selected, [panel]);
+            assert.equal(dispatcher.keyDown(keys('Escape')), true);
+            assert.deepEqual([Core.selected, Core.marquee], [[other], null]);
+        });
+        assert.deepEqual(Core.selected, [other]);
+        dispatcher.pointerDown('left', 115, 300);
+        dispatcher.pointerMove(450, 250, 1);
+        dispatcher.pointerCancel();
+        assert.deepEqual([Core.selected, Core.marquee], [[other], null]);
+        // The window removed while the rectangle is drawn: it is drawn no more.
+        dispatcher.pointerDown('left', 115, 300);
+        dispatcher.pointerMove(450, 250, 1);
+        form.dispose();
+        dispatcher.pointerMove(460, 260, 1);
+        assert.deepEqual([Core.selected, Core.marquee], [[], null]);
+        dispatcher.pointerUp('left', 460, 260);
+    });
+    it('kept inside the window; drawn over everything, lightly filled and outlined', () => {
+        designed();
+        dispatcher.pointerDown('left', 600, 300);
+        dispatcher.pointerMove(900, 700, 1);
+        assert.deepEqual(Core.marquee, { form, x: 500, y: 250, width: 100, height: 150 });
+        form.paint.calls.length = 0;
+        form.drawing.execute();
+        const accent = form.theme.control.accent;
+        assert.deepEqual(form.paint.named('fillRectangle').filter(call => call[4] === accent), [[500, 250, 100, 150, accent]]);
+        assert.ok(form.paint.named('strokeRectangle').some(call => call[0] === 500.5 && call[2] === 100 && call[4] === accent));
+        dispatcher.pointerUp('left', 900, 700);
+        form.paint.calls.length = 0;
+        form.drawing.execute();
+        assert.deepEqual(form.paint.named('fillRectangle').filter(call => call[4] === accent), []);
+    });
+    it('not on a control, nor on a window that does not select, nor in use', () => {
+        designed();
+        drag([150, 100], [450, 250]);
+        assert.deepEqual([Core.selected, inside(panel)], [[panel], [20, 20]]);
+        form.selecting = false;
+        panel.selecting = true;
+        drag([135, 270], [600, 300]);
+        assert.deepEqual(Core.selected, [panel]);
+        form.selecting = true;
+        Core.editing = false;
+        Core.selection = null;
+        drag([115, 300], [450, 250]);
+        assert.deepEqual([Core.selected, Core.marquee], [[], null]);
+    });
+});

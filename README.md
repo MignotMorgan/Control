@@ -511,6 +511,7 @@ Core.select([screen.find('play'), screen.find('sound')]);   // several together;
 | A left click on a control of the screen | it is selected and outlined; it is not pressed, and no control has the focus |
 | A second click on the selected control | nothing more: a control being designed is never used by a click |
 | Ctrl+click (Cmd+click on a Mac) | adds the control to the selection, or takes it out; the last one added is the main one (`selection`). On the window being designed, nothing |
+| Pressing the surface of the window being designed (`selecting`), then drawing | a rectangle; the controls placed on the window that it touches, even in part, are selected, the one in front being the main one. With Ctrl, they are added. Without moving, it is a click: the window is selected. Escape gives back the selection of before. With a finger too |
 | The right button | selects too, then moves and resizes as it does in edit mode |
 | The arrows | move the selected control by one pixel, ten with Shift, if `canMove` is true; the others selected with it follow |
 | The right button on one of several selected controls | it becomes the main one, and the others follow it while it moves |
@@ -523,6 +524,9 @@ Core.select([screen.find('play'), screen.find('sound')]);   // several together;
 - The keys act on the selection only while no control has the focus; a click elsewhere gives the keys back.
 - The control tells `select` and `deselect`; the desktop tells `select` and `remove` through `Core.events`.
 - `selecting` and the selection are not written in JSON.
+- The rectangle starts once the mouse has gone `DRAG_ACTIVATION` pixels away, stays inside the window, and takes the
+  controls of the window itself, not those inside a panel or tabs (a panel it touches carries them). While it is
+  drawn, `Core.marquee` is `{ form, x, y, width, height }`, in the coordinates of the window; then `null`.
 - Several selected controls: each one is outlined. A plain click, or `selection = control`, selects one alone
   again. `select(list)` selects them together, the last one being the main one; `toggleSelected(control)` is
   Ctrl+click. The others follow the main one only while the desktop is edited; a control inside another one
@@ -601,8 +605,9 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   says how many are selected, and changes nothing. The arrows, the right button, Delete, copy, paste, duplicate
   and the order act on all of them, each gesture being one state to undo; undo and redo keep them selected. Pasted,
   they keep their distances, in the parent of the main one; duplicated, each copy stays in the parent of its
-  control. Not there yet: a rectangle drawn with the mouse to select, aligning them, changing a value of them all
-  in the panel; with a finger, there is no Ctrl: one control at a time.
+  control. A rectangle drawn from an empty place of the screen selects the controls it touches, with the mouse or a
+  finger; with Ctrl, it adds them. Not there yet: aligning them, changing a value of them all in the panel; a
+  rectangle inside a panel or tabs; with a finger, Ctrl+click does not exist: the rectangle, or one control at a time.
 - **The content is typed as a text**, one line for each element; "Apply" sets it, and it is one state to undo:
 
 | Control | The text | Example |

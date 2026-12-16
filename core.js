@@ -41,6 +41,11 @@ export class Desktop {
      * that is pulled, and guides(form), the lines to draw meanwhile. The screen editor sets one (Editor/snap.js).
      */
     snap = null;
+    /**
+     * The rectangle the user draws on the window being designed to select what it touches: { form, x, y, width,
+     * height }, in the coordinates of the form (those of control.absolute), or null. Shown by the form.
+     */
+    marquee = null;
     dragDropManager = new DragDropManager(this);
     /**
      * Where the windows can be shown: { x, y, width, height }, or null if the host does not tell.
@@ -208,6 +213,7 @@ export class Desktop {
         this.editing = true;
         this.values = new Values();
         this.snap = null;
+        this.marquee = null;
     }
 
     get DRAG_ACTIVATION(){ return this.#DRAG_ACTIVATION; }

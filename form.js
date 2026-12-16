@@ -153,6 +153,7 @@ export class DrawForm extends Draw {
         super.execute();
         this.drawSelection();
         this.drawGuides();
+        this.drawMarquee();
         // Behind a modal window, it waits: it is shaded.
         const control = this.control;
         if(!control.desktop.blocks(control)) return;
@@ -168,6 +169,14 @@ export class DrawForm extends Draw {
             const { width, height } = selected.size;
             this.paint.strokeRectangle(x + 0.5, y + 0.5, width - 1, height - 1, color, 1);
         }
+    }
+    /** The rectangle the user draws to select (desktop.marquee), over everything: lightly filled, outlined. */
+    drawMarquee(){
+        const marquee = this.control.desktop.marquee;
+        if(marquee === null || marquee.form !== this.control) return;
+        const color = this.theme.control.accent;
+        this.paint.withAlpha(0.12, () => { this.paint.fillRectangle(marquee.x, marquee.y, marquee.width, marquee.height, color); });
+        this.paint.strokeRectangle(Math.floor(marquee.x) + 0.5, Math.floor(marquee.y) + 0.5, Math.round(marquee.width), Math.round(marquee.height), color, 1);
     }
     /** The lines that show what the control being moved or resized is stuck to (desktop.snap), over everything. */
     drawGuides(){

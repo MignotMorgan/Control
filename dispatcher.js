@@ -121,6 +121,7 @@ export class Dispatcher {
 
     /** The host interrupted the gesture: everything is released, with neither click nor drop. A dragged control goes back to its place. */
     pointerCancel(){
+        this.#endMarquee(true);
         this.#abandonLeft();
         this.#releaseLost(0);
     }
@@ -178,6 +179,12 @@ export class Dispatcher {
      * use it as well (Tab leaving the page, Space scrolling it...).
      */
     keyDown(keys){
+        // Escape while the rectangle is drawn: the selection is the one before, and the button does nothing more.
+        if(keys.key === 'Escape' && this.#marquee !== null){
+            this.#readKeys(keys);
+            this.#endMarquee(true);
+            return true;
+        }
         if(this.#cancels(keys)){
             // Escape during a move or a resize: the control goes back to its place and its size, and the gesture is over.
             const { control, origin } = this.#desktop.transformation;
@@ -228,6 +235,40 @@ export class Dispatcher {
     /** Would Control use this key: the control that has the focus, or Tab to change it? Same answer as keyDown, without sending the key. */
     acceptsKey(keys){ return this.#cancels(keys) || this.#cancelsDrag(keys) || this.#selectionKey(keys) !== null || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null || this.#shortcut(keys) !== null; }
     /** Is it Escape while the user moves or resizes a control? */
+    /**
+     * The rectangle drawn with the left button on the window being designed, from where it was pressed:
+     * { form, startX, startY, adding, before, active }, or null. It shows (active) once the mouse has gone
+     * DRAG_ACTIVATION pixels away. adding: Ctrl was held, what it touches is added to before, the selection at the press.
+     */
+    #marquee = null;
+    /** The mouse moved while the rectangle is drawn: it follows, kept inside the window, and selects what it touches. */
+    #drawMarquee(){
+        const desktop = this.#desktop, mouse = desktop.mouse, marquee = this.#marquee, form = marquee.form;
+        if(!desktop.controls.includes(form)){ this.#endMarquee(); return; }
+        const x = Math.max(0, Math.min(form.size.width, mouse.x - form.inside.x));
+        const y = Math.max(0, Math.min(form.size.height, mouse.y - form.inside.y));
+        if(!marquee.active && Math.hypot(x - marquee.startX, y - marquee.startY) < desktop.DRAG_ACTIVATION) return;
+        marquee.active = true;
+        const rect = { form, x: Math.min(x, marquee.startX), y: Math.min(y, marquee.startY), width: Math.abs(x - marquee.startX), height: Math.abs(y - marquee.startY) };
+        desktop.marquee = rect;
+        // The controls placed on the window itself that the rectangle touches, even in part; the one in front is the main one.
+        const touched = form.children.filter(child => !child.owned && child.visible
+            && child.absolute.x <= rect.x + rect.width && child.absolute.x + child.size.width >= rect.x
+            && child.absolute.y <= rect.y + rect.height && child.absolute.y + child.size.height >= rect.y);
+        if(marquee.adding){
+            const kept = marquee.before.filter(control => control !== form);
+            desktop.select([...kept, ...touched.filter(control => !kept.includes(control))]);
+        }
+        else desktop.select(touched.length > 0 ? touched : [form]);
+    }
+    /** The rectangle is no longer drawn; with restore, the selection is given back as it was at the press (Escape). */
+    #endMarquee(restore = false){
+        const marquee = this.#marquee;
+        if(marquee === null) return;
+        this.#marquee = null;
+        this.#desktop.marquee = null;
+        if(restore) this.#desktop.select(marquee.before);
+    }
     #cancels(keys){
         const transformation = this.#desktop.transformation;
         return keys.key === 'Escape' && transformation.control !== null && transformation.origin !== null;
@@ -438,6 +479,7 @@ export class Dispatcher {
         }
         if(moved && mousehover.control !== null) this.#tell(mousehover.control, 'mouseMove');
 
+        if(this.#marquee !== null && mouse.left) this.#drawMarquee();
         // The control of the left press follows the mouse, even outside it: a list starts carrying its row there.
         const held = mouse.leftControl;
         if(mouse.left && held !== null && dnd.control === null && held.desktop === this.#desktop) held.mouse.dragLeft();
@@ -709,10 +751,14 @@ export class Dispatcher {
             this.#desktop.focus = null;
             if(selectable.form.raise) selectable.form.toFront();
             // Ctrl+click (Cmd+click on a Mac) adds it to the selection, or takes it out. Not the window being designed:
-            // there, it does nothing.
+            // there, it may start a rectangle that adds what it touches.
             const modifiers = this.#desktop.modifiers;
+            const before = this.#desktop.selected;
+            // The press is on the surface of the window being designed itself, not on a control, a title bar or an edge.
+            const surface = selectable.form === selectable && selectable.selecting === true && mousehover.control === selectable && !selectable.mouse.grabs();
             if(modifiers.ctrl || modifiers.meta){
                 if(selectable.form !== selectable) this.#desktop.toggleSelected(selectable);
+                else if(surface) this.#marquee = { form: selectable, startX: mouse.x - selectable.inside.x, startY: mouse.y - selectable.inside.y, adding: true, before, active: false };
                 mouse.leftControl = null;
                 mouse.swallowed = true;
                 return;
@@ -721,6 +767,7 @@ export class Dispatcher {
             // What the design needs to see of it: tabs show the page whose title is pressed.
             if(selectable.desktop === this.#desktop && this.#desktop.selection === selectable) selectable.mouse.designDown();
             if(mousehover.control === null || mousehover.control.desktop !== this.#desktop || !mousehover.control.mouse.grabs()){
+                if(surface) this.#marquee = { form: selectable, startX: mouse.x - selectable.inside.x, startY: mouse.y - selectable.inside.y, adding: false, before, active: false };
                 mouse.leftControl = null;
                 mouse.swallowed = true;
                 return;
@@ -760,6 +807,8 @@ export class Dispatcher {
         const mouse = this.#desktop.mouse;
         const pressed = mouse.leftControl;
         let released = null; // the control that receives the release
+        // The rectangle that selected is over: what it touched stays selected.
+        this.#endMarquee();
         if(mouse.swallowed){
             // The press only selected a control: its release is nothing either.
             mouse.swallowed = false;

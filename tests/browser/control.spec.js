@@ -442,6 +442,55 @@ test.describe('with the mouse', () => {
         await expect.poll(async () => (await state()).ids.length).toBe(Object.keys(before).length + 2);
         expect(errors).toEqual([]);
     });
+    test('the editor: a rectangle drawn on the screen with the mouse selects what it touches; Escape gives back the selection', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            if(screen === undefined || Core.controls.find(c => c.id === 'properties') === undefined) return null;
+            const nothing = Core.controls.find(c => c.id === 'properties').find('nothing');
+            return { selected: Core.selected.map(c => c.id), marquee: Core.marquee !== null, panel: nothing === null ? null : nothing.text.split('\n')[0] };
+        });
+        // On the page: a free point of the screen at its bottom right, and the middle of the first two controls.
+        const points = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const [first, second] = screen.children;
+            const at = (control, dx, dy) => [screen.inside.x + control.absolute.x + dx, screen.inside.y + control.absolute.y + dy];
+            return { free: at(screen, screen.size.width - 20, screen.size.height - 20),
+                first: at(first, first.size.width / 2, first.size.height / 2), second: at(second, second.size.width / 2, second.size.height / 2),
+                ids: [first.id, second.id], all: screen.children.map(c => c.id) };
+        });
+        await expect.poll(async () => (await state())?.selected).toEqual([]);
+        await page.waitForTimeout(500);
+        const { free, first, second, ids } = await points();
+        // From the free corner to a point beyond the middle of the first two controls: every control between is touched.
+        const to = [Math.min(first[0], second[0]), Math.min(first[1], second[1])];
+        await page.mouse.move(...free);
+        await page.mouse.down();
+        await page.mouse.move((free[0] + to[0]) / 2, (free[1] + to[1]) / 2, { steps: 4 });
+        await page.mouse.move(...to, { steps: 4 });
+        expect((await state()).marquee).toBe(true);
+        await page.mouse.up();
+        const drawn = await state();
+        expect(drawn.marquee).toBe(false);
+        expect(drawn.selected).toEqual(expect.arrayContaining(ids));
+        expect(drawn.panel).toBe(drawn.selected.length + ' controls are selected.');
+        // Escape during a second rectangle: the selection of before.
+        await page.mouse.click(...first);
+        await expect.poll(async () => (await state()).selected).toEqual([ids[0]]);
+        await page.mouse.move(...free);
+        await page.mouse.down();
+        await page.mouse.move(...to, { steps: 6 });
+        expect((await state()).selected.length).toBeGreaterThan(1);
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        expect(await state()).toMatchObject({ selected: [ids[0]], marquee: false });
+        expect(errors).toEqual([]);
+    });
     test('the editor: the palette adds every type, a type is dragged onto the screen, a property is typed', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         const errors = [];
@@ -1778,5 +1827,52 @@ test.describe('with a finger', () => {
         await finger('touchMove', [110, 100]);
         await finger('touchEnd');
         expect(await place(page, 'box')).toEqual([50, 40, 100, 100]);
+    });
+});
+
+test.describe('the editor with a finger', () => {
+    test.skip(({ hasTouch }) => !hasTouch, 'a touch screen is needed');
+    test('a rectangle drawn with a finger on the screen selects several controls', async ({ page, browserName }) => {
+        test.skip(browserName !== 'chromium', 'Playwright can only drag a finger in Chromium');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            if(screen === undefined || Core.controls.find(c => c.id === 'properties') === undefined) return null;
+            const nothing = Core.controls.find(c => c.id === 'properties').find('nothing');
+            return { selected: Core.selected.map(c => c.id), marquee: Core.marquee !== null, panel: nothing === null ? null : nothing.text.split('\n')[0] };
+        });
+        // On the page: a free point of the screen at its bottom right, and the middle of the first two controls.
+        const points = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const [first, second] = screen.children;
+            const at = (control, dx, dy) => [screen.inside.x + control.absolute.x + dx, screen.inside.y + control.absolute.y + dy];
+            return { free: at(screen, screen.size.width - 20, screen.size.height - 20),
+                first: at(first, first.size.width / 2, first.size.height / 2), second: at(second, second.size.width / 2, second.size.height / 2),
+                ids: [first.id, second.id], all: screen.children.map(c => c.id) };
+        });
+        await expect.poll(async () => (await state())?.selected).toEqual([]);
+        // The windows of the editor are wider than a phone: the screen is brought to the left edge of the view.
+        await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            Core.controls.find(c => c.id === 'screen').move.to(0, 0);
+            Core.controls.find(c => c.id === 'screen').toFront();
+        });
+        await page.waitForTimeout(500);
+        const { free, first, second, ids } = await points();
+        const to = [Math.min(first[0], second[0]), Math.min(first[1], second[1])];
+        const session = await page.context().newCDPSession(page);
+        const touch = (type, ...points) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+        await touch('touchStart', free);
+        for(let i = 1; i <= 6; i++) await touch('touchMove', [free[0] + (to[0] - free[0]) * i / 6, free[1] + (to[1] - free[1]) * i / 6]);
+        expect((await state()).marquee).toBe(true);
+        await touch('touchEnd');
+        const drawn = await state();
+        expect(drawn.selected).toEqual(expect.arrayContaining(ids));
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        expect(errors).toEqual([]);
     });
 });

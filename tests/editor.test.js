@@ -415,6 +415,21 @@ describe('ScreenEditor: several controls selected together', () => {
         editor.undo();
         assert.deepEqual(ids(), ['play', 'sound']);
     });
+    it('a rectangle drawn on the screen selects what it touches; the panel says how many; Delete is one state', () => {
+        scene();
+        const screen = editor.screen;
+        const page = (x, y) => [screen.inside.x + x, screen.inside.y + y];
+        dispatcher.pointerDown('left', ...page(300, 250));
+        dispatcher.pointerMove(...page(100, 150), 1);
+        dispatcher.pointerMove(...page(30, 90), 1);
+        dispatcher.pointerUp('left', ...page(30, 90));
+        assert.deepEqual([chosen(), line('nothing').text.split('\n')[0]], [['play', 'sound'], '2 controls are selected.']);
+        dispatcher.keyDown(keys('Delete'));
+        editor.panel.update();
+        assert.deepEqual(ids(), []);
+        editor.undo();
+        assert.deepEqual(ids(), ['play', 'sound']);
+    });
     it('the screen itself is never removed with them; nothing chosen, nothing is done', () => {
         scene();
         Core.select([editor.screen, editor.screen.find('play')]);

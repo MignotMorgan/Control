@@ -516,6 +516,7 @@ Core.select([screen.find('play'), screen.find('sound')]);   // plusieurs ensembl
 | Un clic gauche sur un contrôle de l'écran | il est sélectionné et entouré ; il n'est pas pressé, et aucun contrôle n'a le focus |
 | Un second clic sur le contrôle sélectionné | rien de plus : un contrôle en conception ne sert jamais par un clic |
 | Ctrl+clic (Cmd+clic sur un Mac) | ajoute le contrôle à la sélection, ou l'en retire ; le dernier ajouté est le principal (`selection`). Sur la fenêtre en conception, rien |
+| Appuyer sur la surface de la fenêtre en conception (`selecting`), puis tirer | un rectangle ; les contrôles posés sur la fenêtre qu'il touche, même en partie, sont sélectionnés, le principal étant celui de devant. Avec Ctrl, ils sont ajoutés. Sans bouger, c'est un clic : la fenêtre est sélectionnée. Échap rend la sélection d'avant. Au doigt aussi |
 | Le bouton droit | sélectionne aussi, puis déplace et redimensionne comme en mode édition |
 | Les flèches | déplacent le contrôle sélectionné d'un pixel, de dix avec Maj, si `canMove` vaut true ; les autres sélectionnés avec lui suivent |
 | Le bouton droit sur l'un de plusieurs contrôles sélectionnés | il devient le principal, et les autres le suivent pendant qu'il se déplace |
@@ -528,6 +529,10 @@ Core.select([screen.find('play'), screen.find('sound')]);   // plusieurs ensembl
 - Les touches agissent sur la sélection seulement quand aucun contrôle n'a le focus ; un clic ailleurs rend les touches.
 - Le contrôle annonce `select` et `deselect` ; le bureau annonce `select` et `remove` par `Core.events`.
 - `selecting` et la sélection ne sont pas écrits en JSON.
+- Le rectangle commence quand la souris s'est éloignée de `DRAG_ACTIVATION` pixels, reste dans la fenêtre, et prend
+  les contrôles de la fenêtre elle-même, pas ceux d'un panneau ou d'onglets (un panneau qu'il touche les emporte).
+  Pendant qu'on le trace, `Core.marquee` vaut `{ form, x, y, width, height }`, dans les coordonnées de la fenêtre ;
+  ensuite `null`.
 - Plusieurs contrôles sélectionnés : chacun est entouré. Un clic simple, ou `selection = control`, en sélectionne
   de nouveau un seul. `select(list)` les sélectionne ensemble, le dernier étant le principal ;
   `toggleSelected(control)` est le Ctrl+clic. Les autres ne suivent le principal que pendant l'édition du bureau ;
@@ -608,8 +613,10 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   dit alors combien sont sélectionnés, et ne modifie rien. Les flèches, le bouton droit, Suppr, copier, coller,
   dupliquer et l'ordre agissent sur tous, chaque geste étant un seul état à annuler ; annuler et refaire les gardent
   sélectionnés. Collés, ils gardent leurs écarts, dans le parent du principal ; dupliquée, chaque copie reste dans le
-  parent de son contrôle. Pas encore là : un rectangle tracé à la souris pour sélectionner, les aligner, changer une
-  valeur de tous dans le panneau ; au doigt, il n'y a pas de Ctrl : un contrôle à la fois.
+  parent de son contrôle. Un rectangle tracé depuis un endroit vide de l'écran sélectionne les contrôles qu'il touche,
+  à la souris ou au doigt ; avec Ctrl, il les ajoute. Pas encore là : les aligner, changer une valeur de tous dans le
+  panneau ; un rectangle à l'intérieur d'un panneau ou d'onglets ; au doigt, le Ctrl+clic n'existe pas : le
+  rectangle, ou un contrôle à la fois.
 - **Le contenu s'écrit comme un texte**, une ligne par élément ; « Apply » l'applique, et c'est un état à annuler :
 
 | Contrôle | Le texte | Exemple |
