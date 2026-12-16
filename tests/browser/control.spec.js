@@ -843,6 +843,13 @@ test.describe('with the mouse', () => {
         await page.keyboard.press('Enter');
         await expect.poll(async () => (await state()).screens).toEqual(['options', 'quit', 'credits']);
         expect(await state()).toMatchObject({ shown: 'options', children: OPTIONS, windows: 1 });
+        // Ctrl+Z brings it back, shown, with what was drawn in it; "Redo" removes it again.
+        await page.keyboard.press('Control+Z');
+        await expect.poll(async () => (await state()).screens).toEqual(['main', 'options', 'quit', 'credits']);
+        expect(await state()).toMatchObject({ shown: 'main', children: MAIN, status: 'Undone: removing "main".' });
+        await page.mouse.click(...await at('tools', 'redo'));
+        await expect.poll(async () => (await state()).screens).toEqual(['options', 'quit', 'credits']);
+        expect(await state()).toMatchObject({ shown: 'options', children: OPTIONS, windows: 1 });
         // What is saved still has the three screens: the program reads them.
         await page.goto('/examples/screen.html');
         await expect.poll(async () => (await state())?.children).toEqual(MAIN);

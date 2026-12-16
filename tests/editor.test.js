@@ -234,7 +234,7 @@ describe('ScreenEditor: a file to export and to import', () => {
         editor.newScreen();
         files.chosen = { name: 'Menu.JSON', text: alone };
         assert.equal(await editor.importFile(), true);
-        assert.deepEqual([editor.screens, editor.currentScreen, ids(), status(), editor.canUndo], [['main', 'Menu'], 'Menu', ['play', 'sound'], 'Imported Menu.JSON.', false]);
+        assert.deepEqual([editor.screens, editor.currentScreen, ids(), status(), editor.canUndo], [['main', 'Menu'], 'Menu', ['play', 'sound'], 'Imported Menu.JSON.', true]);
         assert.equal(await editor.importFile(), true);
         assert.deepEqual(editor.screens, ['main', 'Menu', 'Menu2']);
         editor.showScreen('main');
@@ -731,7 +731,7 @@ describe('ScreenEditor: the screens of a project', () => {
         scene();
         assert.deepEqual([editor.screens, editor.currentScreen, list().items, list().selectedIndex], [['main'], 'main', ['main'], 0]);
         assert.equal(editor.addScreen(), true);
-        assert.deepEqual([editor.screens, editor.currentScreen, ids(), editor.screen.selecting, editor.canUndo], [['main', 'screen2'], 'screen2', [], true, false]);
+        assert.deepEqual([editor.screens, editor.currentScreen, ids(), editor.screen.selecting, editor.canUndo], [['main', 'screen2'], 'screen2', [], true, true]);
         assert.deepEqual([list().items, list().selectedIndex, status()], [['main', 'screen2'], 1, 'Added the screen\n"screen2".']);
         assert.equal(editor.addScreen(' options '), true);
         assert.deepEqual([editor.screens, editor.currentScreen], [['main', 'screen2', 'options'], 'options']);
@@ -810,7 +810,7 @@ describe('ScreenEditor: the screens of a project', () => {
         await settle();
         assert.deepEqual(editor.screens, ['main', 'settings']);
         editor.tools.find('screen-remove').onClick();
-        assert.match(Core.modal.text, /Remove the screen "settings"\?/);
+        assert.equal(Core.modal.text, 'Remove the screen "settings"?\n"Undo" brings it back.');
         Core.modal.answer(false);
         await settle();
         assert.deepEqual(editor.screens, ['main', 'settings']);
@@ -933,20 +933,25 @@ describe('ScreenEditor: the screens of a project', () => {
         const back = editor.add('button');
         back.actions = { click: { action: 'openScreen', value: 'options' } };
         editor.record();
-        editor.showScreen('main');
-        select('play');
-        assert.equal(editor.renameScreen('settings', 'options'), true);
+        select('button1');
+        assert.equal(editor.renameScreen('settings'), true);
         assert.equal(status(), 'Renamed as "settings".\n3 actions follow.');
-        const again = editor.screen.find('play');
-        assert.deepEqual(again.actions, { click: { action: 'openScreen', value: 'settings' }, move: { action: 'start', value: 'options' } });
+        const again = editor.screen.find('button1');
+        assert.deepEqual(again.actions, { click: { action: 'openScreen', value: 'settings' } });
         assert.equal(editor.selection, again, 'the selected control stays selected');
+        editor.showScreen('main');
+        assert.deepEqual(editor.screen.find('play').actions, { click: { action: 'openScreen', value: 'settings' }, move: { action: 'start', value: 'options' } });
         assert.deepEqual(editor.screen.find(bar.id).menus[0].items.map(item => item.value), ['settings', 'main', 'options']);
         // A state before the renaming names the screen as it is called now.
         editor.undo();
         assert.deepEqual([editor.screen.find(bar.id).menus[0].items.length, editor.screen.find('play').actions.click.value], [2, 'settings']);
+        assert.deepEqual([editor.renameScreen('settings', 'settings'), status()], [true, 'Renamed as\n"settings".']);
+        // Undone, the renaming gives the old name back to the actions too.
         editor.showScreen('settings');
-        assert.deepEqual(editor.screen.find('button1').actions, { click: { action: 'openScreen', value: 'settings' } });
-        assert.deepEqual([editor.renameScreen('settings'), status()], [true, 'Renamed as\n"settings".']);
+        editor.undo();
+        assert.deepEqual([editor.screens, status(), editor.screen.find('button1').actions.click.value], [['main', 'options'], 'Undone: renaming "options".', 'options']);
+        editor.showScreen('main');
+        assert.equal(editor.screen.find('play').actions.click.value, 'options');
     });
     it('the option screenActions names the actions whose value is a screen', () => {
         scene({ screenActions: ['goTo'] });
@@ -1066,6 +1071,87 @@ describe('ScreenEditor: the screens of a project', () => {
         editor.tools.find('screen-up').onClick();
         editor.tools.find('screen-down').onClick();
         assert.deepEqual(editor.screens, ['main', 'credits', 'options']);
+    });
+    it('adding, renaming, moving and removing a screen are undone and redone, in order with what is drawn in it', () => {
+        scene();
+        editor.add('gauge');
+        editor.addScreen('options');
+        editor.add('label');
+        // In "options", the label goes first, then the screen itself; "main" is shown again.
+        editor.undo();
+        assert.deepEqual([ids(), editor.canUndo], [[], true]);
+        assert.equal(editor.undo(), true);
+        assert.deepEqual([editor.screens, editor.currentScreen, list().items, status(), ids()], [['main'], 'main', ['main'], 'Undone: adding "options".', ['play', 'sound', 'gauge1']]);
+        assert.equal(editor.canRedo, true);
+        assert.equal(editor.redo(), true);
+        assert.deepEqual([editor.screens, editor.currentScreen, status(), ids()], [['main', 'options'], 'options', 'Redone: adding "options".', []]);
+        editor.redo();
+        assert.deepEqual(ids(), ['label1']);
+        editor.renameScreen('settings');
+        editor.moveScreen(-1);
+        // Removed, it comes back where it was, with what was drawn in it.
+        editor.removeScreen();
+        assert.deepEqual([editor.screens, editor.currentScreen], [['main'], 'main']);
+        editor.undo();
+        assert.deepEqual([editor.screens, editor.currentScreen, ids(), status()], [['settings', 'main'], 'settings', ['label1'], 'Undone: removing "settings".']);
+        editor.undo();
+        assert.deepEqual([editor.screens, status()], [['main', 'settings'], 'Undone: moving "settings".']);
+        editor.undo();
+        assert.deepEqual([editor.screens, editor.currentScreen, ids()], [['main', 'options'], 'options', ['label1']]);
+        editor.undo();
+        assert.deepEqual([editor.screens, ids()], [['main', 'options'], []]);
+        // Redone in the same order: the label, the name, the place, the removal.
+        editor.redo();
+        assert.deepEqual([ids(), editor.screens], [['label1'], ['main', 'options']]);
+        editor.redo();
+        editor.redo();
+        assert.deepEqual([editor.screens, editor.currentScreen], [['settings', 'main'], 'settings']);
+        assert.deepEqual([editor.redo(), status()], [true, 'Redone: removing "settings".']);
+        assert.deepEqual([editor.screens, editor.currentScreen, editor.canRedo], [['main'], 'main', false]);
+    });
+    it('a change of the list is undone on the screen it showed only; a new change forgets what could be redone', () => {
+        scene();
+        editor.add('gauge');
+        editor.addScreen('options');
+        // Back in "main", Ctrl+Z goes back in "main": "options" stays.
+        editor.showScreen('main');
+        editor.undo();
+        assert.deepEqual([editor.screens, ids(), editor.canUndo], [['main', 'options'], ['play', 'sound'], false]);
+        editor.redo();
+        editor.showScreen('options');
+        editor.undo();
+        assert.deepEqual([editor.screens, editor.currentScreen], [['main'], 'main']);
+        editor.add('label');
+        assert.deepEqual([editor.canRedo, editor.redo(), status(), editor.screens], [false, false, 'Nothing to redo.', ['main']]);
+        // Removing another screen than the one shown: undone where it was done, and the screen comes back, shown.
+        editor.addScreen('credits');
+        editor.showScreen('main');
+        editor.removeScreen('credits');
+        editor.undo();
+        assert.deepEqual([editor.screens, editor.currentScreen], [['main', 'credits'], 'credits']);
+        // A gesture not noted yet comes back with the screen removed.
+        const close = editor.add('button'), x = close.inside.x;
+        dispatcher.keyDown(keys('ArrowRight'));
+        editor.removeScreen();
+        editor.undo();
+        assert.deepEqual([editor.currentScreen, editor.screen.find(close.id).inside.x], ['credits', x + 1]);
+        editor.undo();
+        assert.equal(editor.screen.find(close.id).inside.x, x);
+        // During a trial, nothing of the list is undone.
+        editor.addScreen('help');
+        editor.trying = true;
+        assert.deepEqual([editor.canUndo, editor.undo(), editor.screens], [false, false, ['main', 'credits', 'help']]);
+        editor.trying = false;
+        assert.equal(editor.canUndo, true);
+        // Opening a project starts again: the list is the one of the project.
+        editor.load(editor.writtenProject());
+        assert.deepEqual([editor.screens, editor.canUndo], [['main', 'credits', 'help'], false]);
+    });
+    it('the last 50 changes of the list are kept', () => {
+        scene();
+        for(let n = 0; n < 55; n++) editor.addScreen();
+        while(editor.canUndo) editor.undo();
+        assert.deepEqual([editor.screens.length, editor.currentScreen], [6, 'screen6']);
     });
 });
 

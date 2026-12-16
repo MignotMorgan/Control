@@ -624,6 +624,12 @@ Un jeu a un menu, ses options, ses crédits. L'éditeur les garde ensemble, chac
   celui qu'un programme ouvre d'abord.
 - Chaque écran a ses propres états à annuler : Ctrl+Z ne change jamais un écran qu'on ne voit pas. « New » ne vide
   que l'écran qu'on dessine.
+- **Ajouter, renommer, déplacer et supprimer un écran s'annulent aussi**, par Ctrl+Z ou « Undo », et se refont par
+  Ctrl+Y. Un tel changement s'annule depuis l'écran affiché juste après lui (celui qu'on a ajouté, renommé ou
+  déplacé, ou celui affiché après une suppression), si rien n'y a été dessiné depuis ; ailleurs, Ctrl+Z revient en
+  arrière dans l'écran affiché. Un écran supprimé revient à sa place, affiché, avec ce qu'on y avait dessiné et ses
+  états à annuler. Les 50 derniers changements de la liste sont gardés ; « Open », « Import » d'un projet et
+  `load(json)` repartent de la liste qu'ils donnent. Pendant un essai, rien de la liste ne s'annule.
 - Un bouton mène à un autre écran par une action et une valeur : `{ click: { action: 'openScreen', value: 'options' } }`,
   soit « on click : openScreen » et « its screen : options » dans le panneau. Le programme déclare ce que fait
   l'action ; dans l'éditeur : `Actions.register('openScreen', (control, value) => editor.openScreen(value))`.
@@ -666,8 +672,7 @@ Un jeu a un menu, ses options, ses crédits. L'éditeur les garde ensemble, chac
   retirer depuis le panneau une image qui ne sert plus ; une réserve plus grande dans le navigateur.
 - Ouvrir un projet par-dessus un autre : un écran du même nom reçoit un état de plus, que Ctrl+Z reprend ; les
   écrans que le projet ouvert ne nomme pas sont supprimés.
-- Limites : ajouter, renommer, déplacer et supprimer un écran ne s'annulent pas. Dans le texte d'une barre de
-  menus, le nom d'un écran se tape, il ne se choisit pas.
+- Limites : dans le texte d'une barre de menus, le nom d'un écran se tape, il ne se choisit pas.
 
 ### De l'éditeur au jeu
 

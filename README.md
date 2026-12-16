@@ -616,6 +616,12 @@ A game has a menu, its options, its credits. The editor keeps them together, eac
   one a program opens first.
 - Each screen has its own states to undo: Ctrl+Z never changes a screen that is not shown. "New" empties the
   screen being designed only.
+- **Adding, renaming, moving and removing a screen are undone too**, by Ctrl+Z or "Undo", and redone by Ctrl+Y.
+  Such a change is undone from the screen shown just after it (the one added, renamed or moved, or the one shown
+  after a removal), if nothing was drawn in it since; elsewhere, Ctrl+Z goes back in the screen shown. A screen
+  removed comes back at its place, shown, with what was drawn in it and its states to undo. The last 50 changes
+  of the list are kept; "Open", "Import" of a project and `load(json)` start again from the list they give.
+  During a trial, nothing of the list is undone.
 - A button leads to another screen with one action and a value: `{ click: { action: 'openScreen', value: 'options' } }`,
   that is "on click: openScreen" and "its screen: options" in the panel. The program declares what the action
   does; in the editor: `Actions.register('openScreen', (control, value) => editor.openScreen(value))`.
@@ -657,8 +663,7 @@ A game has a menu, its options, its credits. The editor keeps them together, eac
   yet: removing from the panel an image that no longer serves; a larger store in the browser.
 - Opening a project over another: a screen with the same name gets one more state, which Ctrl+Z takes back; the
   screens the opened project does not name are removed.
-- Limits: adding, renaming, moving and removing a screen are not undone. In the text of a menu bar, the name of
-  a screen is typed, not chosen.
+- Limits: in the text of a menu bar, the name of a screen is typed, not chosen.
 
 ### From the editor to the game
 

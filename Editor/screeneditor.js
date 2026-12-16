@@ -5,7 +5,8 @@
  * The editor shows three windows:
  *   - "Tools": the screens of the project (a list to choose the one being designed; Add, Rename, Remove, Move up,
  *     Move down), the
- *     file (New, Open, Save), undo and redo, copy and paste, the order, "Try the screen", and the
+ *     file (New, Open, Save), undo and redo (of the screen being designed, and of the list of screens, from the
+ *     screen a change of the list showed), copy and paste, the order, "Try the screen", and the
  *     palette, which lists the types known to Controls (serialize.js), yours included once registered. A type is
  *     dragged onto the screen, or chosen and added by "Add to the screen".
  *   - the screen being designed (selecting = true): a click selects a control; the arrows move it, the right
@@ -117,7 +118,9 @@ const STARTS = {
 };
 // What the editor sets on the controls to design them, and takes out of what it saves.
 const EDITOR_ONLY = ['canMove', 'canResize', 'canDrop'];
-const HISTORY = 50;                       // the states kept to undo
+const HISTORY = 50;                       // the states kept to undo, in each screen, and the changes of the list of screens
+/** A screen of the project, with no state yet. times: for each state, its number in the order of all the changes. */
+const newEntry = name => ({ name, history: [], times: [], position: -1 });
 /**
  * The controls of this JSON (a screen, or a part of it) that show the image of this name: how many. With clear,
  * they show none any more.
@@ -194,8 +197,15 @@ export class ScreenEditor {
     #contentOf = null;
     // The screens of the project, in their order. Each has its name and its own states to undo and redo, as texts
     // of JSON: the one at position is the screen as it is. The screen being designed is the one at #current.
-    #entries = [{ name: 'main', history: [], position: -1 }];
+    #entries = [newEntry('main')];
     #current = 0;
+    // The order of the changes: each state noted in a screen, and each change of the list of screens, takes the next number.
+    #clock = 0;
+    // The changes of the list of screens (added, renamed, moved, removed) that can be undone, the last at the end,
+    // and those undone, that can be redone: { text, time, undo, redo, before, after }. before and after: the screen
+    // shown before the change and after it; only there is the change undone, and redone.
+    #done = [];
+    #undone = [];
     // The screen that was designed when a trial went to another one (openScreen): the end of the trial comes back to it.
     #returnTo = null;
     #screenList = null;
@@ -287,8 +297,25 @@ export class ScreenEditor {
     get types(){ return this.#types.slice(); }
     /** What makes a control that is moved stick to its neighbours (snap.js): snap.enabled, snap.distance. */
     get snap(){ return this.#snap; }
-    get canUndo(){ return this.#entry.position > 0; }
-    get canRedo(){ return this.#entry.position < this.#entry.history.length - 1; }
+    get canUndo(){ return this.#entry.position > 0 || this.#stepToUndo !== null; }
+    get canRedo(){ return this.#entry.position < this.#entry.history.length - 1 || this.#stepToRedo !== null; }
+    /**
+     * The change of the list of screens that "Undo" takes back now, or null: the last one, if the screen being
+     * designed is the one it showed, and nothing was changed in it since. Otherwise "Undo" goes back in the screen
+     * being designed: drawing in one screen, then going to another, Ctrl+Z there does not take the first one away.
+     * Nothing of the list is undone during a trial.
+     */
+    get #stepToUndo(){
+        const step = this.#done.at(-1), entry = this.#entry;
+        if(step === undefined || this.trying || step.after !== entry) return null;
+        return entry.position <= 0 || step.time > entry.times[entry.position] ? step : null;
+    }
+    /** The change of the list of screens that "Redo" does again now, or null: the last undone, if the screen being designed is the one its undoing showed, and it came before the state of the screen to redo. */
+    get #stepToRedo(){
+        const step = this.#undone.at(-1), entry = this.#entry;
+        if(step === undefined || this.trying || step.before !== entry) return null;
+        return entry.position >= entry.history.length - 1 || step.time < entry.times[entry.position + 1] ? step : null;
+    }
     get #entry(){ return this.#entries[this.#current]; }
     /** The names of the screens of the project, in their order. */
     get screens(){ return this.#entries.map(entry => entry.name); }
@@ -440,9 +467,23 @@ export class ScreenEditor {
     #note(entry, state){
         if(state === entry.history[entry.position]) return;
         entry.history.splice(entry.position + 1);
+        entry.times.splice(entry.position + 1);
         entry.history.push(state);
-        if(entry.history.length > HISTORY) entry.history.shift();
+        entry.times.push(++this.#clock);
+        if(entry.history.length > HISTORY){ entry.history.shift(); entry.times.shift(); }
         entry.position = entry.history.length - 1;
+        this.#undone.length = 0;
+    }
+    /**
+     * Notes a change of the list of screens, once it is done, to be undone: { text, undo, redo, before }, before
+     * being the screen undo() shows. What could be redone is forgotten.
+     */
+    #did(step){
+        step.time = ++this.#clock;
+        step.after = this.#entry;
+        this.#done.push(step);
+        if(this.#done.length > HISTORY) this.#done.shift();
+        this.#undone.length = 0;
     }
     /** Shows the screen being designed as its noted state says. */
     #showEntry(){
@@ -464,12 +505,15 @@ export class ScreenEditor {
         const shown = this.#entry.name;
         const before = this.#entries;
         this.#entries = read.map(({ name, state }) => {
-            const entry = before.find(one => one.name === name) ?? { name, history: [], position: -1 };
+            const entry = before.find(one => one.name === name) ?? newEntry(name);
             this.#note(entry, state);
             return entry;
         });
         this.#current = Math.max(0, this.#entries.findIndex(entry => entry.name === shown));
         this.#returnTo = null;
+        // The changes of the list of screens before are not undone any more: the list is the one of the project.
+        this.#done = [];
+        this.#undone = [];
         // The images of the project take the place of those there were.
         this.#forgetImages();
         for(const [name, source] of Object.entries(images)){ this.#images.set(name, source); ThemeImages.define(name, source); }
@@ -655,7 +699,7 @@ export class ScreenEditor {
     /**
      * Adds a screen to the project and shows it to be designed: an empty one, or the one this JSON describes
      * (what written() gives). Its name is "screen2", "screen3"… by default. Returns false, with a word, if the
-     * name is taken or if the JSON is not a screen. Adding a screen is not undone: removeScreen() removes it.
+     * name is taken or if the JSON is not a screen. "Undo" takes it out again.
      */
     addScreen(name = this.#freeName('screen'), json = null, done = null){
         name = String(name).trim();
@@ -667,8 +711,9 @@ export class ScreenEditor {
             catch(error){ this.say("Cannot open: " + error.message); return false; }
         }
         this.record();
-        this.#entries.push({ name, history: [], position: -1 });
-        this.#current = this.#entries.length - 1;
+        const from = this.#entry, entry = newEntry(name), index = this.#entries.length;
+        this.#entries.push(entry);
+        this.#current = index;
         if(state === null){
             this.show(this.#blank());
             this.record();
@@ -677,6 +722,7 @@ export class ScreenEditor {
             this.#showEntry();
         }
         this.#listScreens();
+        this.#did({ text: 'adding "' + name + '"', undo: () => this.#takeOut(entry, from), redo: () => this.#putBack(entry, index), before: from });
         this.say(done ?? 'Added the screen\n"' + name + '".');
         return true;
     }
@@ -761,11 +807,9 @@ export class ScreenEditor {
         if(index === -1){ this.say('No screen is named\n"' + name + '".'); return false; }
         const to = index + (by < 0 ? -1 : 1);
         if(to < 0 || to >= this.#entries.length){ this.say('"' + name + '" is already\nthe ' + (by < 0 ? "first" : "last") + "."); return false; }
-        const shown = this.#entry;
-        const [entry] = this.#entries.splice(index, 1);
-        this.#entries.splice(to, 0, entry);
-        this.#current = this.#entries.indexOf(shown);
-        this.#listScreens();
+        const entry = this.#entries[index];
+        this.#moveEntry(entry, to);
+        this.#did({ text: 'moving "' + name + '"', undo: () => this.#moveEntry(entry, index), redo: () => this.#moveEntry(entry, to), before: this.#entry });
         this.say('"' + name + '" is the screen\nnumber ' + (to + 1) + ".");
         return true;
     }
@@ -780,6 +824,14 @@ export class ScreenEditor {
         const refused = this.#refused(to, entry);
         if(refused !== null){ this.say(refused); return false; }
         this.record();
+        const count = this.#setName(entry, to);
+        if(to !== name) this.#did({ text: 'renaming "' + name + '"', undo: () => this.#setName(entry, name), redo: () => this.#setName(entry, to), before: this.#entry });
+        this.say(count === 0 ? 'Renamed as\n"' + to + '".' : 'Renamed as "' + to + '".\n' + count + (count === 1 ? " action follows." : " actions follow."));
+        return true;
+    }
+    /** Gives this name to a screen, and to the actions that open it, in every screen and in every state to undo. Returns how many actions of the screens as they are follow. */
+    #setName(entry, to){
+        const name = entry.name;
         entry.name = to;
         if(this.#returnTo === name) this.#returnTo = to;
         let count = 0, shown = false;
@@ -795,26 +847,51 @@ export class ScreenEditor {
         // The screen being designed has such actions: it is shown again as it is now written.
         if(shown) this.#restore();
         this.#listScreens();
-        this.say(count === 0 ? 'Renamed as\n"' + to + '".' : 'Renamed as "' + to + '".\n' + count + (count === 1 ? " action follows." : " actions follow."));
-        return true;
+        return count;
     }
-    /** Removes a screen from the project (the one being designed by default), with its states: it is not undone. A project keeps one screen. */
+    /** Puts a screen at this place in the list. */
+    #moveEntry(entry, to){
+        const shown = this.#entry;
+        this.#entries.splice(this.#entries.indexOf(entry), 1);
+        this.#entries.splice(to, 0, entry);
+        this.#current = this.#entries.indexOf(shown);
+        this.#listScreens();
+    }
+    /**
+     * Removes a screen from the project (the one being designed by default), with its states. "Undo" puts it back,
+     * with its states. A project keeps one screen.
+     */
     removeScreen(name = this.#entry.name){
         const index = this.#entries.findIndex(entry => entry.name === name);
         if(index === -1){ this.say('No screen is named\n"' + name + '".'); return false; }
         if(this.#entries.length === 1){ this.say("A project keeps one screen."); return false; }
-        const shown = this.#entry;
+        // What was just changed in it comes back with it.
+        if(this.#changed) this.record();
+        const entry = this.#entries[index];
+        this.#takeOut(entry);
+        this.#did({ text: 'removing "' + name + '"', undo: () => this.#putBack(entry, index), redo: () => this.#takeOut(entry), before: entry });
+        this.say('Removed the screen\n"' + name + '".');
+        return true;
+    }
+    /** Takes a screen out of the list. If it was being designed, then is shown if it is still there; otherwise the next one, or the last. */
+    #takeOut(entry, then = null){
+        const index = this.#entries.indexOf(entry), shown = this.#entry;
         this.#entries.splice(index, 1);
-        if(this.#returnTo === name) this.#returnTo = null;
-        if(shown.name === name){
-            // The screen being designed goes away: the next one is shown, or the last.
-            this.#current = Math.min(index, this.#entries.length - 1);
+        if(this.#returnTo === entry.name) this.#returnTo = null;
+        if(shown === entry){
+            const back = then === null ? -1 : this.#entries.indexOf(then);
+            this.#current = back !== -1 ? back : Math.min(index, this.#entries.length - 1);
             this.#showEntry();
         }
         else this.#current = this.#entries.indexOf(shown);
         this.#listScreens();
-        this.say('Removed the screen\n"' + name + '".');
-        return true;
+    }
+    /** Puts a screen back in the list at this place, with its states, and shows it to be designed. */
+    #putBack(entry, index){
+        this.#entries.splice(Math.min(index, this.#entries.length), 0, entry);
+        this.#current = this.#entries.indexOf(entry);
+        this.#showEntry();
+        this.#listScreens();
     }
     /** The button "Rename": asks for the name. */
     async #askName(){
@@ -823,11 +900,11 @@ export class ScreenEditor {
         if(this.#disposed || answer === null || answer === undefined) return false;
         return this.renameScreen(answer, name);
     }
-    /** The button "Remove": asks first, since it is not undone. */
+    /** The button "Remove": asks first. */
     async #askRemove(){
         const name = this.#entry.name;
         if(this.#entries.length === 1){ this.say("A project keeps one screen."); return false; }
-        const sure = await Dialog.confirm('Remove the screen "' + name + '"?\nThis cannot be undone.', { title: "Remove", factory: new this.#DialogFactory(this.#desktop) });
+        const sure = await Dialog.confirm('Remove the screen "' + name + '"?\n"Undo" brings it back.', { title: "Remove", factory: new this.#DialogFactory(this.#desktop) });
         if(this.#disposed || sure !== true) return false;
         return this.removeScreen(name);
     }
@@ -893,16 +970,34 @@ export class ScreenEditor {
         if(selected === before) desktop.selection = this.#screen;
         else if(typeof selected === 'string' && selected !== "") desktop.selection = this.#screen.find(selected);
     }
+    /** Undoes the last change: of the screen being designed, or of the list of screens if it is more recent. */
     undo(){
         if(this.#changed) this.record();
+        const step = this.#stepToUndo;
+        if(step !== null){
+            this.#done.pop();
+            step.undo();
+            this.#undone.push(step);
+            this.say("Undone: " + step.text + ".");
+            return true;
+        }
         if(!this.canUndo){ this.say("Nothing to undo."); return false; }
         this.#entry.position--;
         this.#restore();
         this.say("Undone.");
         return true;
     }
+    /** Does again the first change undone: of the screen being designed, or of the list of screens if it came first. */
     redo(){
         if(this.#changed) this.record();
+        const step = this.#stepToRedo;
+        if(step !== null){
+            this.#undone.pop();
+            step.redo();
+            this.#done.push(step);
+            this.say("Redone: " + step.text + ".");
+            return true;
+        }
         if(!this.canRedo){ this.say("Nothing to redo."); return false; }
         this.#entry.position++;
         this.#restore();
