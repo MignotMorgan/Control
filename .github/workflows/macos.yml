@@ -1,0 +1,24 @@
+# Runs the tests of Control on macOS, once a week and on demand ("Run workflow" on the Actions page of GitHub).
+# Not on every push: the machines of macOS are few, and GitHub cancels a check that waited 15 minutes for one; a
+# push would then show a cancelled check that says nothing of the code. Windows and Linux check every push
+# (tests.yml).
+name: macOS
+
+on:
+  schedule:
+    # Mondays at 05:00 UTC, when fewer checks wait for a machine.
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: macos-latest, Node 24
+    runs-on: macos-latest
+    # Counted from the start of the job, not while it waits for a machine.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test

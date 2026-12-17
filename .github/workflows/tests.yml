@@ -1,5 +1,5 @@
 # Runs the tests of Control on every push and every pull request,
-# on Windows, Linux and macOS, with the versions of Node still maintained (on macOS, the last one only).
+# on Windows and Linux, with the versions of Node still maintained. macOS is checked once a week (macos.yml).
 name: Tests
 
 on:
@@ -8,7 +8,7 @@ on:
   pull_request:
 
 # A newer push to the same branch stops the checks of the one before: only the last one is checked in full, and the
-# machines (those of macOS are few) are not kept by checks nobody will read.
+# machines are not kept by checks nobody will read.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -22,13 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [22, 24]
-        # The machines of macOS are few: GitHub cancels a check that waited 15 minutes for one. A single check
-        # there halves the waits; Node 22 is checked on the two other systems.
-        exclude:
-          - os: macos-latest
-            node: 22
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
