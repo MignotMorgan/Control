@@ -140,7 +140,7 @@ export class Desktop {
         this.#followed = main;
         if(main === null) return;
         this.#following ??= (sender, from) => {
-            if(!this.editing || this.#selected.length < 2 || sender !== this.selection) return;
+            if(!this.editing || this.#apart > 0 || this.#selected.length < 2 || sender !== this.selection) return;
             const dx = sender.inside.x - from.x, dy = sender.inside.y - from.y;
             if(dx === 0 && dy === 0) return;
             for(const control of Desktop.outermost(this.#selected))
@@ -148,6 +148,16 @@ export class Desktop {
         };
         main.events.on('move', this.#following);
     }
+    /**
+     * Runs action while the selected controls do not follow the main one: each one is moved on its own (lining
+     * them up, Editor/align.js). Returns what action returns.
+     */
+    apart(action){
+        this.#apart++;
+        try{ return action(); }
+        finally{ this.#apart--; }
+    }
+    #apart = 0;
     /** Of these controls, those that are inside none of the others: what moves, or is removed, for them all. */
     static outermost(controls){
         return controls.filter(control => !controls.some(other => other !== control && control.lineage.isWithin(other)));

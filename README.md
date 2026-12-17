@@ -531,7 +531,8 @@ Core.select([screen.find('play'), screen.find('sound')]);   // several together;
   again. `select(list)` selects them together, the last one being the main one; `toggleSelected(control)` is
   Ctrl+click. The others follow the main one only while the desktop is edited; a control inside another one
   selected with it moves and goes with that one, not twice (`Desktop.outermost(list)`). A removed control leaves
-  the selection, the others stay.
+  the selection, the others stay. `Core.apart(action)` runs action while they do not follow: each one moves on its
+  own.
 - In use (`editing` false), the mouse selects nothing: that is how a screen is tried.
 - A click does not bring a control in front of the others: their order is part of the design.
 - `Core.shortcut = keys => …` gives the program its own shortcuts (undo, copy): a function that returns what to do
@@ -554,7 +555,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   default), `files` (an object with `save` and `open`; the browser by default), `types` (those of the palette), `starts` (what a new control of a type starts with), `screen` (a
   function that gives the window of the first visit), `windowFactory`, `dialogFactory`, `screenActions` (the names of the actions whose value is a screen: `openScreen` and `openOver` by default).
 - What the program can call: `newScreen()`, `open()`, `save()`, `load(json)`, `exportFile(name)`, `importFile()`, `undo()`, `redo()`, `copy()`, `paste()`,
-  `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (the JSON of the screen), `contentText(control)`,
+  `duplicate()`, `order(front)`, `align(how)`, `add(type, x, y)`, `written()` (the JSON of the screen), `contentText(control)`,
   `setContentText(text, control)`, `editContent(control)`, `dispose()`; for the project: `addScreen(name, json)`,
   `showScreen(name)`, `openScreen(name)`, `openOver(name)`, `closeScreen()`, `renameScreen(to, name)`, `removeScreen(name)`,
   `moveScreen(by, name)`, `writtenProject()`; and
@@ -589,8 +590,8 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 
   Only what is being designed sticks: neither a window, nor the controls of a program in use. Without the
   editor: `new Snap(desktop)` (`Editor/snap.js`) sets it on a desktop, `dispose()` takes it away.
-  Not there yet: equal gaps between three controls; sticking to the controls of another parent; with a finger,
-  it is not tried.
+  Equal gaps between three controls or more: "Spread across" or "Spread down" in "Align…", below. Not there
+  yet: sticking to the controls of another parent; with a finger, it is not tried.
 - **Your own controls enter it by themselves**: once `Controls.register(FactoryGauge)` is called, the type is in the
   palette, the panel shows what its `writeState()` gives, and a line appears for each event its class has a
   method for (`onChange`). Nothing in the editor names a type; the gauge of the demo is tested that way.
@@ -606,8 +607,21 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   and the order act on all of them, each gesture being one state to undo; undo and redo keep them selected. Pasted,
   they keep their distances, in the parent of the main one; duplicated, each copy stays in the parent of its
   control. A rectangle drawn from an empty place of the screen selects the controls it touches, with the mouse or a
-  finger; with Ctrl, it adds them. Not there yet: aligning them, changing a value of them all in the panel; a
-  rectangle inside a panel or tabs; with a finger, Ctrl+click does not exist: the rectangle, or one control at a time.
+  finger; with Ctrl, it adds them. Not there yet: changing a value of them all in the panel; a rectangle inside a
+  panel or tabs; with a finger, Ctrl+click does not exist: the rectangle, or one control at a time.
+- **Lining them up**: the list "Align…" of the tools, or `editor.align(how)` (`Editor/align.js`). The reference is
+  an end of the group, never one control of it: one state to undo, and they stay selected.
+
+| In the list | `how` | What it does |
+|---|---|---|
+| Left, Centre, Right | `left`, `centre`, `right` | the left edge furthest to the left, the middle of the rectangle around them all, the right edge furthest to the right |
+| Top, Middle, Bottom | `top`, `middle`, `bottom` | the same, up and down |
+| Same width, Same height, Same size | `width`, `height`, `size` | the largest, within the limits of each control (`minWidth`, `maxWidth`…) |
+| Spread across, Spread down | `across`, `down` | equal gaps between neighbours; the first and the last stay. Three controls or more |
+
+  Controls of different parents line up in the window, each one staying inside its parent. Those placed by
+  docking (`dock`) are left alone. With one control, the status line says "Select two controls or more.".
+
 - **The content is typed as a text**, one line for each element; "Apply" sets it, and it is one state to undo:
 
 | Control | The text | Example |

@@ -430,6 +430,35 @@ describe('ScreenEditor: several controls selected together', () => {
         editor.undo();
         assert.deepEqual(ids(), ['play', 'sound']);
     });
+    it('"Align…" lines them up on the ends of the group: one state to undo; the list shows its title again', () => {
+        scene();
+        editor.add('label', 200, 30);
+        Core.select(['play', 'sound', 'label1'].map(id => editor.screen.find(id)));
+        const align = editor.tools.find('align');
+        assert.deepEqual([align.items.slice(0, 3), align.items.length, align.selectedIndex], [['Align…', 'Left', 'Centre'], 12, 0]);
+        align.selectedIndex = align.items.indexOf('Top');
+        align.notify('change');
+        assert.deepEqual([place('play'), place('sound'), place('label1'), status(), align.selectedIndex], [[20, 30], [20, 30], [200, 30], '3 controls aligned at the top.', 0]);
+        assert.deepEqual(chosen(), ['play', 'sound', 'label1']);
+        editor.undo();
+        assert.deepEqual([place('play'), place('sound'), chosen()], [[20, 60], [20, 110], ['play', 'sound', 'label1']]);
+        assert.equal(editor.align('width'), true);
+        assert.deepEqual([editor.screen.find('play').size.width, editor.screen.find('sound').size.width, status()], [160, 160, '3 controls given the same width.']);
+        // Picking the title does nothing.
+        align.selectedIndex = 0;
+        align.notify('change');
+        assert.equal(status(), '3 controls given the same width.');
+    });
+    it('"Align…" with too few controls, a docked one, or an unknown way: a word, and nothing changes', () => {
+        scene();
+        select('play');
+        assert.deepEqual([editor.align('left'), status()], [false, 'Select two controls or more.']);
+        both();
+        assert.deepEqual([editor.align('across'), status()], [false, 'Select three controls or more.']);
+        assert.deepEqual([editor.align('diagonal'), status()], [false, 'No alignment is named\n"diagonal".']);
+        editor.screen.find('sound').dock = 'top';
+        assert.deepEqual([editor.align('left'), editor.canRedo], [false, false]);
+    });
     it('the screen itself is never removed with them; nothing chosen, nothing is done', () => {
         scene();
         Core.select([editor.screen, editor.screen.find('play')]);

@@ -537,7 +537,8 @@ Core.select([screen.find('play'), screen.find('sound')]);   // plusieurs ensembl
   de nouveau un seul. `select(list)` les sélectionne ensemble, le dernier étant le principal ;
   `toggleSelected(control)` est le Ctrl+clic. Les autres ne suivent le principal que pendant l'édition du bureau ;
   un contrôle placé dans un autre sélectionné avec lui bouge et part avec celui-ci, pas deux fois
-  (`Desktop.outermost(list)`). Un contrôle supprimé quitte la sélection, les autres restent.
+  (`Desktop.outermost(list)`). Un contrôle supprimé quitte la sélection, les autres restent. `Core.apart(action)`
+  exécute action pendant qu'ils ne suivent pas : chacun bouge seul.
 - En utilisation (`editing` à false), la souris ne sélectionne rien : c'est ainsi qu'on essaie un écran.
 - Un clic n'amène pas un contrôle devant les autres : leur ordre fait partie de la conception.
 - `Core.shortcut = keys => …` donne au programme ses propres raccourcis (annuler, copier) : une fonction qui renvoie
@@ -561,7 +562,7 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   par défaut), `files` (un objet avec `save` et `open` ; le navigateur par défaut), `types` (ceux de la palette), `starts` (ce avec quoi démarre un nouveau contrôle d'un type),
   `screen` (une fonction qui donne la fenêtre de la première visite), `windowFactory`, `dialogFactory`, `screenActions` (les noms des actions dont la valeur est un écran : `openScreen` et `openOver` par défaut).
 - Ce que le programme peut appeler : `newScreen()`, `open()`, `save()`, `load(json)`, `exportFile(name)`, `importFile()`, `undo()`, `redo()`, `copy()`, `paste()`,
-  `duplicate()`, `order(front)`, `add(type, x, y)`, `written()` (le JSON de l'écran), `contentText(control)`,
+  `duplicate()`, `order(front)`, `align(how)`, `add(type, x, y)`, `written()` (le JSON de l'écran), `contentText(control)`,
   `setContentText(text, control)`, `editContent(control)`, `dispose()` ; pour le projet : `addScreen(name, json)`,
   `showScreen(name)`, `openScreen(name)`, `openOver(name)`, `closeScreen()`, `renameScreen(to, name)`, `removeScreen(name)`,
   `moveScreen(by, name)`, `writtenProject()` ; et
@@ -596,8 +597,8 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
 
   Seul ce qui est en cours de conception se colle : ni une fenêtre, ni les contrôles d'un programme en
   utilisation. Sans l'éditeur : `new Snap(desktop)` (`Editor/snap.js`) le pose sur un bureau, `dispose()` l'enlève.
-  Pas encore là : des écarts égaux entre trois contrôles ; se coller aux contrôles d'un autre parent ; au doigt,
-  ce n'est pas essayé.
+  Des écarts égaux entre trois contrôles ou plus : « Spread across » ou « Spread down » dans « Align… », plus bas.
+  Pas encore là : se coller aux contrôles d'un autre parent ; au doigt, ce n'est pas essayé.
 - **Vos propres contrôles y entrent d'eux-mêmes** : une fois `Controls.register(FactoryGauge)` appelé, le type est dans
   la palette, le panneau montre ce que donne son `writeState()`, et une ligne apparaît pour chaque événement pour
   lequel sa classe a une méthode (`onChange`). Rien dans l'éditeur ne nomme un type ; la jauge de la démo est
@@ -614,9 +615,22 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   dupliquer et l'ordre agissent sur tous, chaque geste étant un seul état à annuler ; annuler et refaire les gardent
   sélectionnés. Collés, ils gardent leurs écarts, dans le parent du principal ; dupliquée, chaque copie reste dans le
   parent de son contrôle. Un rectangle tracé depuis un endroit vide de l'écran sélectionne les contrôles qu'il touche,
-  à la souris ou au doigt ; avec Ctrl, il les ajoute. Pas encore là : les aligner, changer une valeur de tous dans le
-  panneau ; un rectangle à l'intérieur d'un panneau ou d'onglets ; au doigt, le Ctrl+clic n'existe pas : le
-  rectangle, ou un contrôle à la fois.
+  à la souris ou au doigt ; avec Ctrl, il les ajoute. Pas encore là : changer une valeur de tous dans le panneau ; un
+  rectangle à l'intérieur d'un panneau ou d'onglets ; au doigt, le Ctrl+clic n'existe pas : le rectangle, ou un
+  contrôle à la fois.
+- **Les aligner** : la liste « Align… » des outils, ou `editor.align(how)` (`Editor/align.js`). La référence est
+  une extrémité du groupe, jamais l'un de ses contrôles : un seul état à annuler, et ils restent sélectionnés.
+
+| Dans la liste | `how` | Ce que cela fait |
+|---|---|---|
+| Left, Centre, Right | `left`, `centre`, `right` | le bord gauche le plus à gauche, le milieu du rectangle qui les entoure tous, le bord droit le plus à droite |
+| Top, Middle, Bottom | `top`, `middle`, `bottom` | la même chose, en haut et en bas |
+| Same width, Same height, Same size | `width`, `height`, `size` | la plus grande, dans les limites de chaque contrôle (`minWidth`, `maxWidth`…) |
+| Spread across, Spread down | `across`, `down` | des écarts égaux entre voisins ; le premier et le dernier restent. Trois contrôles ou plus |
+
+  Des contrôles de parents différents s'alignent dans la fenêtre, chacun restant dans son parent. Ceux placés par
+  ancrage (`dock`) ne bougent pas. Avec un seul contrôle, la ligne d'état dit « Select two controls or more. ».
+
 - **Le contenu s'écrit comme un texte**, une ligne par élément ; « Apply » l'applique, et c'est un état à annuler :
 
 | Contrôle | Le texte | Exemple |

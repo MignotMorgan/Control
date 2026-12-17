@@ -491,6 +491,50 @@ test.describe('with the mouse', () => {
         expect(await state()).toMatchObject({ selected: [ids[0]], marquee: false });
         expect(errors).toEqual([]);
     });
+    test('the editor: "Align…" lines up the selected controls, and Ctrl+Z puts them back', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const tools = Core.controls.find(c => c.id === 'tools');
+            if(screen === undefined || tools === undefined) return null;
+            return { selected: Core.selected.map(c => c.id), status: tools.find('status').text, align: tools.find('align').selectedItem,
+                places: Object.fromEntries(screen.children.map(c => [c.id, c.inside.x])) };
+        });
+        const at = (window, id) => page.evaluate(async ([window, id]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === window).find(id);
+            return [control.absolute.x + control.form.inside.x + 12, control.absolute.y + control.form.inside.y + control.size.height / 2];
+        }, [window, id]);
+        await expect.poll(async () => (await state())?.align).toBe('Align…');
+        await page.waitForTimeout(500);
+        // Two controls of the screen that do not start at the same place.
+        const before = (await state()).places;
+        const [first, second] = Object.keys(before).filter((id, index, all) => all.some(other => before[other] !== before[id])).sort((x, y) => before[x] - before[y]).slice(-2);
+        await page.mouse.click(...await at('screen', first));
+        await page.keyboard.down('Control');
+        await page.mouse.click(...await at('screen', second));
+        await page.keyboard.up('Control');
+        await expect.poll(async () => (await state()).selected).toEqual([first, second]);
+        // The list opens; "Left" is chosen in it.
+        await page.mouse.click(...await at('tools', 'align'));
+        const row = await page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const list = Core.popup.children.find(child => Array.isArray(child.items));
+            const height = list.rowHeight > 0 ? list.rowHeight : (list.size.height - list.border.top - list.border.bottom) / list.items.length;
+            return [list.absolute.x + Core.popup.inside.x + 20, list.absolute.y + Core.popup.inside.y + list.border.top + height * 1.5];
+        });
+        await page.mouse.click(...row);
+        await expect.poll(async () => (await state()).status).toBe('2 controls aligned left.');
+        const lined = await state();
+        expect([lined.places[first], lined.places[second], lined.align, lined.selected]).toEqual([Math.min(before[first], before[second]), Math.min(before[first], before[second]), 'Align…', [first, second]]);
+        await page.keyboard.press('Control+Z');
+        await expect.poll(async () => [(await state()).places[first], (await state()).places[second]]).toEqual([before[first], before[second]]);
+        expect(errors).toEqual([]);
+    });
     test('the editor: the palette adds every type, a type is dragged onto the screen, a property is typed', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         const errors = [];
@@ -511,8 +555,16 @@ test.describe('with the mouse', () => {
         expect(types).toBeGreaterThan(10);
 
         // A row of the palette is dragged onto the screen: the control is created where it is dropped, and selected.
-        // 'button' is the third row, at (100, 384); the screen's inside starts at (271, 52).
-        await page.mouse.move(100, 384);
+        // 'button' is the third row; the screen's inside starts at (271, 52).
+        await page.mouse.move(...await page.evaluate(async type => {
+            const { Core } = await import('/core.js');
+            const palette = Core.controls.find(c => c.id === 'tools').find('palette');
+            const index = palette.items.indexOf(type);
+            // Shown first, if the palette has to scroll for it.
+            palette.reveal(index);
+            const rows = palette.rowsRectangle();
+            return [palette.absolute.x + palette.form.inside.x + 80, rows.y + palette.form.inside.y + palette.lineHeight() * (index - palette.scrollBar.value + 0.5)];
+        }, 'button'));
         await page.mouse.down();
         await page.mouse.move(300, 300, { steps: 4 });
         await page.mouse.move(471, 302, { steps: 4 });
@@ -691,11 +743,16 @@ test.describe('with the mouse', () => {
         }, [window, id, dx, dy]);
         /** Drags a row of the palette, by its type, to a point of the page. */
         const drag = async (type, x, y) => {
-            const index = await page.evaluate(async type => {
+            // The middle of its row, wherever the palette is in the tools.
+            await page.mouse.move(...await page.evaluate(async type => {
                 const { Core } = await import('/core.js');
-                return Core.controls.find(c => c.id === 'tools').find('palette').items.indexOf(type);
-            }, type);
-            await page.mouse.move(100, 336 + 24 * index);
+                const palette = Core.controls.find(c => c.id === 'tools').find('palette');
+                const index = palette.items.indexOf(type);
+                // Shown first, if the palette has to scroll for it.
+                palette.reveal(index);
+                const rows = palette.rowsRectangle();
+                return [palette.absolute.x + palette.form.inside.x + 80, rows.y + palette.form.inside.y + palette.lineHeight() * (index - palette.scrollBar.value + 0.5)];
+            }, type));
             await page.mouse.down();
             await page.mouse.move(x - 40, y - 20, { steps: 4 });
             await page.mouse.move(x, y, { steps: 4 });

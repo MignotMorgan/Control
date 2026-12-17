@@ -14,7 +14,7 @@
  *     tab also shows its page, to fill it. Ctrl+click (Cmd+click) adds a control to the selection, and a
  *     rectangle drawn from an empty place of the screen selects those it touches (dispatcher.js): the arrows,
  *     the right button, Delete, copy, paste, duplicate and the order then act on all of them (selected), and the
- *     panel says how many there are.
+ *     panel says how many there are. "Align…" lines them up (align.js).
  *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
  *     box, a list of texts. Enter, or leaving the field, applies it (readState). The lines "on click",
  *     "on change"… name the action an event calls (control.actions, actions.js); under each, "its value" is the
@@ -48,7 +48,7 @@
  *                             rewrites them.
  *
  * WHAT THE PROGRAM CAN DO: newScreen(), open(), save(), load(json), exportFile(name), importFile(), undo(), redo(), copy(), paste(), duplicate(),
- * order(front), add(type, x, y, parent), show(window), written(), writtenProject(), record(), say(text), dispose(),
+ * order(front), align(how), add(type, x, y, parent), show(window), written(), writtenProject(), record(), say(text), dispose(),
  * contentText(control), setContentText(text, control), editContent(control),
  * addScreen(name, json), showScreen(name), openScreen(name), openOver(name), closeScreen(), renameScreen(to, name),
  * removeScreen(name), moveScreen(by, name), addImage(name, source, size), chooseImage(control), removeImage(name), imageUses(name);
@@ -98,6 +98,7 @@ import { matchesShortcut } from '../Controls/controlmenu.js';
 import { Dialog, FactoryDialog } from '../Controls/controldialog.js';
 import { CONTENTS } from './content.js';
 import { Snap } from './snap.js';
+import { ALIGNMENTS, arrange, fewest } from './align.js';
 
 // What a new control starts with, beside its type: a size that suits it and something to show. A type that is
 // not here (one of yours) starts at 140 × 32, unless the option starts says otherwise.
@@ -1084,6 +1085,20 @@ export class ScreenEditor {
         this.record();
         return true;
     }
+    /**
+     * Lines up the selected controls (align.js): how is 'left', 'centre', 'right', 'top', 'middle', 'bottom', 'width',
+     * 'height', 'size', 'across' or 'down'; on the ends of the group. One state to undo. Those placed by docking are
+     * left alone. Returns false, with a word, if there are too few: two, three to spread.
+     */
+    align(how){
+        if(!(how in ALIGNMENTS)){ this.say('No alignment is named\n"' + how + '".'); return false; }
+        const controls = Desktop.outermost(this.selected).filter(control => control !== this.#screen && (control.dock ?? 'none') === 'none');
+        if(controls.length < fewest(how)){ this.say(fewest(how) === 3 ? "Select three controls or more." : "Select two controls or more."); return false; }
+        arrange(controls, how);
+        this.record();
+        this.say(controls.length + " controls " + ALIGNMENTS[how][1] + ".");
+        return true;
+    }
     #shortcut(keys){
         if(!this.#desktop.editing || this.#disposed) return null;
         // On a Mac, Cmd does what Ctrl does elsewhere.
@@ -1121,6 +1136,14 @@ export class ScreenEditor {
         pair(["Undo", 'undo', () => this.undo()], ["Redo", 'redo', () => this.redo()]);
         pair(["Copy", 'copy', () => this.copy()], ["Paste", 'paste', () => this.paste()]);
         pair(["To front", 'front', () => this.order(true)], ["To back", 'back', () => this.order(false)]);
+        // Lining up the selected controls: the list does it, then shows its title again.
+        const hows = Object.keys(ALIGNMENTS);
+        const align = put(tools, new FactoryDropDown(desktop), [0, 0, 100, 30], { dock: 'top', id: 'align', items: ["Align…", ...hows.map(how => ALIGNMENTS[how][0])], selectedIndex: 0 });
+        align.onChange = handing(() => {
+            const index = align.selectedIndex;
+            align.selectedIndex = 0;
+            if(index > 0) this.align(hows[index - 1]);
+        });
         // On one row: the trial, and whether a control that is moved sticks to its neighbours (snap.js).
         const checks = put(tools, new Factory(desktop), [0, 0, 228, 30, 0], { dock: 'top', canFocus: false, clip: true });
         const trial = this.#trial = put(checks, new FactoryCheckBox(desktop), [0, 0, 144, 30], { id: 'try', text: "Try the screen" });
