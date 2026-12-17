@@ -611,12 +611,16 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   (Ctrl+C, Ctrl+V, Ctrl+D) passent par le JSON du contrôle ; « To front » et « To back » changent l'ordre. Sur un Mac,
   Cmd fait ce que fait Ctrl.
 - **Plusieurs contrôles à la fois** : Ctrl+clic ajoute un contrôle à la sélection (Cmd+clic sur un Mac). Le panneau
-  dit alors combien sont sélectionnés, et ne modifie rien. Les flèches, le bouton droit, Suppr, copier, coller,
+  dit alors combien sont sélectionnés, et montre les valeurs qu'ils ont tous : une valeur qui diffère est un champ vide
+  marqué « (several) » (une case décochée, une liste où rien n'est choisi). Une valeur tapée, cochée ou choisie là est
+  donnée à chacun, en un seul état à annuler ; un champ laissé tel quel ne change rien, et une valeur qu'un contrôle
+  refuse n'est refusée que par lui. L'identifiant, l'image, « shows », le contenu et les événements n'y sont pas :
+  chaque contrôle a les siens. Les flèches, le bouton droit, Suppr, copier, coller,
   dupliquer et l'ordre agissent sur tous, chaque geste étant un seul état à annuler ; annuler et refaire les gardent
   sélectionnés. Collés, ils gardent leurs écarts, dans le parent du principal ; dupliquée, chaque copie reste dans le
   parent de son contrôle. Un rectangle tracé depuis un endroit vide de l'écran sélectionne les contrôles qu'il touche,
-  à la souris ou au doigt ; avec Ctrl, il les ajoute. Pas encore là : changer une valeur de tous dans le panneau ; un
-  rectangle à l'intérieur d'un panneau ou d'onglets ; au doigt, le Ctrl+clic n'existe pas : le rectangle, ou un
+  à la souris ou au doigt ; avec Ctrl, il les ajoute. Pas encore là : l'image et les événements de tous dans le panneau ;
+  un rectangle à l'intérieur d'un panneau ou d'onglets ; au doigt, le Ctrl+clic n'existe pas : le rectangle, ou un
   contrôle à la fois.
 - **Les aligner** : la liste « Align… » des outils, ou `editor.align(how)` (`Editor/align.js`). La référence est
   une extrémité du groupe, jamais l'un de ses contrôles : un seul état à annuler, et ils restent sélectionnés.

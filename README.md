@@ -603,12 +603,15 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   Ctrl+V, Ctrl+D) go through the JSON of the control; "To front" and "To back" change the order. On a Mac, Cmd
   does what Ctrl does.
 - **Several controls at once**: Ctrl+click adds a control to the selection (Cmd+click on a Mac). The panel then
-  says how many are selected, and changes nothing. The arrows, the right button, Delete, copy, paste, duplicate
+  says how many are selected, and shows the values they all have: one that differs is an empty field marked
+  "(several)" (a check box unchecked, a list with nothing chosen). A value typed, checked or chosen there is set in
+  each one, in one state to undo; a field left as it was changes nothing, and a value one control refuses is refused
+  by it alone. The id, the image, "shows", the content and the events are not there: each control has its own. The arrows, the right button, Delete, copy, paste, duplicate
   and the order act on all of them, each gesture being one state to undo; undo and redo keep them selected. Pasted,
   they keep their distances, in the parent of the main one; duplicated, each copy stays in the parent of its
   control. A rectangle drawn from an empty place of the screen selects the controls it touches, with the mouse or a
-  finger; with Ctrl, it adds them. Not there yet: changing a value of them all in the panel; a rectangle inside a
-  panel or tabs; with a finger, Ctrl+click does not exist: the rectangle, or one control at a time.
+  finger; with Ctrl, it adds them. Not there yet: the image and the events of them all in the panel; a rectangle
+  inside a panel or tabs; with a finger, Ctrl+click does not exist: the rectangle, or one control at a time.
 - **Lining them up**: the list "Align…" of the tools, or `editor.align(how)` (`Editor/align.js`). The reference is
   an end of the group, never one control of it: one state to undo, and they stay selected.
 

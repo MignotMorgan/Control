@@ -14,7 +14,8 @@
  *     tab also shows its page, to fill it. Ctrl+click (Cmd+click) adds a control to the selection, and a
  *     rectangle drawn from an empty place of the screen selects those it touches (dispatcher.js): the arrows,
  *     the right button, Delete, copy, paste, duplicate and the order then act on all of them (selected), and the
- *     panel says how many there are. "Align…" lines them up (align.js).
+ *     panel shows the values they all have, "(several)" where they differ: one set there is set in each one.
+ *     "Align…" lines them up (align.js).
  *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
  *     box, a list of texts. Enter, or leaving the field, applies it (readState). The lines "on click",
  *     "on change"… name the action an event calls (control.actions, actions.js); under each, "its value" is the
@@ -153,6 +154,7 @@ function shownNames(json, names){
 }
 const ROW = 28, NAME = 136, FIELD = 160;  // a line of the panel: its height, the width of the name and of the field
 const PLACE = ['x', 'y', 'width', 'height'];
+const SEVERAL = "(several)";                // in a line of the panel, when the selected controls have different values
 const SHORTCUTS = [["Ctrl+Z", 'undo'], ["Ctrl+Y", 'redo'], ["Ctrl+Shift+Z", 'redo'], ["Ctrl+C", 'copy'], ["Ctrl+V", 'paste'], ["Ctrl+D", 'duplicate']];
 
 /** Creates a control with this factory, sets its properties and places it in its parent. */
@@ -266,7 +268,7 @@ export class ScreenEditor {
             if(before !== null){ before.events.off('move', this.#follow); before.events.off('resize', this.#follow); }
             if(control !== null){ control.events.on('move', this.#follow); control.events.on('resize', this.#follow); }
             if(control !== this.#contentOf) this.#closeContent();
-            this.#build(this.selected.length > 1 ? null : control);
+            this.#buildSelection();
         }));
         // The screen itself is not removed by the Delete key: "New" empties it.
         this.#undoing.push(desktop.events.on('remove', (sender, control, event) => {
@@ -1183,7 +1185,7 @@ export class ScreenEditor {
         const desktop = this.#desktop, holder = this.#holder, bar = this.#bar;
         if(this.#rebuild){
             this.#rebuild = false;
-            this.#build(desktop.selection);
+            this.#buildSelection();
         }
         const sheet = this.#sheet;
         // A press on the title of a tab showed another page (designDown): the panel says so, and it can be undone.
@@ -1242,8 +1244,8 @@ export class ScreenEditor {
         const number = Number(text);
         return Number.isFinite(number) ? number : undefined;
     }
-    /** Writes the value in the control, as the user would; a value the control refuses changes nothing. */
-    #apply(control, key, value){
+    /** Writes the value in the control, as the user would; a value the control refuses changes nothing. note: one more state to undo. */
+    #apply(control, key, value, note = true){
         if(value === undefined || control.desktop === null) return;
         try{
             if(key === 'x') nudge(control, value - control.inside.x, 0);
@@ -1254,6 +1256,12 @@ export class ScreenEditor {
         } catch(error){
             this.say(key + ": " + error.message);
         }
+        if(note) this.record();
+    }
+    /** Writes the value in each of these controls: one state to undo. Each one is placed on its own (Desktop.apart). */
+    #applyAll(controls, key, value){
+        if(value === undefined) return;
+        this.#desktop.apart(() => { for(const control of controls) this.#apply(control, key, value, false); });
         this.record();
     }
     /** Names the action of this event of the control, alone or with the text it receives; an empty name removes it. */
@@ -1266,6 +1274,7 @@ export class ScreenEditor {
     /** Shows in each line the value the control has now; not in the field being typed in, unless all is true. */
     #refresh(all = false){
         for(const row of this.#rows){
+            if(row.controls !== undefined){ this.#refreshAll(row, all); continue; }
             if(row.kind === 'content') continue;
             if(row.kind === 'screen'){
                 const value = Actions.named(row.control.actions[row.event])?.value ?? "";
@@ -1303,6 +1312,84 @@ export class ScreenEditor {
             else if((all || this.#desktop.focus !== row.editor) && row.editor.text !== shown(row.kind, value)) row.editor.setText(shown(row.kind, value));
         }
     }
+    /** A line of the panel for several controls: the value they all have, or "(several)" if they differ. */
+    #refreshAll(row, all){
+        const values = row.controls.map(control => read(control, row.key));
+        const same = values.every(value => JSON.stringify(value) === JSON.stringify(values[0]));
+        if(row.kind === 'choice'){ row.editor.selectedIndex = same ? row.choices.indexOf(values[0]) : -1; return; }
+        if(row.kind === 'boolean'){
+            row.editor.checked = same && values[0] === true;
+            row.editor.text = same ? "" : SEVERAL;
+            return;
+        }
+        const text = same ? shown(row.kind, values[0]) : "";
+        row.editor.placeholder = same ? "" : SEVERAL;
+        if((all || this.#desktop.focus !== row.editor) && row.editor.text !== text) row.editor.setText(text);
+    }
+    /** Builds the panel for what is selected: the lines of one control, those several have in common, or the help. */
+    #buildSelection(){
+        const selected = this.selected;
+        if(selected.length > 1) this.#buildAll(selected);
+        else this.#build(this.#desktop.selection);
+    }
+    /**
+     * The values every one of these controls writes, of the same kind, with the same choices: [{ key, kind, choices }].
+     * Not the id, the image, what it shows, its content or its events: each control has its own.
+     */
+    #commonKeys(controls){
+        const states = controls.map(control => control.writeState());
+        const choices = controls.map(control => typeof control.stateChoices === 'function' ? control.stateChoices() : {});
+        const covered = new Set(states.flatMap(state => Object.keys(state).filter(key => this.#kindOf(key, state[key]) === 'content').flatMap(key => CONTENTS[key].covers ?? [])));
+        const names = Object.keys(states[0]).filter(key => !EDITOR_ONLY.includes(key) && !['id', 'shows', 'image'].includes(key) && !covered.has(key) && states.every(state => key in state));
+        const keys = [];
+        for(const key of [...PLACE, ...names.filter(key => !this.#common.has(key)), ...names.filter(key => this.#common.has(key))]){
+            const kinds = states.map((state, index) => PLACE.includes(key) ? 'number' : Array.isArray(choices[index][key]) && typeof state[key] === 'string' ? 'choice' : this.#kindOf(key, state[key]));
+            if(kinds[0] === null || kinds[0] === 'content' || kinds.some(kind => kind !== kinds[0])) continue;
+            if(kinds[0] === 'choice' && choices.some(one => JSON.stringify(one[key]) !== JSON.stringify(choices[0][key]))) continue;
+            keys.push({ key, kind: kinds[0], choices: kinds[0] === 'choice' ? choices[0][key].slice() : undefined });
+        }
+        return keys;
+    }
+    /** Builds the lines of the panel for several controls: what they have in common; a value set there is set in each one. */
+    #buildAll(selected){
+        const desktop = this.#desktop;
+        if(this.#sheet !== null) this.#sheet.dispose();
+        this.#rows = [];
+        this.#index = undefined;
+        this.#bar.value = 0;
+        const controls = selected.filter(control => control !== this.#screen && control.desktop !== null);
+        const keys = controls.length === 0 ? [] : this.#commonKeys(controls);
+        const top = 52;
+        const sheet = this.#sheet = put(this.#holder, new Factory(desktop), [0, 0, NAME + FIELD + 12, top + keys.length * ROW + 6, 0], { id: 'sheet', canFocus: false });
+        sheet.customTheme().background.rectangle.lineWidth = 0;
+        put(sheet, new FactoryLabel(desktop), [8, 4, NAME + FIELD, top - 8], { id: 'nothing', text: selected.length + " controls are selected.\nA value set here is set in each one." });
+        keys.forEach(({ key, kind, choices }, index) => {
+            const y = top + index * ROW;
+            put(sheet, new FactoryLabel(desktop), [8, y, NAME - 8, ROW - 4], { text: key });
+            let editor;
+            if(kind === 'choice'){
+                editor = put(sheet, new FactoryDropDown(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key, items: choices });
+                editor.onChange = () => { if(choices[editor.selectedIndex] !== undefined) this.#applyAll(controls, key, choices[editor.selectedIndex]); this.#refresh(true); };
+            } else if(kind === 'boolean'){
+                editor = put(sheet, new FactoryCheckBox(desktop), [NAME, y, FIELD, ROW - 4], { id: 'p-' + key });
+                editor.onChange = () => { this.#applyAll(controls, key, editor.checked); this.#refresh(true); };
+            } else {
+                editor = put(sheet, new FactoryText(desktop), [NAME, y, FIELD, ROW - 4, 1], { id: 'p-' + key, multiline: false, acceptsTab: false });
+                Object.assign(editor.customTheme().text.margin, { top: 3, right: 4, bottom: 3, left: 4 });
+                // Left as it was shown (empty, when they differ), the field changes nothing.
+                const commit = () => {
+                    const values = controls.filter(control => control.desktop !== null).map(control => shown(kind, read(control, key)));
+                    const was = values.every(value => value === values[0]) ? values[0] : "";
+                    if(editor.text !== was) this.#applyAll(controls, key, this.#parsed(key, kind, editor.text));
+                    this.#refresh(true);
+                };
+                editor.events.on('keyDown', (field, pressed) => { if(pressed.key === 'Enter') commit(); });
+                editor.events.on('blur', () => { if(!this.#disposed && controls.some(control => control.desktop !== null)) commit(); });
+            }
+            this.#rows.push({ controls, key, kind, editor, choices });
+        });
+        this.#refresh(true);
+    }
     /** Builds the lines of the panel for this control, or its help if nothing is selected. */
     #build(control){
         const desktop = this.#desktop;
@@ -1330,10 +1417,7 @@ export class ScreenEditor {
         const sheet = this.#sheet = put(this.#holder, new Factory(desktop), [0, 0, NAME + FIELD + 12, Math.max(ROW, keys.length * ROW + 6), 0], { id: 'sheet', canFocus: false });
         sheet.customTheme().background.rectangle.lineWidth = 0;
         if(control === null){
-            const count = this.selected.length;
-            put(sheet, new FactoryLabel(desktop), [8, 8, NAME + FIELD, 60], { id: 'nothing', text: count > 1
-                ? count + " controls are selected.\nThe arrows, Delete, Copy and the\norder act on all of them."
-                : "Nothing is selected.\nClick a control of the screen." });
+            put(sheet, new FactoryLabel(desktop), [8, 8, NAME + FIELD, 60], { id: 'nothing', text: "Nothing is selected.\nClick a control of the screen." });
             sheet.resize.to(sheet.size.width, 80);
             return;
         }

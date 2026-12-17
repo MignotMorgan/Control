@@ -350,10 +350,64 @@ describe('ScreenEditor: several controls selected together', () => {
     it('the panel says how many; with one again, it shows its lines', () => {
         scene();
         both();
-        assert.deepEqual([chosen(), editor.selection.id, line('nothing').text], [['play', 'sound'], 'sound', '2 controls are selected.\nThe arrows, Delete, Copy and the\norder act on all of them.']);
+        assert.deepEqual([chosen(), editor.selection.id, line('nothing').text], [['play', 'sound'], 'sound', '2 controls are selected.\nA value set here is set in each one.']);
         assert.equal(line('p-id'), null);
         select('play');
         assert.deepEqual([line('nothing'), line('p-id').text], [null, 'play']);
+    });
+    it('the panel shows the values they all have; "(several)" where they differ', () => {
+        scene();
+        both();
+        assert.deepEqual([line('p-id'), line('p-image'), line('p-checked'), line('p-on-click')], [null, null, null, null], 'each one has its own');
+        assert.deepEqual([line('p-x').text, line('p-x').placeholder, line('p-y').text, line('p-y').placeholder], ['20', '', '', '(several)']);
+        assert.deepEqual([line('p-text').text, line('p-text').placeholder], ['', '(several)']);
+        assert.deepEqual([line('p-enabled').checked, line('p-enabled').text], [true, '']);
+        editor.screen.find('sound').enabled = false;
+        Core.selection = null;
+        both();
+        assert.deepEqual([line('p-enabled').checked, line('p-enabled').text], [false, '(several)']);
+    });
+    it('a value typed, checked or chosen there is set in each one: one state to undo', () => {
+        scene();
+        both();
+        type('p-text', 'Go');
+        assert.deepEqual([editor.screen.find('play').text, editor.screen.find('sound').text, line('p-text').placeholder], ['Go', 'Go', '']);
+        editor.undo();
+        assert.deepEqual([editor.screen.find('play').text, editor.screen.find('sound').text, chosen()], ['Play', 'Sound', ['play', 'sound']]);
+        // The place: each one goes there, the others do not follow the main one.
+        type('p-y', '200');
+        assert.deepEqual([place('play'), place('sound')], [[20, 200], [20, 200]]);
+        editor.screen.find('sound').enabled = false;
+        Core.selection = null;
+        both();
+        line('p-enabled').checked = true;
+        line('p-enabled').notify('change');
+        assert.deepEqual([editor.screen.find('play').enabled, editor.screen.find('sound').enabled, line('p-enabled').text], [true, true, '']);
+        // A list of choices: nothing chosen when they differ.
+        const first = editor.add('gauge'), second = editor.add('gauge');
+        second.shape = 'square';
+        editor.record();
+        Core.select([first, second]);
+        const shape = line('p-shape');
+        assert.deepEqual([shape.items, shape.selectedIndex], [['round', 'square'], -1]);
+        shape.selectedIndex = 1;
+        shape.notify('change');
+        assert.deepEqual([first.shape, second.shape, line('p-shape').selectedIndex], ['square', 'square', 1]);
+        editor.undo();
+        assert.deepEqual([editor.screen.find(first.id).shape, editor.screen.find(second.id).shape], ['round', 'square']);
+    });
+    it('a field left as it was shown changes nothing; a value one control refuses is refused by it alone', () => {
+        scene();
+        both();
+        type('p-text', '');
+        assert.deepEqual([editor.screen.find('play').text, editor.screen.find('sound').text], ['Play', 'Sound']);
+        type('p-width', 'wide');
+        assert.deepEqual([editor.screen.find('play').size.width, editor.screen.find('sound').size.width, editor.canUndo], [120, 160, false]);
+        // The lines follow a move by the arrows.
+        dispatcher.keyDown(keys('ArrowDown'));
+        assert.equal(line('p-y').placeholder, '(several)');
+        Core.select([editor.screen, editor.screen.find('play')]);
+        assert.deepEqual([line('nothing').text.split('\n')[0], line('p-x').text], ['2 controls are selected.', '20']);
     });
     it('copy and paste take them all, at the same distances, and select the copies: one state to undo', () => {
         scene();

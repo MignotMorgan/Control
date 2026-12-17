@@ -535,6 +535,43 @@ test.describe('with the mouse', () => {
         await expect.poll(async () => [(await state()).places[first], (await state()).places[second]]).toEqual([before[first], before[second]]);
         expect(errors).toEqual([]);
     });
+    test('the editor: with two controls selected, a text typed in the panel is set in both, and Ctrl+Z takes it back', async ({ page, hasTouch }) => {
+        test.skip(hasTouch, 'with the mouse and the keyboard');
+        const errors = [];
+        page.on('pageerror', error => errors.push(String(error)));
+        await page.goto('/examples/editor.html');
+        const state = () => page.evaluate(async () => {
+            const { Core } = await import('/core.js');
+            const screen = Core.controls.find(c => c.id === 'screen');
+            const panel = Core.controls.find(c => c.id === 'properties');
+            if(screen === undefined || panel === undefined) return null;
+            const field = panel.find('p-text');
+            return { selected: Core.selected.map(c => c.id), play: screen.find('play')?.text, options: screen.find('options')?.text,
+                field: field === null ? null : [field.text, field.placeholder] };
+        });
+        const at = (window, id) => page.evaluate(async ([window, id]) => {
+            const { Core } = await import('/core.js');
+            const control = Core.controls.find(c => c.id === window).find(id);
+            return [control.absolute.x + control.form.inside.x + 20, control.absolute.y + control.form.inside.y + control.size.height / 2];
+        }, [window, id]);
+        await expect.poll(async () => (await state())?.play).toBe('Play');
+        await page.waitForTimeout(500);
+        await page.mouse.click(...await at('screen', 'play'));
+        await page.keyboard.down('Control');
+        await page.mouse.click(...await at('screen', 'options'));
+        await page.keyboard.up('Control');
+        await expect.poll(async () => (await state()).field).toEqual(['', '(several)']);
+        await page.mouse.click(...await at('properties', 'p-text'));
+        await page.keyboard.type('Start');
+        await page.keyboard.press('Enter');
+        await expect.poll(async () => [(await state()).play, (await state()).options]).toEqual(['Start', 'Start']);
+        expect(await state()).toMatchObject({ selected: ['play', 'options'], field: ['Start', ''] });
+        // The keys go back to the screen, and Ctrl+Z gives both their text back.
+        await page.mouse.click(...await at('screen', 'play'));
+        await page.keyboard.press('Control+Z');
+        await expect.poll(async () => [(await state()).play, (await state()).options]).toEqual(['Play', 'Options']);
+        expect(errors).toEqual([]);
+    });
     test('the editor: the palette adds every type, a type is dragged onto the screen, a property is typed', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         const errors = [];
