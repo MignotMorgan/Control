@@ -146,6 +146,8 @@ export class MouseTabs extends Mouse {
         const index = this.control.tabAtMouse();
         if(index !== -1) this.control.select(index);
     }
+    /** Their bar chooses a page: a rectangle is drawn on the page itself (Mouse.selectsInside). */
+    selectsInside(){ return false; }
     /** While the tabs are designed, a press on a title shows its page, to fill it: onChange() is not called. */
     designDown(){
         const index = this.control.tabAtMouse();

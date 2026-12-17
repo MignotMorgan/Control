@@ -175,3 +175,21 @@ describe('ControlTabs: the bar', () => {
         assert.deepEqual([tabs.selectedIndex, form.paint.named('withAlpha')[0]], [0, [0.4]]);
     });
 });
+
+describe('ControlTabs: designed', () => {
+    it('a drag on the bar draws no rectangle (Mouse.selectsInside); a drag on the chosen page selects what is placed on it', () => {
+        scene();
+        const button = createControl(a, 'button', 20, 20, 80, 30);
+        Core.editing = true;
+        form.selecting = true;
+        const drag = (from, to) => { dispatcher.pointerDown('left', ...from); dispatcher.pointerMove(...to, 1); dispatcher.pointerUp('left', ...to); };
+        drag([450, 75], [130, 200]);
+        assert.deepEqual([Core.selected, tabs.mouse.selectsInside(), Core.marquee], [[tabs], false, null]);
+        drag([450, 300], [130, 120]);
+        assert.deepEqual(Core.selected, [button]);
+        drag([450, 300], [400, 280]);
+        assert.deepEqual(Core.selected, [a]);
+        Core.editing = false;
+        Core.selection = null;
+    });
+});

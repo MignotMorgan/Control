@@ -65,6 +65,12 @@ export class Mouse {
      */
     grabs(){ return false; }
     /**
+     * While the control is being designed, does a left drag from an empty place of it draw a rectangle that selects
+     * the controls placed on it (dispatcher.js)? Asked at each left press. True when it holds controls of its own;
+     * the window being designed always draws one. The tabs answer false: their bar shows a page.
+     */
+    selectsInside(){ return this.control.children.some(child => !child.owned); }
+    /**
      * The left button pressed on the control while it is being designed (control.selecting, dispatcher.js): the
      * press has selected it and never uses it. To override for what the design itself needs to show: tabs show the
      * page whose title is pressed. Nothing by default; no event is told and no action is called from here.

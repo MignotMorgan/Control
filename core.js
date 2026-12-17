@@ -42,7 +42,7 @@ export class Desktop {
      */
     snap = null;
     /**
-     * The rectangle the user draws on the window being designed to select what it touches: { form, x, y, width,
+     * The rectangle the user draws on the window being designed, or in a panel of it, to select what it touches: { form, x, y, width,
      * height }, in the coordinates of the form (those of control.absolute), or null. Shown by the form.
      */
     marquee = null;

@@ -517,6 +517,7 @@ Core.select([screen.find('play'), screen.find('sound')]);   // plusieurs ensembl
 | Un second clic sur le contrôle sélectionné | rien de plus : un contrôle en conception ne sert jamais par un clic |
 | Ctrl+clic (Cmd+clic sur un Mac) | ajoute le contrôle à la sélection, ou l'en retire ; le dernier ajouté est le principal (`selection`). Sur la fenêtre en conception, rien |
 | Appuyer sur la surface de la fenêtre en conception (`selecting`), puis tirer | un rectangle ; les contrôles posés sur la fenêtre qu'il touche, même en partie, sont sélectionnés, le principal étant celui de devant. Avec Ctrl, ils sont ajoutés. Sans bouger, c'est un clic : la fenêtre est sélectionnée. Échap rend la sélection d'avant. Au doigt aussi |
+| Appuyer sur un endroit vide d'un contrôle qui en contient d'autres (un panneau, une page d'onglets : `Mouse.selectsInside()`), puis tirer | pareil, à l'intérieur : les contrôles posés sur lui qu'il touche. Avec Ctrl, ils sont ajoutés et il quitte la sélection, avec ce qui le contient ; un Ctrl+clic sans bouger l'ajoute ou le retire. Rien de touché : il est sélectionné. Pas depuis la barre des onglets |
 | Le bouton droit | sélectionne aussi, puis déplace et redimensionne comme en mode édition |
 | Les flèches | déplacent le contrôle sélectionné d'un pixel, de dix avec Maj, si `canMove` vaut true ; les autres sélectionnés avec lui suivent |
 | Le bouton droit sur l'un de plusieurs contrôles sélectionnés | il devient le principal, et les autres le suivent pendant qu'il se déplace |
@@ -529,9 +530,10 @@ Core.select([screen.find('play'), screen.find('sound')]);   // plusieurs ensembl
 - Les touches agissent sur la sélection seulement quand aucun contrôle n'a le focus ; un clic ailleurs rend les touches.
 - Le contrôle annonce `select` et `deselect` ; le bureau annonce `select` et `remove` par `Core.events`.
 - `selecting` et la sélection ne sont pas écrits en JSON.
-- Le rectangle commence quand la souris s'est éloignée de `DRAG_ACTIVATION` pixels, reste dans la fenêtre, et prend
-  les contrôles de la fenêtre elle-même, pas ceux d'un panneau ou d'onglets (un panneau qu'il touche les emporte).
-  Pendant qu'on le trace, `Core.marquee` vaut `{ form, x, y, width, height }`, dans les coordonnées de la fenêtre ;
+- Le rectangle commence quand la souris s'est éloignée de `DRAG_ACTIVATION` pixels, reste dans le contrôle d'où il
+  part, et prend les contrôles posés sur lui, pas ceux plus profonds (un panneau qu'il touche les emporte). Un
+  contrôle en trace un quand `mouse.selectsInside()` le dit : par défaut quand il contient des contrôles à lui (pas
+  `owned`) ; les onglets répondent `false`. Pendant qu'on le trace, `Core.marquee` vaut `{ form, x, y, width, height }`, dans les coordonnées de la fenêtre ;
   ensuite `null`.
 - Plusieurs contrôles sélectionnés : chacun est entouré. Un clic simple, ou `selection = control`, en sélectionne
   de nouveau un seul. `select(list)` les sélectionne ensemble, le dernier étant le principal ;
@@ -619,8 +621,8 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   dupliquer et l'ordre agissent sur tous, chaque geste étant un seul état à annuler ; annuler et refaire les gardent
   sélectionnés. Collés, ils gardent leurs écarts, dans le parent du principal ; dupliquée, chaque copie reste dans le
   parent de son contrôle. Un rectangle tracé depuis un endroit vide de l'écran sélectionne les contrôles qu'il touche,
-  à la souris ou au doigt ; avec Ctrl, il les ajoute. Pas encore là : l'image et les événements de tous dans le panneau ;
-  un rectangle à l'intérieur d'un panneau ou d'onglets ; au doigt, le Ctrl+clic n'existe pas : le rectangle, ou un
+  à la souris ou au doigt ; avec Ctrl, il les ajoute. Tracé depuis un endroit vide d'un panneau ou d'une page d'onglets, il sélectionne
+  les contrôles posés là. Pas encore là : l'image et les événements de tous dans le panneau ; au doigt, le Ctrl+clic n'existe pas : le rectangle, ou un
   contrôle à la fois.
 - **Les aligner** : la liste « Align… » des outils, ou `editor.align(how)` (`Editor/align.js`). La référence est
   une extrémité du groupe, jamais l'un de ses contrôles : un seul état à annuler, et ils restent sélectionnés.

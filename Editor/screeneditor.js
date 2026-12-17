@@ -12,7 +12,7 @@
  *   - the screen being designed (selecting = true): a click selects a control; the arrows move it, the right
  *     button moves and resizes it, the Delete key removes it, Escape selects nothing. A click on the title of a
  *     tab also shows its page, to fill it. Ctrl+click (Cmd+click) adds a control to the selection, and a
- *     rectangle drawn from an empty place of the screen selects those it touches (dispatcher.js): the arrows,
+ *     rectangle drawn from an empty place of the screen, a panel or a page, selects those it touches (dispatcher.js): the arrows,
  *     the right button, Delete, copy, paste, duplicate and the order then act on all of them (selected), and the
  *     panel shows the values they all have, "(several)" where they differ: one set there is set in each one.
  *     "Align…" lines them up (align.js).

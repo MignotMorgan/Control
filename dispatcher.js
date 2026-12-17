@@ -236,38 +236,61 @@ export class Dispatcher {
     acceptsKey(keys){ return this.#cancels(keys) || this.#cancelsDrag(keys) || this.#selectionKey(keys) !== null || this.#usesKey(keys) || this.#tabTarget(keys) !== null || this.#menuOwner(keys) !== null || this.#shortcut(keys) !== null; }
     /** Is it Escape while the user moves or resizes a control? */
     /**
-     * The rectangle drawn with the left button on the window being designed, from where it was pressed:
-     * { form, startX, startY, adding, before, active }, or null. It shows (active) once the mouse has gone
+     * The rectangle drawn with the left button on the window being designed, or on a control of it that holds others
+     * (holder), from where it was pressed: { holder, form, startX, startY, adding, before, toggle, active }, or null. It shows (active) once the mouse has gone
      * DRAG_ACTIVATION pixels away. adding: Ctrl was held, what it touches is added to before, the selection at the press.
      */
     #marquee = null;
-    /** The mouse moved while the rectangle is drawn: it follows, kept inside the window, and selects what it touches. */
+    /**
+     * A left press on an empty place of a control being designed, the window or a control that holds others
+     * (Mouse.selectsInside): a drag from there will draw the rectangle. toggle: with Ctrl, the control a click without
+     * a drag adds to the selection or takes out.
+     */
+    #startMarquee(holder, adding, before, toggle){
+        const mouse = this.#desktop.mouse, form = holder.form;
+        this.#marquee = { holder, form, startX: mouse.x - form.inside.x, startY: mouse.y - form.inside.y, adding, before, toggle, active: false };
+    }
+    /** Is this control, pressed while designed, one a rectangle can start from? Not on its title bar or an edge. */
+    #holds(selectable){
+        if(selectable.mouse.grabs()) return false;
+        return selectable.form === selectable ? selectable.selecting === true : selectable.mouse.selectsInside();
+    }
+    /** The mouse moved while the rectangle is drawn: it follows, kept inside its control, and selects what it touches. */
     #drawMarquee(){
-        const desktop = this.#desktop, mouse = desktop.mouse, marquee = this.#marquee, form = marquee.form;
-        if(!desktop.controls.includes(form)){ this.#endMarquee(); return; }
-        const x = Math.max(0, Math.min(form.size.width, mouse.x - form.inside.x));
-        const y = Math.max(0, Math.min(form.size.height, mouse.y - form.inside.y));
+        const desktop = this.#desktop, mouse = desktop.mouse, marquee = this.#marquee, form = marquee.form, holder = marquee.holder;
+        if(!desktop.controls.includes(form) || holder.desktop === null || holder.form !== form){ this.#endMarquee(); return; }
+        // The room of the control, in the coordinates of its window.
+        const left = holder === form ? 0 : holder.absolute.x, top = holder === form ? 0 : holder.absolute.y;
+        const x = Math.max(left, Math.min(left + holder.size.width, mouse.x - form.inside.x));
+        const y = Math.max(top, Math.min(top + holder.size.height, mouse.y - form.inside.y));
         if(!marquee.active && Math.hypot(x - marquee.startX, y - marquee.startY) < desktop.DRAG_ACTIVATION) return;
         marquee.active = true;
         const rect = { form, x: Math.min(x, marquee.startX), y: Math.min(y, marquee.startY), width: Math.abs(x - marquee.startX), height: Math.abs(y - marquee.startY) };
         desktop.marquee = rect;
-        // The controls placed on the window itself that the rectangle touches, even in part; the one in front is the main one.
-        const touched = form.children.filter(child => !child.owned && child.visible
+        // The controls placed on it that the rectangle touches, even in part; the one in front is the main one.
+        const touched = holder.children.filter(child => !child.owned && child.visible
             && child.absolute.x <= rect.x + rect.width && child.absolute.x + child.size.width >= rect.x
             && child.absolute.y <= rect.y + rect.height && child.absolute.y + child.size.height >= rect.y);
         if(marquee.adding){
-            const kept = marquee.before.filter(control => control !== form);
+            // It and what holds it are no longer selected: with what they hold, they would be moved twice.
+            const holding = [];
+            for(let current = holder; current !== null; current = current.parent) holding.push(current);
+            const kept = marquee.before.filter(control => !holding.includes(control));
             desktop.select([...kept, ...touched.filter(control => !kept.includes(control))]);
         }
-        else desktop.select(touched.length > 0 ? touched : [form]);
+        else desktop.select(touched.length > 0 ? touched : [holder]);
     }
-    /** The rectangle is no longer drawn; with restore, the selection is given back as it was at the press (Escape). */
-    #endMarquee(restore = false){
+    /**
+     * The rectangle is no longer drawn; with restore, the selection is given back as it was at the press (Escape).
+     * clicked: the button is released; a Ctrl+press that drew nothing was a click on its control.
+     */
+    #endMarquee(restore = false, clicked = false){
         const marquee = this.#marquee;
         if(marquee === null) return;
         this.#marquee = null;
         this.#desktop.marquee = null;
         if(restore) this.#desktop.select(marquee.before);
+        else if(clicked && !marquee.active && marquee.toggle !== null && marquee.toggle.desktop !== null) this.#desktop.toggleSelected(marquee.toggle);
     }
     #cancels(keys){
         const transformation = this.#desktop.transformation;
@@ -751,14 +774,16 @@ export class Dispatcher {
             this.#desktop.focus = null;
             if(selectable.form.raise) selectable.form.toFront();
             // Ctrl+click (Cmd+click on a Mac) adds it to the selection, or takes it out. Not the window being designed:
-            // there, it may start a rectangle that adds what it touches.
+            // there, it may start a rectangle that adds what it touches. On a control that holds others, a drag draws one too.
             const modifiers = this.#desktop.modifiers;
             const before = this.#desktop.selected;
-            // The press is on the surface of the window being designed itself, not on a control, a title bar or an edge.
-            const surface = selectable.form === selectable && selectable.selecting === true && mousehover.control === selectable && !selectable.mouse.grabs();
+            // The press is on an empty place of the window being designed or of a control that holds others, not on
+            // one of their controls, a title bar or an edge.
+            const surface = mousehover.control === selectable && this.#holds(selectable);
+            const window = selectable.form === selectable;
             if(modifiers.ctrl || modifiers.meta){
-                if(selectable.form !== selectable) this.#desktop.toggleSelected(selectable);
-                else if(surface) this.#marquee = { form: selectable, startX: mouse.x - selectable.inside.x, startY: mouse.y - selectable.inside.y, adding: true, before, active: false };
+                if(surface) this.#startMarquee(selectable, true, before, window ? null : selectable);
+                else if(!window) this.#desktop.toggleSelected(selectable);
                 mouse.leftControl = null;
                 mouse.swallowed = true;
                 return;
@@ -767,7 +792,7 @@ export class Dispatcher {
             // What the design needs to see of it: tabs show the page whose title is pressed.
             if(selectable.desktop === this.#desktop && this.#desktop.selection === selectable) selectable.mouse.designDown();
             if(mousehover.control === null || mousehover.control.desktop !== this.#desktop || !mousehover.control.mouse.grabs()){
-                if(surface) this.#marquee = { form: selectable, startX: mouse.x - selectable.inside.x, startY: mouse.y - selectable.inside.y, adding: false, before, active: false };
+                if(surface) this.#startMarquee(selectable, false, before, null);
                 mouse.leftControl = null;
                 mouse.swallowed = true;
                 return;
@@ -808,7 +833,7 @@ export class Dispatcher {
         const pressed = mouse.leftControl;
         let released = null; // the control that receives the release
         // The rectangle that selected is over: what it touched stays selected.
-        this.#endMarquee();
+        this.#endMarquee(false, true);
         if(mouse.swallowed){
             // The press only selected a control: its release is nothing either.
             mouse.swallowed = false;

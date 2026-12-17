@@ -522,10 +522,11 @@ describe('A rectangle drawn on the window being designed selects what it touches
         form.drawing.execute();
         assert.deepEqual(form.paint.named('fillRectangle').filter(call => call[4] === accent), []);
     });
-    it('not on a control, nor on a window that does not select, nor in use', () => {
+    it('not on a control that holds none, nor on a window that does not select, nor in use', () => {
         designed();
-        drag([150, 100], [450, 250]);
-        assert.deepEqual([Core.selected, inside(panel)], [[panel], [20, 20]]);
+        drag(OTHER, [450, 250]);
+        assert.deepEqual([Core.selected, inside(other)], [[other], [400, 20]]);
+        assert.deepEqual(calls.filter(call => call.endsWith('down')), [], 'nothing is pressed');
         form.selecting = false;
         panel.selecting = true;
         drag([135, 270], [600, 300]);
@@ -535,5 +536,71 @@ describe('A rectangle drawn on the window being designed selects what it touches
         Core.selection = null;
         drag([115, 300], [450, 250]);
         assert.deepEqual([Core.selected, Core.marquee], [[], null]);
+    });
+});
+
+describe('A rectangle drawn in a control that holds others selects what it touches there', () => {
+    // panel from (130, 80) to (430, 280) on the page, (30, 30) to (330, 230) in its window; child from (170, 120).
+    function drag(from, to, more = () => {}){
+        dispatcher.pointerDown('left', ...from);
+        dispatcher.pointerMove(...to.map((value, index) => (value + from[index]) / 2), 1);
+        dispatcher.pointerMove(...to, 1);
+        more();
+        dispatcher.pointerUp('left', ...to);
+    }
+    function designed(){
+        scene();
+        panel.selecting = false;
+        form.selecting = true;
+    }
+    const EMPTY = [400, 250];
+    it('pressed on an empty place of it: kept inside it, its controls it touches; nothing touched, it', () => {
+        designed();
+        let during = null;
+        drag(EMPTY, CHILD, () => { during = { ...Core.marquee }; });
+        assert.deepEqual(during, { form, x: 100, y: 90, width: 200, height: 110 });
+        assert.deepEqual([Core.selected, Core.marquee, inside(panel), inside(child)], [[child], null, [20, 20], [30, 30]]);
+        drag(EMPTY, [900, 700], () => { during = { ...Core.marquee }; });
+        assert.deepEqual([during, Core.selected], [{ form, x: 300, y: 200, width: 30, height: 30 }, [panel]]);
+        assert.deepEqual(calls.filter(call => call.endsWith('down') || call.endsWith('up')), [], 'nothing is pressed');
+    });
+    it('with Ctrl, what it touches is added; it and what holds it leave the selection; a Ctrl+click adds it or takes it out', () => {
+        designed();
+        Core.selection = other;
+        dispatcher.keyDown(keys('Control', { ctrl: true }));
+        drag(EMPTY, CHILD);
+        assert.deepEqual(Core.selected, [other, child]);
+        Core.select([form, panel, other]);
+        drag(EMPTY, CHILD);
+        assert.deepEqual(Core.selected, [other, child]);
+        Core.selection = other;
+        drag(EMPTY, EMPTY);
+        assert.deepEqual(Core.selected, [other, panel]);
+        drag(EMPTY, EMPTY);
+        dispatcher.keyUp(keys('Control'));
+        assert.deepEqual(Core.selected, [other]);
+        // Escape: the selection of before, and the release adds nothing.
+        dispatcher.keyDown(keys('Control', { ctrl: true }));
+        drag(EMPTY, CHILD, () => { dispatcher.keyDown(keys('Escape', { ctrl: true })); });
+        dispatcher.keyUp(keys('Control'));
+        assert.deepEqual(Core.selected, [other]);
+    });
+    it('not from a control that holds none, nor one that says no (Mouse.selectsInside); it ends if the control is removed', () => {
+        designed();
+        const empty = createControl(panel, 'empty', 150, 120, 100, 60);
+        drag([300, 220], [200, 140]);
+        assert.deepEqual([Core.selected, Core.marquee], [[empty], null]);
+        panel.mouse.selectsInside = () => false;
+        drag(EMPTY, CHILD);
+        assert.deepEqual(Core.selected, [panel]);
+        delete panel.mouse.selectsInside;
+        // Its children made by itself (owned) are not controls placed on it.
+        assert.equal(createControl(form, 'parts', 0, 0, 10, 10).mouse.selectsInside(), false);
+        dispatcher.pointerDown('left', ...EMPTY);
+        dispatcher.pointerMove(300, 200, 1);
+        panel.dispose();
+        dispatcher.pointerMove(200, 140, 1);
+        assert.equal(Core.marquee, null);
+        dispatcher.pointerUp('left', 200, 140);
     });
 });
