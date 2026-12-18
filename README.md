@@ -826,8 +826,8 @@ npm install
 npx playwright install
 ```
 
-GitHub runs both on every push: `npm test` on Windows and Linux with Node 22 and 24, the browsers on Linux, kept
-from one push to the next. macOS is checked with Node 24 once a week, on Monday morning, and on demand ("Run workflow"
+GitHub runs both on every push: `npm test` on Windows and Linux with Node 22, 24 and 26, the browsers on Linux with
+Node 26, kept from one push to the next. macOS is checked with Node 26 once a week, on Monday morning, and on demand ("Run workflow"
 on the Actions page, `.github/workflows/macos.yml`): its machines are few, and GitHub cancels a check that waited 15
 minutes for one, which on every push showed as cancelled without saying anything of the code. A newer push stops the checks of the one before, which then show as cancelled.
 
