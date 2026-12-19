@@ -15,7 +15,7 @@
  *     rectangle drawn from an empty place of the screen, a panel or a page, selects those it touches (dispatcher.js): the arrows,
  *     the right button, Delete, copy, paste, duplicate and the order then act on all of them (selected), and the
  *     panel shows the values they all have, "(several)" where they differ: one set there is set in each one.
- *     "Align…" lines them up (align.js).
+ *     "Align…" lines them up (align.js); Ctrl+Shift and an arrow (Cmd+Shift on a Mac) line them up on that side.
  *   - "Properties": one line for each value the selected control writes (writeState): a text, a number, a check
  *     box, a list of texts. Enter, or leaving the field, applies it (readState). The lines "on click",
  *     "on change"… name the action an event calls (control.actions, actions.js); under each, "its value" is the
@@ -156,6 +156,8 @@ const ROW = 28, NAME = 136, FIELD = 160;  // a line of the panel: its height, th
 const PLACE = ['x', 'y', 'width', 'height'];
 const SEVERAL = "(several)";                // in a line of the panel, when the selected controls have different values
 const SHORTCUTS = [["Ctrl+Z", 'undo'], ["Ctrl+Y", 'redo'], ["Ctrl+Shift+Z", 'redo'], ["Ctrl+C", 'copy'], ["Ctrl+V", 'paste'], ["Ctrl+D", 'duplicate']];
+// Ctrl+Shift and an arrow line up the selection on that side (align.js): how → [the key, what the list "Align…" shows].
+const ALIGN_KEYS = { left: ['ArrowLeft', '←'], right: ['ArrowRight', '→'], top: ['ArrowUp', '↑'], bottom: ['ArrowDown', '↓'] };
 
 /** Creates a control with this factory, sets its properties and places it in its parent. */
 function put(parent, factory, place, properties = {}){
@@ -1106,7 +1108,12 @@ export class ScreenEditor {
         // On a Mac, Cmd does what Ctrl does elsewhere.
         const pressed = { ...keys, ctrl: keys.ctrl === true || keys.meta === true, meta: false };
         const found = SHORTCUTS.find(([shortcut]) => matchesShortcut(shortcut, pressed));
-        return found === undefined ? null : () => this[found[1]]();
+        if(found !== undefined) return () => this[found[1]]();
+        // Like the arrows alone move the selection, not while a field has the keys.
+        const focus = this.#desktop.focus;
+        if(focus !== null && focus !== undefined) return null;
+        const how = Object.keys(ALIGN_KEYS).find(how => matchesShortcut("Ctrl+Shift+" + ALIGN_KEYS[how][0], pressed));
+        return how === undefined ? null : () => this.align(how);
     }
 
     // --- The tools: the file, the palette ---
@@ -1140,7 +1147,7 @@ export class ScreenEditor {
         pair(["To front", 'front', () => this.order(true)], ["To back", 'back', () => this.order(false)]);
         // Lining up the selected controls: the list does it, then shows its title again.
         const hows = Object.keys(ALIGNMENTS);
-        const align = put(tools, new FactoryDropDown(desktop), [0, 0, 100, 30], { dock: 'top', id: 'align', items: ["Align…", ...hows.map(how => ALIGNMENTS[how][0])], selectedIndex: 0 });
+        const align = put(tools, new FactoryDropDown(desktop), [0, 0, 100, 30], { dock: 'top', id: 'align', items: ["Align…", ...hows.map(how => ALIGNMENTS[how][0] + (how in ALIGN_KEYS ? " (Ctrl+Shift+" + ALIGN_KEYS[how][1] + ")" : ""))], selectedIndex: 0 });
         align.onChange = handing(() => {
             const index = align.selectedIndex;
             align.selectedIndex = 0;

@@ -489,8 +489,8 @@ describe('ScreenEditor: several controls selected together', () => {
         editor.add('label', 200, 30);
         Core.select(['play', 'sound', 'label1'].map(id => editor.screen.find(id)));
         const align = editor.tools.find('align');
-        assert.deepEqual([align.items.slice(0, 3), align.items.length, align.selectedIndex], [['Align…', 'Left', 'Centre'], 12, 0]);
-        align.selectedIndex = align.items.indexOf('Top');
+        assert.deepEqual([align.items.slice(0, 3), align.items.length, align.selectedIndex], [['Align…', 'Left (Ctrl+Shift+←)', 'Centre'], 12, 0]);
+        align.selectedIndex = align.items.indexOf('Top (Ctrl+Shift+↑)');
         align.notify('change');
         assert.deepEqual([place('play'), place('sound'), place('label1'), status(), align.selectedIndex], [[20, 30], [20, 30], [200, 30], '3 controls aligned at the top.', 0]);
         assert.deepEqual(chosen(), ['play', 'sound', 'label1']);
@@ -502,6 +502,46 @@ describe('ScreenEditor: several controls selected together', () => {
         align.selectedIndex = 0;
         align.notify('change');
         assert.equal(status(), '3 controls given the same width.');
+    });
+    it('Ctrl+Shift and an arrow line them up on that side, Cmd+Shift too; Ctrl+Z takes it back', () => {
+        scene();
+        editor.add('label', 200, 30);
+        Core.select(['play', 'sound', 'label1'].map(id => editor.screen.find(id)));
+        const before = ['play', 'sound', 'label1'].map(place);
+        assert.equal(dispatcher.keyDown(keys('ArrowUp', { ctrl: true, shift: true })), true);
+        assert.deepEqual([place('play'), place('sound'), place('label1'), status()], [[20, 30], [20, 30], [200, 30], '3 controls aligned at the top.']);
+        editor.undo();
+        assert.deepEqual(['play', 'sound', 'label1'].map(place), before);
+        dispatcher.keyDown(keys('ArrowRight', { meta: true, shift: true }));
+        assert.equal(status(), '3 controls aligned right.');
+        const right = id => place(id)[0] + editor.screen.find(id).size.width;
+        assert.deepEqual([right('play'), right('sound')], [right('label1'), right('label1')]);
+        dispatcher.keyDown(keys('ArrowLeft', { ctrl: true, shift: true }));
+        dispatcher.keyDown(keys('ArrowDown', { ctrl: true, shift: true }));
+        assert.equal(status(), '3 controls aligned at the bottom.');
+        assert.deepEqual(chosen(), ['play', 'sound', 'label1']);
+    });
+    it('Ctrl+Shift and an arrow: a word with one control; nothing while a field has the keys, nor without both keys', () => {
+        scene();
+        select('play');
+        dispatcher.keyDown(keys('ArrowLeft', { ctrl: true, shift: true }));
+        assert.equal(status(), 'Select two controls or more.');
+        both();
+        const before = [place('play'), place('sound')];
+        // Ctrl alone or Shift alone with an arrow is not the shortcut (Shift and an arrow moves by ten).
+        dispatcher.keyDown(keys('ArrowUp', { ctrl: true }));
+        assert.deepEqual([place('play'), place('sound')], before);
+        // A field of the panel has the keys: they are its own, nothing is lined up.
+        const said = status();
+        Core.focus = editor.panel.find('p-text');
+        dispatcher.keyDown(keys('ArrowUp', { ctrl: true, shift: true }));
+        dispatcher.keyDown(keys('ArrowDown', { ctrl: true, shift: true }));
+        assert.deepEqual([place('play'), place('sound'), status()], [...before, said]);
+        // A check box of the panel does not use the arrows: they are not given to the selection either.
+        Core.focus = editor.panel.find('p-enabled');
+        assert.notEqual(Core.focus, null);
+        dispatcher.keyDown(keys('ArrowUp', { ctrl: true, shift: true }));
+        assert.deepEqual([place('play'), place('sound'), status()], [...before, said]);
     });
     it('"Align…" with too few controls, a docked one, or an unknown way: a word, and nothing changes', () => {
         scene();

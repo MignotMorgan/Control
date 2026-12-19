@@ -615,7 +615,8 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   finger; with Ctrl, it adds them. Drawn from an empty place of a panel or a page of tabs, it selects the controls
   placed there. Not there yet: the image and the events of them all in the panel; with a finger, Ctrl+click does not exist: the rectangle, or one control at a time.
 - **Lining them up**: the list "Align…" of the tools, or `editor.align(how)` (`Editor/align.js`). The reference is
-  an end of the group, never one control of it: one state to undo, and they stay selected.
+  an end of the group, never one control of it: one state to undo, and they stay selected. Ctrl+Shift and an arrow
+  (Cmd+Shift on a Mac) line them up on that side; the list shows these keys. Not while a field of the panel has the keys.
 
 | In the list | `how` | What it does |
 |---|---|---|

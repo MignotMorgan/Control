@@ -625,7 +625,8 @@ const editor = new ScreenEditor({ storageKey: 'my-game-menu' });
   les contrôles posés là. Pas encore là : l'image et les événements de tous dans le panneau ; au doigt, le Ctrl+clic n'existe pas : le rectangle, ou un
   contrôle à la fois.
 - **Les aligner** : la liste « Align… » des outils, ou `editor.align(how)` (`Editor/align.js`). La référence est
-  une extrémité du groupe, jamais l'un de ses contrôles : un seul état à annuler, et ils restent sélectionnés.
+  une extrémité du groupe, jamais l'un de ses contrôles : un seul état à annuler, et ils restent sélectionnés. Ctrl+Maj et une
+  flèche (Cmd+Maj sur un Mac) les alignent de ce côté ; la liste affiche ces touches. Pas pendant qu'un champ du panneau a les touches.
 
 | Dans la liste | `how` | Ce que cela fait |
 |---|---|---|

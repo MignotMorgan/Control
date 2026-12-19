@@ -520,7 +520,7 @@ test.describe('with the mouse', () => {
         expect(await state()).toMatchObject({ selected: [ids[0]], marquee: false });
         expect(errors).toEqual([]);
     });
-    test('the editor: "Align…" lines up the selected controls, and Ctrl+Z puts them back', async ({ page, hasTouch }) => {
+    test('the editor: "Align…" and Ctrl+Shift with an arrow line up the selected controls, and Ctrl+Z puts them back', async ({ page, hasTouch }) => {
         test.skip(hasTouch, 'with the mouse and the keyboard');
         const errors = [];
         page.on('pageerror', error => errors.push(String(error)));
@@ -560,6 +560,14 @@ test.describe('with the mouse', () => {
         await expect.poll(async () => (await state()).status).toBe('2 controls aligned left.');
         const lined = await state();
         expect([lined.places[first], lined.places[second], lined.align, lined.selected]).toEqual([Math.min(before[first], before[second]), Math.min(before[first], before[second]), 'Align…', [first, second]]);
+        await page.keyboard.press('Control+Z');
+        await expect.poll(async () => [(await state()).places[first], (await state()).places[second]]).toEqual([before[first], before[second]]);
+        // The list shows the keys; the browser gives them to the editor.
+        const items = await page.evaluate(async () => (await import('/core.js')).Core.controls.find(c => c.id === 'tools').find('align').items.slice(1, 4));
+        expect(items).toEqual(['Left (Ctrl+Shift+←)', 'Centre', 'Right (Ctrl+Shift+→)']);
+        await page.keyboard.press('Control+Shift+ArrowLeft');
+        await expect.poll(async () => (await state()).places[second]).toBe(Math.min(before[first], before[second]));
+        expect((await state()).status).toBe('2 controls aligned left.');
         await page.keyboard.press('Control+Z');
         await expect.poll(async () => [(await state()).places[first], (await state()).places[second]]).toEqual([before[first], before[second]]);
         expect(errors).toEqual([]);
